@@ -1143,7 +1143,7 @@ Camera2 ignores `CONTROL_AE_ANTIBANDING_MODE` when AE is off, so M/S now snap
 `SENSOR_EXPOSURE_TIME` to whole flicker periods itself. `SlateCamExposure`
 reports every applied value.
 
-| Mode | Pad 6 (`[redacted serial]`) | Pad 3 (`[redacted serial]`) |
+| Mode | Pad 6 | Pad 3 |
 |---|---|---|
 | 50 Hz (`stepNs=10000000`) | 10 / 30 / 40 ms | 10 / 20 / 40 ms |
 | 60 Hz (`stepNs=8333333`) | 8.33 / 25 / 33.33 ms | 8.33 / 16.67 / 25 / 33.33 ms |
@@ -1184,7 +1184,7 @@ metadata.
 
 ## Manual white balance (Pad 3, build 2092)
 
-Pad 3 (`[redacted serial]`), Android 17 / SDK 37, debug APK build 2092. White balance
+Pad 3, Android 17 / SDK 37, debug APK build 2092. White balance
 gains a Manual chip with temperature and tint sliders.
 
 | Check | Result |
@@ -1212,7 +1212,7 @@ the gap.
 
 ## First-run camera access (Pad 3, build 2093)
 
-Pad 3 (`[redacted serial]`), Android 17 / SDK 37, debug APK build 2093. Reproduces the
+Pad 3, Android 17 / SDK 37, debug APK build 2093. Reproduces the
 new-user path by uninstalling and reinstalling without `pm install -g`, so no
 runtime permission is pre-granted.
 
@@ -1234,7 +1234,7 @@ a failed open tears down the session and GL state so retrying is safe.
 
 ## Viewfinder pacing and resolution control (Pad 3, build 2094)
 
-Pad 3 (`[redacted serial]`), Android 17 / SDK 37, debug APK build 2094. Preview is a GL
+Pad 3, Android 17 / SDK 37, debug APK build 2094. Preview is a GL
 surface rendered into Flutter's `SurfaceProducer`; measurement used temporary
 per-frame timing logs and a temporary colour flag (removed after the pass).
 
@@ -1256,7 +1256,7 @@ surface on vsync) is tracked in the backlog and ADR 0022.
 
 ## Smooth zoom ramp (Pad 3, build 2100)
 
-Pad 3 (`[redacted serial]`), Android 17 / SDK 37, debug APK build 2100. Active mode
+Pad 3, Android 17 / SDK 37, debug APK build 2100. Active mode
 1440×1080 · 30p · 4:3 on the 28 mm back lens, zoom range 1×–10×.
 
 | Check | Result |
@@ -1287,7 +1287,7 @@ tap/drag target.
 
 ## Viewfinder judder — state push vs presentation (Pad 3, build 2120)
 
-Pad 3 (`[redacted serial]`), Android 17 / SDK 37, 1440×1080 30p, 60 Hz display mode.
+Pad 3, Android 17 / SDK 37, 1440×1080 30p, 60 Hz display mode.
 Measured with `dumpsys SurfaceFlinger --latency` on the Flutter SurfaceView and
 temporary GL/bridge timing logs (removed after the pass).
 
@@ -1306,7 +1306,7 @@ tracked in the backlog as a binary-payload/off-thread decode follow-up.
 
 ## User picture profiles (Pad 3, build 2122)
 
-Pad 3 (`[redacted serial]`), Android 17 / SDK 37, 1440×1080 · 30p.
+Pad 3, Android 17 / SDK 37, 1440×1080 · 30p.
 
 | Check | Result |
 |---|---|
@@ -1321,7 +1321,7 @@ Pad 3 (`[redacted serial]`), Android 17 / SDK 37, 1440×1080 · 30p.
 
 ## Playback and media library (Pad 3, build 2127)
 
-Pad 3 (`[redacted serial]`), Android 17 / SDK 37, 1440×1080 · 30p.
+Pad 3, Android 17 / SDK 37, 1440×1080 · 30p.
 
 | Check | Result |
 |---|---|
@@ -1754,7 +1754,7 @@ and untested-device runs are still outstanding.
 
 ## POCO X6 Pro — Phase 8 automated smoke (build 2226, 2026-11-29)
 
-Automated ADB pass on `[redacted serial]` (physical 1220×2712, app landscape).
+Automated ADB pass on the Xiaomi Pad 6 (physical 1220×2712, app landscape).
 
 Build gates: `flutter analyze` clean, debug APK built, `checkModuleGraph` and all
 module unit tests pass. Fresh probe wrote `files/probe.json` (112,918 bytes).
@@ -1789,7 +1789,7 @@ All clips carried AAC LC 48 kHz stereo at 256 kbps.
 
 ## POCO X6 Pro — Phase 8 automated pass 2 (builds 2226/2227, 2026-11-30)
 
-Second ADB pass on `[redacted serial]`, covering the checks the first pass could
+Second ADB pass on the Xiaomi Pad 6, covering the checks the first pass could
 not reach. Build 2226 was used for the interaction pass; build 2227 contains the
 two control-deck fixes found during it and was used for the final recording.
 
@@ -1869,7 +1869,7 @@ distortion high quality, vignette correction on, anti-banding auto.
 
 ## POCO X6 Pro — 1.0 UI redesign (builds 2228/2229, 2026-11-30)
 
-Full-bleed Pixel-style camera chrome on `[redacted serial]`.
+Full-bleed Pixel-style camera chrome on the Xiaomi Pad 6.
 
 ### Layout evidence
 
