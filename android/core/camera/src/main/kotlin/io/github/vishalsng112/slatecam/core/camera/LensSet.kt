@@ -77,5 +77,6 @@ data class LensSet(
 object LensSetModes {
     fun common(
         cameras: List<Pair<CameraCapabilities, RecordingModeCatalog.TenBitVerifier>>,
-    ): List<RecordingMode> = RecordingModeCatalog.commonModes(cameras)
+        encoderVerifier: RecordingModeCatalog.EncoderVerifier = { _, _, _, _, _ -> null },
+    ): List<RecordingMode> = RecordingModeCatalog.commonModes(cameras, encoderVerifier)
 }

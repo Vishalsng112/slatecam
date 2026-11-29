@@ -1,5 +1,7 @@
 package io.github.vishalsng112.slatecam.core.camera
 
+import io.github.vishalsng112.slatecam.core.common.VideoCodec
+import io.github.vishalsng112.slatecam.core.common.VideoTransfer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -12,6 +14,7 @@ class RecordingModeCatalogTest {
         sizes: List<Pair<Int, Int>>,
         exact: Set<Int> = setOf(24, 25, 30),
         tenBit: Boolean = true,
+        maxFrameRates: Map<Pair<Int, Int>, Int> = emptyMap(),
     ) = CameraCapabilities(
         cameraId = id,
         facing = "back",
@@ -21,6 +24,9 @@ class RecordingModeCatalogTest {
         tenBitClaimed = tenBit,
         afModes = listOf("auto", "continuous_video"),
         zoomRange = 1f..10f,
+        maxFrameRateBySize = maxFrameRates.mapKeys {
+            CameraSize(it.key.first, it.key.second)
+        },
     )
 
     private val verifiedAll: RecordingModeCatalog.TenBitVerifier = { _, _, _ -> null }
@@ -31,8 +37,8 @@ class RecordingModeCatalogTest {
             caps("0", listOf(1920 to 1080), exact = setOf(30)),
             verifiedAll,
         )
-        val fullHd30 = modes.first { it.id == "1920x1080@30/8" }
-        val fullHd24 = modes.first { it.id == "1920x1080@24/8" }
+        val fullHd30 = modes.first { it.id == "1920x1080@30/8-sdr-hevc" }
+        val fullHd24 = modes.first { it.id == "1920x1080@24/8-sdr-hevc" }
         assertTrue(fullHd30.enabled)
         assertFalse(fullHd24.enabled)
         assertTrue(fullHd24.reason.contains("24 fps"))
@@ -51,7 +57,7 @@ class RecordingModeCatalogTest {
             caps("0", listOf(1920 to 1080)),
             verifiedAll,
         )
-        val fourThree = modes.first { it.id == "1440x1080@30/8" }
+        val fourThree = modes.first { it.id == "1440x1080@30/8-sdr-hevc" }
         assertFalse(fourThree.enabled)
         assertTrue(fourThree.reason.contains("1440×1080"))
     }
@@ -62,8 +68,8 @@ class RecordingModeCatalogTest {
             caps("0", listOf(4096 to 3072, 2880 to 2160)),
             verifiedAll,
         )
-        val dci = modes.first { it.id == "4096x3072@30/8" }
-        val phone4k = modes.first { it.id == "2880x2160@30/8" }
+        val dci = modes.first { it.id == "4096x3072@30/8-sdr-hevc" }
+        val phone4k = modes.first { it.id == "2880x2160@30/8-sdr-hevc" }
         assertTrue(dci.enabled)
         assertTrue(phone4k.enabled)
         assertTrue(dci.label.contains("4:3"))
@@ -80,7 +86,7 @@ class RecordingModeCatalogTest {
             caps("0", listOf(1920 to 1080)),
         ) { _, _, _ -> "not verified (probe: not_run)" }
 
-        val tenBit = modes.first { it.id == "1920x1080@30/10" }
+        val tenBit = modes.first { it.id == "1920x1080@30/10-hlg-hevc" }
         assertFalse(tenBit.enabled)
         assertTrue(tenBit.reason.contains("not verified"))
         assertEquals(RecordingBitDepth.TEN, tenBit.bitDepth)
@@ -94,14 +100,102 @@ class RecordingModeCatalogTest {
             listOf(back to verifiedAll, aux to verifiedAll),
         )
 
-        val hd24 = modes.first { it.id == "1920x1080@24/8" }
-        val hd30 = modes.first { it.id == "1920x1080@30/8" }
-        val hd24ten = modes.first { it.id == "1920x1080@24/10" }
+        val hd24 = modes.first { it.id == "1920x1080@24/8-sdr-hevc" }
+        val hd30 = modes.first { it.id == "1920x1080@30/8-sdr-hevc" }
+        val hd24ten = modes.first { it.id == "1920x1080@24/10-hlg-hevc" }
         assertTrue(hd24.enabled)
         assertFalse(hd30.enabled)
         assertTrue(hd30.reason.contains("2: 30 fps"))
         assertFalse(hd24ten.enabled)
         assertTrue(hd24ten.reason.contains("does not advertise 10-bit"))
+    }
+
+    @Test
+    fun `device sizes and per-size frame rates are offered`() {
+        val modes = RecordingModeCatalog.modesFor(
+            caps(
+                "0",
+                sizes = listOf(1920 to 1080, 2688 to 1512),
+                exact = setOf(30, 60),
+                maxFrameRates = mapOf(
+                    (1920 to 1080) to 60,
+                    (2688 to 1512) to 30,
+                ),
+            ),
+            verifiedAll,
+        )
+
+        val hd60 = modes.first { it.id == "1920x1080@60/8-sdr-hevc" }
+        val twoPointSevenK30 = modes.first { it.id == "2688x1512@30/8-sdr-hevc" }
+
+        assertTrue(hd60.enabled)
+        assertTrue(twoPointSevenK30.enabled)
+        // Dynamic sizes only list rates their own stream map supports.
+        assertTrue(modes.none { it.id == "2688x1512@60/8-sdr-hevc" })
+        // 10-bit stays on the probe-verified cinema rates.
+        assertTrue(modes.none { it.fps == 60 && it.bitDepth.bits == 10 })
+    }
+
+    @Test
+    fun `8-bit offers both codecs and 10-bit offers SDR and HLG`() {
+        val modes = RecordingModeCatalog.modesFor(
+            caps("0", listOf(1920 to 1080)),
+            verifiedAll,
+        )
+
+        val hevc8 = modes.first { it.id == "1920x1080@30/8-sdr-hevc" }
+        val avc8 = modes.first { it.id == "1920x1080@30/8-sdr-avc" }
+        val hevc10Sdr = modes.first { it.id == "1920x1080@30/10-sdr-hevc" }
+        val hevc10Hlg = modes.first { it.id == "1920x1080@30/10-hlg-hevc" }
+
+        assertTrue(hevc8.enabled)
+        assertTrue(avc8.enabled)
+        assertTrue(hevc10Sdr.enabled)
+        assertTrue(hevc10Hlg.enabled)
+        assertEquals(RecordingBitDepth.TEN, hevc10Sdr.bitDepth)
+        assertEquals(VideoTransfer.SDR, hevc10Sdr.transfer)
+        assertEquals(VideoTransfer.HLG, hevc10Hlg.transfer)
+        // Ten-bit is HEVC only.
+        assertTrue(modes.none { it.bitDepth.bits == 10 && it.codec == VideoCodec.AVC })
+    }
+
+    @Test
+    fun `encoder limit disables a camera mode with a reason`() {
+        val modes = RecordingModeCatalog.modesFor(
+            caps("0", listOf(4096 to 3072)),
+            verifiedAll,
+        ) { width, _, _, _, _ ->
+            if (width == 4096) "encoder cannot record 4096×3072" else null
+        }
+
+        val mode = modes.first { it.id == "4096x3072@30/8-sdr-hevc" }
+        assertFalse(mode.enabled)
+        assertTrue(mode.reason.contains("encoder cannot"))
+    }
+
+    @Test
+    fun `bitrate policy scales for ten-bit and AVC`() {
+        val eight = RecordingBitrate.forPixels(1920, 1080, 30)
+        val ten = RecordingBitrate.forPixels(1920, 1080, 30, bitDepth = 10)
+        val avc = RecordingBitrate.forPixels(1920, 1080, 30, codec = VideoCodec.AVC)
+        val sixty = RecordingBitrate.forPixels(1920, 1080, 60)
+
+        assertTrue(ten > eight)
+        assertTrue(avc > eight)
+        assertTrue(sixty > eight)
+    }
+
+    @Test
+    fun `modes carry codec-specific bitrate targets`() {
+        val modes = RecordingModeCatalog.modesFor(
+            caps("0", listOf(1920 to 1080)),
+            verifiedAll,
+        )
+        val hevc = modes.first { it.id == "1920x1080@30/8-sdr-hevc" }
+        val avc = modes.first { it.id == "1920x1080@30/8-sdr-avc" }
+        val ten = modes.first { it.id == "1920x1080@30/10-sdr-hevc" }
+        assertTrue(avc.bitrate > hevc.bitrate)
+        assertTrue(ten.bitrate > hevc.bitrate)
     }
 
     @Test

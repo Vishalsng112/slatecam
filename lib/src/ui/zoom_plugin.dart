@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../pigeon/slatecam.g.dart';
 import 'ui_tokens.dart';
+import 'widgets.dart';
 
 /// Lens + zoom control driven entirely by the probe report.
 ///
@@ -32,8 +33,9 @@ class ZoomPlugin extends StatelessWidget {
     final value = (state.zoomRatio * base).clamp(min, max).toDouble();
     final marks = _lensMarks(lenses, min, max);
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
+    return GlassSurface(
+      radius: 26,
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -57,8 +59,8 @@ class ZoomPlugin extends StatelessWidget {
           RotatedBox(
             quarterTurns: 3,
             child: SizedBox(
-              width: 210,
-              height: 48,
+              width: 132,
+              height: 44,
               child: _ZoomTrack(
                 min: min,
                 max: max,
@@ -205,7 +207,7 @@ class _ZoomTrackState extends State<_ZoomTrack> {
       builder: (context, constraints) {
         final width = constraints.maxWidth;
         final fraction = _fraction(_shown);
-        const thumbSize = 34.0;
+        const thumbSize = 30.0;
         final trackWidth = (width - thumbSize).clamp(0.0, double.infinity);
         return Semantics(
           label: 'Zoom',
@@ -220,13 +222,13 @@ class _ZoomTrackState extends State<_ZoomTrack> {
             onHorizontalDragUpdate: (details) =>
                 _seek(details.localPosition, width),
             child: SizedBox(
-              height: 48,
+              height: 44,
               child: Stack(
                 children: [
                   Positioned(
                     left: thumbSize / 2,
                     right: thumbSize / 2,
-                    top: 21,
+                    top: 19,
                     height: 6,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
@@ -237,7 +239,7 @@ class _ZoomTrackState extends State<_ZoomTrack> {
                   ),
                   Positioned(
                     left: thumbSize / 2,
-                    top: 21,
+                    top: 19,
                     height: 6,
                     width: fraction * trackWidth,
                     child: DecoratedBox(
@@ -250,7 +252,7 @@ class _ZoomTrackState extends State<_ZoomTrack> {
                   for (final mark in widget.marks)
                     Positioned(
                       left: thumbSize / 2 + _fraction(mark) * trackWidth - 1,
-                      top: 14,
+                      top: 12,
                       width: 2,
                       height: 20,
                       child: DecoratedBox(
@@ -262,7 +264,7 @@ class _ZoomTrackState extends State<_ZoomTrack> {
                     ),
                   Positioned(
                     left: fraction * trackWidth,
-                    top: (48 - thumbSize) / 2,
+                    top: (44 - thumbSize) / 2,
                     width: thumbSize,
                     height: thumbSize,
                     child: Container(
@@ -290,7 +292,7 @@ class _ZoomTrackState extends State<_ZoomTrack> {
                             maxLines: 1,
                             style: const TextStyle(
                               color: Colors.black,
-                              fontSize: 9,
+                              fontSize: 8,
                               fontWeight: FontWeight.w900,
                               fontFeatures: [FontFeature.tabularFigures()],
                             ),

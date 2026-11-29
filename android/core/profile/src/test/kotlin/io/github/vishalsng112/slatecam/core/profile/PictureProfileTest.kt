@@ -27,15 +27,45 @@ class PictureProfileTest {
     }
 
     @Test
-    fun `slate look is an S-Cinetone-style curve`() {
+    fun `slate look is a flat EOS-inspired curve`() {
         val profile = PictureProfile.SLATE_LOOK
-        assertEquals(GammaPreset.SCINETONE, profile.settings.gamma)
+        assertEquals(GammaPreset.FLAT, profile.settings.gamma)
+        assertEquals(ColorMode.EOS_V5, profile.settings.colorMode)
         val render = profile.render()
         assertTrue(render.gammaShoulder > 0f)
+        assertTrue(render.gammaPower < 1f)
         assertTrue(render.colorOps)
         assertTrue(render.kneePoint < 1f)
-        assertEquals(0.02f, render.gammaToe, 0.0001f)
-        assertEquals(-2, profile.settings.saturation)
+        assertTrue(render.gammaToe > 0f)
+        assertEquals(4, profile.settings.saturation)
+    }
+
+    @Test
+    fun `cine look uses S-Gamut Cine separation`() {
+        val profile = PictureProfile.CINE
+        assertEquals(GammaPreset.CINE2, profile.settings.gamma)
+        assertEquals(ColorMode.SGAMUT_CINE, profile.settings.colorMode)
+        val render = profile.render()
+        assertTrue(render.colorOps)
+        assertTrue(render.kneePoint < 1f)
+        assertEquals(0, profile.settings.saturation)
+        assertEquals(1f, render.saturation, 0.0001f)
+    }
+
+    @Test
+    fun `look matrices preserve neutral white`() {
+        for (mode in listOf(ColorMode.SGAMUT_CINE, ColorMode.EOS_V5)) {
+            val matrix = PictureProfile.custom(
+                ProfileSettings(colorMode = mode),
+            ).render().colorMatrix
+            for (row in 0 until 3) {
+                assertEquals(
+                    1f,
+                    matrix[row * 3] + matrix[row * 3 + 1] + matrix[row * 3 + 2],
+                    0.001f,
+                )
+            }
+        }
     }
 
     @Test
@@ -97,11 +127,12 @@ class PictureProfileTest {
     }
 
     @Test
-    fun `only three profiles are offered`() {
+    fun `four profiles are offered`() {
         assertEquals(
-            listOf("standard", "slatelook", "custom"),
+            listOf("standard", "slatelook", "cine", "custom"),
             PictureProfile.all.map { it.id },
         )
+        assertEquals(ProfileKind.CINE, PictureProfile.byId("cine").kind)
         assertEquals(
             ProfileKind.STANDARD,
             PictureProfile.byId("slatelog").kind,

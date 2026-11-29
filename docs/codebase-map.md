@@ -16,6 +16,7 @@ the owner of each concern and the contracts between modules.
 | [`probe-schema.md`](probe-schema.md) | Probe JSON contract | Implementation history |
 | [`probe-coverage.md`](probe-coverage.md) | What the prober does/does not collect | Probe schema detail |
 | [`test-devices.md`](test-devices.md) | Chronological device evidence | Current status |
+| [`quality-checklist.md`](quality-checklist.md) | Release-candidate regression, stress and lifecycle checks | Phase plans |
 | [`ui-design.md`](ui-design.md) | UI layout, controls, responsive rules | Native behaviour |
 | [`adr/`](adr/) | Accepted architecture decisions | Open questions |
 | [`../AGENTS.md`](../AGENTS.md) | Rules for future coding sessions, doc update policy | Product docs |
@@ -54,12 +55,14 @@ root is `android/`, not the repository root.
 | Camera state, session, repeating request | `:core:camera` | `CameraController.kt` |
 | Zoom target and smooth ramp | `:core:camera` | `SmoothZoom.kt`, `CameraController.setZoomRatio` |
 | Per-camera capabilities | `:core:camera` | `CameraCapabilities.kt` |
-| Recording modes / common mode | `:core:camera` | `RecordingModeCatalog.kt`, `RecordingMode` (resolution/aspect/fps/bitrate/bitDepth), `RecordingBitrate` (`BitrateControl`, CBR presets) |
+| Recording modes / common mode | `:core:camera` | `RecordingModeCatalog.kt`, `RecordingMode` (resolution/aspect/fps/bitrate/bitDepth/codec/transfer), `RecordingBitrate` (`BitrateControl`, CBR presets) |
+| Video codec/depth/transfer | `:core:common`, `:core:camera`, `:core:codec`, `:core:probe` | `VideoCodec`/`VideoTransfer`, `VideoEncoderCapabilities.kt`, `ClipRecorder.kt` |
+| Automatic lens matching | `:core:common`, `:core:camera`, `:bridge`, `:core:probe` | `LensMatch.kt`, `CameraController.latestLensSample`, `SceneColor` from `FrameAnalysis`, `SlateCamBridge.applyPendingLensMatch`/`onSceneAnalysis`, `LensMatchVerifier.kt` |
 | Lens set rules | `:core:camera` | `LensSet.kt` (`LensSetMode`, `LensSet`, `LensSetModes`) |
-| Exposure P/S/M | `:core:camera` | `ExposureEngine.kt` |
+| Exposure AE/P/S/M, AE hold and 1/50 floor | `:core:camera` | `ExposureEngine.kt`, `AeHoldController.kt`, `CameraController.setExposureMode/setIso/setShutterNs/setShutterAngle`, `submitMetering` |
+| Processing modes (edge/NR/hot pixel/aberration/distortion) | `:core:camera`, `:bridge`, Flutter | `CameraController.set*Mode/applyControls`, Capture card |
 | Manual white balance | `:core:camera`, `:core:gpu` | `ManualWhiteBalance.kt`, `CameraController.applyControls`, `GlPreviewRenderer.setManualWhiteBalance` |
-| Metering patterns and response speed | `:core:camera` | `Metering.kt`, `ExposureEngine.kt` |
-| Luma grid for metering | `:core:gpu` | `FrameAnalysis.kt`, `GlPreviewRenderer.runAnalysis` |
+| Luma grid for histogram/focus | `:core:gpu` | `FrameAnalysis.kt`, `GlPreviewRenderer.runAnalysis` |
 | Lens-shading / vignette correction | `:core:camera` | `ShadingCorrection.kt`, `CameraController.applyControls` |
 | Focus mode policy | `:core:camera` | `FocusMode.kt` |
 | Focus interface, modes, CAF default | `:core:camera` | `FocusController.kt`, `FocusMode.kt` |
@@ -74,20 +77,20 @@ root is `android/`, not the repository root.
 | Custom profile persistence | `:bridge` | `setProfileSettings`, `encodeSettings`/`decodeSettings` |
 | Per-lens calibration / WB / shadow | `:core:device` | `CalibrationEntry`, `DeviceDatabase.calibrationFor`, `InputProfile` |
 | Independent viewfinder resolution | `:core:gpu`, `:bridge`, Flutter | `GlPreviewRenderer` capture/preview sizes, `SlateCamBridge.previewOutputFor` |
-| OIS / EIS requests | `:core:camera` | `CameraController.readCapabilities/applyControls` |
+| Stabilisation mode (OIS/EIS, gyro reserved) | `:core:common`, `:core:camera`, `:bridge` | `StabilizationMode`, `CameraController.setStabilization/applyControls` |
 | Frame rendering, shader, overlays | `:core:gpu` | `GlPreviewRenderer.kt` |
 | Live telemetry vs configuration state | `:bridge`, Flutter | `SlateCamBridge.pushTelemetry/pushState`, `CameraTelemetry`, `capture_screen.dart` builders |
-| Recording/mux/audio | `:core:codec` | `ClipRecorder.kt`, `GyroRecorder.kt`, `AudioInputs.kt`, `AudioMonitor.kt`, `AudioMeter.kt` |
+| Recording/mux/audio | `:core:codec` | `ClipRecorder.kt`, `GyroRecorder.kt`, `AudioInputs.kt`, `AudioMonitor.kt`, `AudioMeter.kt`, `AudioLimiter.kt` |
 | Clip library / playback | `:core:storage`, Flutter | `MediaLibrary.kt`, `playback_screen.dart` |
 | HEVC SPS verification | `:core:common` | `HevcSps.kt` |
 | Look, LUT | `:core:profile` | `PictureProfile.kt`, `Lut3D.kt` |
 | Device quirks/calibration | `:core:device` | `DeviceDatabase.kt`, `DeviceDatabaseRepository.kt`, `CapabilityGates.kt` |
 | Probe | `:core:probe` | `ProbeRunner.kt`, `source/`, `verify/`, `eval/`, `eval/LogicalZoom.kt` |
 | Flutter state/commands | `:bridge` | `SlateCamBridge.kt`, generated Pigeon |
-| Control surface | `lib/src/ui` | `capture_screen.dart` preview/dock, `control_deck.dart` console |
+| Control surface | `lib/src/ui` | `capture_screen.dart` preview/chrome, `control_deck.dart` Controls sheet, `ui_keys.dart` selectors |
 | Lens-switch encoder continuity | `:bridge` | `SwitchFramePump.kt`, `GlPreviewRenderer.repeatLastFrame` |
 | Colour calibration math | `:core:profile` | `ColorCalibration.kt` |
-| UI | `lib/src/ui` | `capture_screen.dart`, `control_deck.dart`, `zoom_plugin.dart` |
+| UI | `lib/src/ui` | `capture_screen.dart`, `control_deck.dart`, `widgets.dart`, `ui_tokens.dart`, `ui_keys.dart`, `zoom_plugin.dart` |
 
 ## Flows
 
@@ -119,7 +122,7 @@ The camera closes while the clips screen is open and reopens when it is popped.
 ### Audio
 `AudioManager inputs → :core:codec AudioInputs → AudioMonitor (pre-roll)
 → 10 Hz AudioTelemetry → Flutter audio card`
-`AudioInputs → ClipRecorder audio thread (gain + meter) → AAC 48 kHz stereo
+`AudioInputs → ClipRecorder audio thread (gain + limiter + meter) → AAC
 → MediaMuxer`
 
 The monitor and recorder are mutually exclusive: the monitor stops before the
@@ -146,7 +149,7 @@ on camera change`
 | Change preview/recording orientation | `GlPreviewRenderer` shader/`setGlRotation` | `CameraController.glRotationDegrees`, ADR 0006 |
 | Add colour transform/log/LUT | `:core:profile` + `ShaderSource.FRAGMENT` | `GlPreviewRenderer.drawQuad` uniforms; ADR 0005 |
 | Add an AI feature | `:core:ai/AiEngine.kt` | Renderer offscreen pass + `AiFrameGate`, bridge config/UI |
-| Add a UI control | `pigeon/slatecam.dart` | Regenerate Pigeon; bridge; `control_deck.dart`/`capture_screen.dart` |
+| Add a UI control | `pigeon/slatecam.dart` | Regenerate Pigeon; bridge; `control_deck.dart`/`capture_screen.dart`; add a key in `ui_keys.dart` and document it in `ui-design.md` §5.12 |
 | Add/change audio routing or metering | `:core:codec/AudioInputs.kt`, `AudioMonitor.kt`, `AudioMeter.kt` | `ClipRecorder` audio loop, `SlateCamBridge` ticker, `AudioTelemetry`, audio card |
 | Add a device quirk | `assets/device-database.json` | `QuirkActions` consumer; report evidence |
 | Change grading/HLG policy | `CapabilityGates.kt`, `ClipRecorder.kt` | Probe verification, ADR 0004 |
@@ -168,8 +171,8 @@ on camera change`
 - **Device DB:** `slatecam.device-db` v1, `docs/device-database.md`.
 - **Orientation/aspect:** ADR 0006.
 - **Lens-shading (vignette) correction:** ADR 0009.
-- **Stabilisation and focus modes:** ADR 0010.
-- **Exposure metering and response speed:** ADR 0011.
+- **Stabilisation and focus modes:** ADR 0010, unified stabilisation and gyro: ADR 0038.
+- **Manual exposure and shutter floor:** `ExposureLimits` (ADR 0011 is superseded by the manual-only interface).
 - **Software focus engine and scenarios:** ADR 0012.
 - **Viewfinder gestures and tap-to-focus:** ADR 0013.
 - **Viewfinder presentation and resolution control:** ADR 0022.
@@ -185,6 +188,7 @@ on camera change`
 - **Media library and playback:** ADR 0026.
 - **Manual white balance:** ADR 0021.
 - **Shoot profiles / lens set:** ADR 0007, renamed and unified in ADR 0035.
+- **Unified stabilisation / gyro:** ADR 0038.
 
 ## Keeping docs current
 
@@ -226,7 +230,8 @@ when testing camera access. Probe launch:
 - Dual-session lens switching is implemented for exposed pairs with a passing
   `dualSessionSwitch` verdict; the frame pump remains for other pairs/modes
   (ADR 0030).
-- Audio capture uses PCM16 48 kHz stereo; input selection and gain are data.
+- Audio capture negotiates PCM16 48/44.1/32/16/8 kHz and stereo/mono; input
+  selection, gain and the peak limiter are data.
   Headphone monitoring, 24-bit capture and a limiter are not implemented.
 - Manual white balance anchors on the nearest HAL AWB preset and applies the
   kelvin/tint residual in the scene-linear shader; absolute kelvin accuracy is

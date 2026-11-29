@@ -64,6 +64,20 @@ data class InputProfile(
 
     fun matrixArray(): FloatArray = matrix.toFloatArray()
 
+    /**
+     * Combines a device calibration with a live lens-match trim. The camera
+     * module owns the trim policy; this module only composes the numbers.
+     */
+    fun withLensTrim(
+        exposureGain: Float,
+        wbRedGain: Float,
+        wbBlueGain: Float,
+    ): InputProfile = copy(
+        exposureTrim = exposureTrim * exposureGain,
+        wbROffset = wbROffset * wbRedGain,
+        wbBOffset = wbBOffset * wbBlueGain,
+    )
+
     companion object {
         val IDENTITY_MATRIX = listOf(
             1f, 0f, 0f,

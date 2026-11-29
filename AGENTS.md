@@ -46,5 +46,6 @@ cd android && ./gradlew checkModuleGraph :core:common:testDebugUnitTest \
 ```
 
 Real-device tests and evidence go in `docs/test-devices.md` with the build
-number and measured outputs. The test bench is the OnePlus Pad 3 and POCO X6
-Pro; both Phase 3 and the Phase 5.5 foundation have been exercised on each.
+number and measured outputs. The current test bench is the Xiaomi Pad 6 and
+POCO X6 Pro. The Xiaomi Pad 6 is 8-bit-only; historical Phase 3/5.5 evidence
+from the previous OnePlus Pad 3 bench is retained in `docs/test-devices.md`.

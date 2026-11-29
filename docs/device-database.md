@@ -124,24 +124,35 @@ camera → (HLG→SDR preview) → per-lens WB + shadow trim + CCM
        → creative profile → LUT → preview overlays
 ```
 
-The bundled database currently ships **no measured calibration entries**. Until
-a ColorChecker matrix is added, `InputProfile` stays identity and the UI reports
-`identity · no measured data`. This is deliberate: inventing a matrix would make
-the preview change without evidence.
+The bundled database ships **no measured calibration entries**. Until a
+maintainer adds a ColorChecker matrix, a device's `InputProfile` stays identity
+and the UI reports `identity · no measured data`. This is deliberate: inventing
+a matrix would make the preview change without evidence.
 
-`ColorCalibration.solve` (`:core:profile`) converts 24 observed/reference RGB
-patches into the matrix and exposure trim used above. It rejects degenerate fits
-and returns identity rather than a guessed result. Feed it the patch means from
-a target captured under one exposure/white-balance state, then copy the printed
-matrix into a `calibrations` entry.
+That does **not** mean lenses are unmatched. `LensMatch` (`:core:camera`) derives
+a small, clamped exposure and white-balance trim from the two lenses' converged
+HAL 3A metadata during a switch (see
+[ADR 0037](adr/0037-automatic-lens-matching.md)). The trim is composed with the
+device's `InputProfile` for the incoming camera, never persisted, and cleared
+when the operator changes exposure or white balance. Users are not asked to
+calibrate anything.
+
+`ColorCalibration.solve` (`:core:profile`) remains the maintainer tool: it
+converts 24 observed/reference RGB patches into an optional per-device matrix and
+exposure trim. It rejects degenerate fits and returns identity rather than a
+guessed result. Apply matrices only as bounded background corrections; the
+working stage is scene-linear and already-processed footage will clip or shift
+hue if a matrix is pushed too far.
 
 ## Adding a device or calibration
 
 1. Run the prober on the device and keep the summary report.
 2. Add a quirk only when the report or a test recording proves a workaround is
    needed. Record the failing request, API range, and evidence link.
-3. For colour, capture a ColorChecker under the intended illuminant, derive the
-   3×3 normalisation and trims, and add one `calibrations` entry per camera.
+3. For an optional colour profile, capture a ColorChecker under the intended
+   illuminant, derive the 3×3 normalisation and trims, and add one
+   `calibrations` entry per camera. This is maintainer work; do not expose it as
+   a user workflow.
 4. Validate the JSON against `DeviceDatabase.validate()`, then either ship it in
    the bundled asset or push it to `files/device-database.json`.
 5. Reload from the Device Database panel and confirm the applied quirk/calibration

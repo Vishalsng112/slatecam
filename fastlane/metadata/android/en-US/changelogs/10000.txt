@@ -1,0 +1,9 @@
+First public release.
+
+• Manual exposure (P/S/M), ISO, shutter speed and shutter angle, manual focus and white balance
+• HEVC recording with AAC audio to Movies/SlateCam, 16:9 and 4:3, 24/25/30 fps
+• Verified 10-bit HLG on capable devices; honest 8-bit SDR elsewhere
+• Variable or fixed CBR bitrate, audio gain, limiter and metering
+• Picture profiles, creative LUTs, histogram, waveform, zebra, false colour and peaking
+• Per-lens probing, lens sets, shoot profiles and a versioned device database
+• No account, no ads, no telemetry

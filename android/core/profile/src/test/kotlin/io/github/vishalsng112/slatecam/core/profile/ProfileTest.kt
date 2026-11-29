@@ -97,6 +97,19 @@ class InputProfileTest {
     }
 
     @Test
+    fun `lens trim composes with the device profile`() {
+        val base = InputProfile(exposureTrim = 1.2f, wbROffset = 1.1f, wbBOffset = 0.9f)
+        val trimmed = base.withLensTrim(
+            exposureGain = 0.5f,
+            wbRedGain = 0.9f,
+            wbBlueGain = 1.1f,
+        )
+        assertEquals(0.6f, trimmed.exposureTrim, 0.0001f)
+        assertEquals(0.99f, trimmed.wbROffset, 0.0001f)
+        assertEquals(0.99f, trimmed.wbBOffset, 0.0001f)
+    }
+
+    @Test
     fun `matrix swaps red and blue`() {
         val swap = InputProfile(
             matrix = listOf(

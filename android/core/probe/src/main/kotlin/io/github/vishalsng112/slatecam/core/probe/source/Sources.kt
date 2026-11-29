@@ -158,8 +158,13 @@ object AudioSource {
             }
             .distinctBy { "${it.type}/${it.sampleRates}/${it.channelCounts}" }
 
+        val supportedRates = details
+            .flatMap { it.sampleRates }
+            .distinct()
+            .sortedDescending()
+            .ifEmpty { listOf(48_000, 44_100) }
         return AudioInfo(
-            sampleRates = listOf(48_000, 44_100),
+            sampleRates = supportedRates,
             maxInputChannels = details.flatMap { it.channelCounts }.maxOrNull() ?: 2,
             pcm24Bit = supports24BitPcm(),
             lowLatency = outputFrames in 1..192,

@@ -21,6 +21,8 @@ import android.util.Range
 import android.util.Size
 import android.view.Surface
 import io.github.vishalsng112.slatecam.core.common.FlickerGrid
+import io.github.vishalsng112.slatecam.core.common.StabilizationMode
+import io.github.vishalsng112.slatecam.core.common.LensSample
 import io.github.vishalsng112.slatecam.core.common.ShutterAngle
 import java.util.concurrent.Executor
 import kotlin.math.roundToInt
@@ -58,7 +60,7 @@ data class CameraUiState(
     val autoExposure: Boolean,
     val autoFocus: Boolean,
     val autoFocusSupported: Boolean = true,
-    val focusMode: String = "continuous_video",
+    val focusMode: String = FocusMode.CONTINUOUS,
     val focusModes: List<String> = emptyList(),
     val focusScenario: String = FocusScenario.WEDDING.wireValue,
     val focusScenarios: List<String> = FocusScenario.wireValues,
@@ -89,6 +91,12 @@ data class CameraUiState(
     val edgeModes: List<String> = emptyList(),
     val noiseReduction: String = "off",
     val noiseReductionModes: List<String> = emptyList(),
+    val hotPixelMode: String = "off",
+    val hotPixelModes: List<String> = emptyList(),
+    val aberrationMode: String = "off",
+    val aberrationModes: List<String> = emptyList(),
+    val distortionMode: String = "off",
+    val distortionModes: List<String> = emptyList(),
     val antibanding: String = "auto",
     val antibandingModes: List<String> = emptyList(),
     /** Lens-shading (vignette) correction preference for the active sensor. */
@@ -99,13 +107,18 @@ data class CameraUiState(
     val oisEnabled: Boolean = false,
     val eisSupported: Boolean = false,
     val eisEnabled: Boolean = false,
-    val exposureMode: String = ExposureMode.PROGRAM.wireValue,
+    /** One of off | ois | eis | gyro. Gyro is reserved for the future engine. */
+    val stabilizationMode: String = StabilizationMode.OFF.wireValue,
+    val exposureMode: String = ExposureMode.AE.wireValue,
     val exposureModes: List<String> = ExposureMode.wireValues,
-    val meteringMode: String = MeteringMode.MULTI.wireValue,
-    val meteringModes: List<String> = MeteringMode.wireValues,
-    /** 0 = slowest, 1 = fastest exposure response. */
-    val meteringSpeed: Float = 0.5f,
-)
+) {
+    /** Off plus every stabiliser this lens can actually run. */
+    val stabilizationModes: List<String>
+        get() = StabilizationMode.available(
+            ois = oisSupported,
+            eis = eisSupported,
+        )
+}
 
 /**
  * Owns the Camera2 device, session and repeating request.
@@ -145,6 +158,7 @@ class CameraController(private val context: Context) {
     private var isoMax = 3200
     private var shutterMinNs = 1_000L
     private var shutterMaxNs = 1_000_000_000L
+    private var sensorShutterMaxNs = 1_000_000_000L
     private val focus = FocusController { ensureFocusRamp() }
     private var wbModes: List<String> = listOf("auto")
     private var fpsRange: Range<Int>? = null
@@ -154,14 +168,22 @@ class CameraController(private val context: Context) {
     private var wbMode = "auto"
     private var wbKelvin = ManualWhiteBalance.DEFAULT_KELVIN
     private var wbTint = ManualWhiteBalance.DEFAULT_TINT
+    private var wbRedGain = 1f
+    private var wbGreenGain = 1f
+    private var wbBlueGain = 1f
+    private var gainsSeen = false
+    private var lensSampleFrames = 0
+    @Volatile
+    private var latestLensSample: LensSample? = null
     private var manualWbSupported = false
     private var manualPreset = "daylight"
     private var manualPresetCct = 5500
+
     private var autoExposure = true
     private var exposureMode = ExposureMode.AE
-    private val exposureController = ExposureController()
-    private var meteringMode = MeteringMode.MULTI
-    private var meteringSpeed = 0.5f
+    private val exposureController = ExposureController(deadBandEv = 0.15f)
+    private val aeHold = AeHoldController()
+    private var aeLockApplied = false
     private var lastMeteringNs = 0L
     private var lastMeterLogMs = 0L
     private var aeCompensationSteps = 0
@@ -170,6 +192,7 @@ class CameraController(private val context: Context) {
     private var aeCompensationStepEv = 0f
     private var aeCompensationAccumulator = 0f
     private var lastPCompensationMs = 0L
+
     private var lastFocusLogMs = 0L
     private var lastWbLog: String? = null
     private var focusRampScheduled = false
@@ -188,6 +211,14 @@ class CameraController(private val context: Context) {
     private var noiseReductionModes: List<String> = emptyList()
     private var antibandingModes: List<String> = emptyList()
     private var hotPixelModes: List<String> = emptyList()
+    private var hotPixelMode = "off"
+    private var hotPixelChosen = false
+
+    /** Explicit processing picks survive a camera switch; defaults are re-derived. */
+    private var aberrationChosen = false
+    private var distortionChosen = false
+    private var aberrationMode = "off"
+    private var distortionMode = "off"
     private var shadingModes: List<String> = emptyList()
     private var shadingCorrection = true
     private var shadingSupported = false
@@ -197,6 +228,8 @@ class CameraController(private val context: Context) {
     private var videoStabilizationModes: List<String> = emptyList()
     private var eisSupported = false
     private var eisEnabled = true
+    private var stabilizationMode = StabilizationMode.OFF.wireValue
+    private var stabilizationInitialized = false
     private var aberrationModes: List<String> = emptyList()
     private var distortionModes: List<String> = emptyList()
 
@@ -225,6 +258,13 @@ class CameraController(private val context: Context) {
 
     val isTenBitActive: Boolean get() = tenBitActive
 
+    /**
+     * Latest converged 3A reading for automatic lens matching, or null until
+     * enough frames have arrived. The reading is scene-specific; callers must
+     * not persist it.
+     */
+    fun latestLensSample(): LensSample? = latestLensSample
+
     fun open(
         previewTarget: Surface,
         width: Int,
@@ -251,6 +291,12 @@ class CameraController(private val context: Context) {
                 cameraId = selectedId
                 preferredCameraId = selectedId
                 activePhysicalCameraId = null
+                wbRedGain = 1f
+                wbGreenGain = 1f
+                wbBlueGain = 1f
+                gainsSeen = false
+                lensSampleFrames = 0
+                latestLensSample = null
                 val characteristics = manager.getCameraCharacteristics(selectedId)
                 currentCharacteristics = characteristics
                 readCapabilities(characteristics)
@@ -285,6 +331,10 @@ class CameraController(private val context: Context) {
             } catch (t: Throwable) {
                 open = false
                 errorMessage = "${t.javaClass.simpleName}: ${t.message}"
+                android.util.Log.w(
+                    "SlateCam",
+                    "open camera ${cameraId} failed: $errorMessage",
+                )
                 emit()
             }
         }
@@ -307,6 +357,8 @@ class CameraController(private val context: Context) {
             iso = value.coerceIn(isoMin, isoMax)
             exposureMode = ExposureMode.MANUAL
             autoExposure = false
+            aeHold.reset()
+            aeLockApplied = false
             applyAndEmit()
         }
     }
@@ -320,6 +372,20 @@ class CameraController(private val context: Context) {
 
     private fun snapShutter(ns: Long): Long =
         FlickerGrid.snap(ns, shutterStepNs(), shutterMinNs, shutterMaxNs)
+
+    /** Recompute the flicker/frame-rate shutter ceiling. */
+    private fun refreshShutterCeiling() {
+        shutterMaxNs = ExposureLimits.clampExposure(
+            sensorShutterMaxNs,
+            antibanding,
+            targetFps,
+        )
+        shutterNs = if (autoExposure) {
+            shutterNs.coerceIn(shutterMinNs, shutterMaxNs)
+        } else {
+            snapShutter(shutterNs).coerceAtMost(shutterMaxNs)
+        }
+    }
 
     fun setShutterNs(value: Long) {
         handler.post {
@@ -335,6 +401,8 @@ class CameraController(private val context: Context) {
                 exposureMode = ExposureMode.MANUAL
             }
             autoExposure = false
+            aeHold.reset()
+            aeLockApplied = false
             lastMeteringNs = 0L
             applyAndEmit()
         }
@@ -347,27 +415,27 @@ class CameraController(private val context: Context) {
                 exposureMode = ExposureMode.MANUAL
             }
             autoExposure = false
+            aeHold.reset()
+            aeLockApplied = false
             lastMeteringNs = 0L
             applyAndEmit()
         }
     }
 
-    /**
-     * Selects P, S, or M. Frames that arrive with an unknown value stay in P.
-     */
+    /** Selects AE, P, S or M. */
     fun setExposureMode(mode: String) {
         val selected = ExposureMode.fromWire(mode)
         handler.post {
             exposureMode = selected
             autoExposure = selected == ExposureMode.AE ||
                 selected == ExposureMode.PROGRAM
+            aeHold.reset()
+            aeLockApplied = false
             lastMeteringNs = 0L
             // The HAL's last automatic exposure was not grid-aligned; snap it
             // before S or M starts holding it.
             if (!autoExposure) shutterNs = snapShutter(shutterNs)
             if (selected == ExposureMode.AE || selected == ExposureMode.PROGRAM) {
-                // Start from a neutral bias; in P the meter takes over from
-                // there, while AE stays pure HAL.
                 aeCompensationSteps = 0
                 aeCompensationAccumulator = 0f
             }
@@ -455,6 +523,7 @@ class CameraController(private val context: Context) {
             val characteristics = currentCharacteristics ?: return@post
             fpsRange = pickFpsRange(characteristics, targetFps)
             frameRate = fpsRange?.upper ?: targetFps
+            refreshShutterCeiling()
             applyAndEmit()
         }
     }
@@ -495,10 +564,11 @@ class CameraController(private val context: Context) {
     }
 
     /**
-     * Feeds the GPU luma grid into the metering loop.
+     * Feeds the GPU luma grid into the auto-exposure loop.
      *
-     * P applies the error as AE exposure compensation, S as ISO, and M leaves
-     * exposure untouched. Safe to call from the GL thread.
+     * P applies the error as AE compensation, S as ISO, and M leaves exposure
+     * untouched. The metering pattern (multi) and response speed are fixed;
+     * they are no longer operator controls. Safe to call from the GL thread.
      */
     fun submitMetering(lumaGrid: FloatArray, gridWidth: Int, gridHeight: Int) {
         if (gridWidth <= 0 || gridHeight <= 0 ||
@@ -508,16 +578,20 @@ class CameraController(private val context: Context) {
         }
         handler.post {
             if (session == null || builder == null) return@post
-            if (exposureMode == ExposureMode.MANUAL) return@post
-            // Pure HAL AE gets no software loop until the shutter cap forces
-            // the controller into software exposure.
-            if (exposureMode == ExposureMode.AE && autoExposure) return@post
             val sample = ExposureMeter.measure(
-                meteringMode,
+                MeteringMode.MULTI,
                 lumaGrid,
                 gridWidth,
                 gridHeight,
             ) ?: return@post
+
+            // AE hold needs the scene luma even in pure HAL AE; P/S use the
+            // same sample for their loop below.
+            if (autoExposure && exposureMode == ExposureMode.AE) {
+                aeHold.onLuma(sample.measuredLuma)
+                return@post
+            }
+            if (exposureMode == ExposureMode.MANUAL) return@post
 
             val now = SystemClock.elapsedRealtimeNanos()
             val elapsed = if (lastMeteringNs == 0L) {
@@ -532,8 +606,7 @@ class CameraController(private val context: Context) {
                 lastMeterLogMs = nowMs
                 android.util.Log.i(
                     "SlateCamMeter",
-                    "mode=${meteringMode.wireValue} " +
-                        "measured=${sample.measuredLuma} target=${sample.targetLuma} " +
+                    "measured=${sample.measuredLuma} target=${sample.targetLuma} " +
                         "ev=${sample.errorEv} exposure=${exposureMode.wireValue} " +
                         "iso=$iso comp=$aeCompensationSteps",
                 )
@@ -545,12 +618,7 @@ class CameraController(private val context: Context) {
                 ) {
                     return@post
                 }
-                // The software focus search changes sharpness; do not also
-                // chase brightness with the AE bias during that search.
                 if (focus.isSearching) return@post
-                // P has the HAL AE and our bias in the same feedback path. At
-                // 15 Hz analysis the two loops can fight, so update the bias at
-                // 5 Hz, use a wider dead band, and move at most one step.
                 val nowMs = SystemClock.elapsedRealtime()
                 if (nowMs - lastPCompensationMs < 200L) return@post
                 lastPCompensationMs = nowMs
@@ -561,7 +629,7 @@ class CameraController(private val context: Context) {
                 val correctionEv = exposureController.correctionEv(
                     sample,
                     P_UPDATE_SECONDS,
-                    meteringSpeed,
+                    METERING_SPEED,
                 )
                 if (correctionEv == 0f) return@post
                 aeCompensationAccumulator += correctionEv / aeCompensationStepEv
@@ -576,7 +644,6 @@ class CameraController(private val context: Context) {
                     aeCompensationSteps = next
                     applyAndEmit()
                 } else {
-                    // At the compensation limit; do not accumulate further.
                     aeCompensationAccumulator = 0f
                 }
                 return@post
@@ -588,7 +655,7 @@ class CameraController(private val context: Context) {
                 isoMin,
                 isoMax,
                 elapsed,
-                meteringSpeed,
+                METERING_SPEED,
             )
             if (next != iso) {
                 iso = next
@@ -604,7 +671,6 @@ class CameraController(private val context: Context) {
      */
     fun setFocusPoint(bufferX: Float, bufferY: Float) {
         handler.post {
-            lastMeteringNs = 0L
             when (focus.onPointFocus(SystemClock.elapsedRealtime())) {
                 FocusController.PointFocus.SOFTWARE -> emit()
                 FocusController.PointFocus.IGNORE -> return@post
@@ -612,9 +678,9 @@ class CameraController(private val context: Context) {
                     if (maxAfRegions <= 0) return@post
                     afRegion = activeRegionFor(bufferX, bufferY) ?: return@post
                     applyAndEmit()
-                    // Continuous modes follow the new region themselves.
-                    // Triggering a full scan on top of CAF makes it hunt.
-                    if (!focus.isContinuous) triggerAf()
+                    // SINGLE requests one acquisition; CONTINUOUS follows the
+                    // new region itself, so it must not be triggered again.
+                    if (focus.consumeTrigger()) triggerAf()
                 }
             }
         }
@@ -674,6 +740,10 @@ class CameraController(private val context: Context) {
     private fun triggerAf() {
         val request = builder ?: return
         val captureSession = session ?: return
+        android.util.Log.i(
+            "SlateCamFocus",
+            "trigger mode=${focus.mode} region=${afRegion != null}",
+        )
         runCatching {
             request.set(CaptureRequest.CONTROL_AF_TRIGGER, CameraMetadata.CONTROL_AF_TRIGGER_START)
             captureSession.capture(request.build(), null, handler)
@@ -779,44 +849,19 @@ class CameraController(private val context: Context) {
         }
     }
 
-    fun setAutoExposure() {
-        handler.post {
-            exposureMode = ExposureMode.AE
-            autoExposure = true
-            aeCompensationSteps = 0
-            aeCompensationAccumulator = 0f
-            lastMeteringNs = 0L
-            aeCompensationSteps = 0
-            aeCompensationAccumulator = 0f
-            applyAndEmit()
-        }
-    }
-
-    fun setMeteringMode(mode: String) {
-        val selected = MeteringMode.fromWire(mode)
-        handler.post {
-            if (meteringMode == selected) return@post
-            meteringMode = selected
-            lastMeteringNs = 0L
-            aeCompensationAccumulator = 0f
-            emit()
-        }
-    }
-
-    fun setMeteringSpeed(speed: Float) {
-        handler.post {
-            val clamped = speed.coerceIn(0f, 1f)
-            if (meteringSpeed == clamped) return@post
-            meteringSpeed = clamped
-            emit()
-        }
-    }
-
     fun setFocusMode(mode: String) {
         handler.post {
             if (!focus.selectMode(mode, SystemClock.elapsedRealtime())) return@post
-            if (mode == FocusMode.OFF || mode == FocusMode.SOFTWARE) afRegion = null
+            if (focus.mode == FocusMode.MANUAL || focus.mode == FocusMode.SOFTWARE) {
+                afRegion = null
+            }
+            android.util.Log.i(
+                "SlateCamFocus",
+                "mode=${focus.mode} available=${focus.availableModes} " +
+                    "afRegion=${afRegion != null}",
+            )
             applyAndEmit()
+            if (focus.consumeTrigger()) triggerAf()
         }
     }
 
@@ -875,18 +920,29 @@ class CameraController(private val context: Context) {
         }
     }
 
-    fun setOis(enabled: Boolean) {
-        handler.post {
-            if (oisEnabled == enabled) return@post
-            oisEnabled = enabled
-            applyAndEmit()
-        }
-    }
+    private fun availableStabilizationModes(): List<String> =
+        StabilizationMode.available(
+            ois = oisSupported,
+            eis = eisSupported,
+        )
 
-    fun setEis(enabled: Boolean) {
+    /**
+     * Selects the one stabilisation mode for this lens. OIS and EIS are Camera2
+     * requests; GYRO is reserved for a future software engine and is not
+     * offered until that engine reports support.
+     */
+    fun setStabilization(mode: String) {
         handler.post {
-            if (eisEnabled == enabled) return@post
-            eisEnabled = enabled
+            val requested = StabilizationMode.fromWire(mode)
+            val resolved = if (requested.wireValue in availableStabilizationModes()) {
+                requested
+            } else {
+                StabilizationMode.OFF
+            }
+            if (stabilizationMode == resolved.wireValue) return@post
+            stabilizationMode = resolved.wireValue
+            oisEnabled = resolved == StabilizationMode.OIS
+            eisEnabled = resolved == StabilizationMode.EIS
             applyAndEmit()
         }
     }
@@ -907,14 +963,40 @@ class CameraController(private val context: Context) {
         }
     }
 
+    fun setHotPixelMode(mode: String) {
+        handler.post {
+            if (mode !in hotPixelModes) return@post
+            hotPixelMode = mode
+            hotPixelChosen = true
+            applyAndEmit()
+        }
+    }
+
+    fun setAberrationMode(mode: String) {
+        handler.post {
+            if (mode !in aberrationModes) return@post
+            aberrationMode = mode
+            aberrationChosen = true
+            applyAndEmit()
+        }
+    }
+
+    fun setDistortionMode(mode: String) {
+        handler.post {
+            if (mode !in distortionModes) return@post
+            distortionMode = mode
+            distortionChosen = true
+            applyAndEmit()
+        }
+    }
+
     fun setAntibanding(mode: String) {
         handler.post {
             if (mode !in antibandingModes) return@post
             antibanding = mode
             // Moving to another mains frequency must not leave a now-unsafe
-            // shutter in place. In P the HAL owns exposure, so leave the
-            // readback untouched.
-            if (!autoExposure) shutterNs = snapShutter(shutterNs)
+            // shutter in place. In AE/P the HAL owns exposure readback.
+            refreshShutterCeiling()
             android.util.Log.i(
                 "SlateCamExposure",
                 "antibanding=$mode stepNs=${shutterStepNs()} shutterNs=$shutterNs",
@@ -975,17 +1057,15 @@ class CameraController(private val context: Context) {
     }
 
     private fun readCapabilities(characteristics: CameraCharacteristics) {
+        aeHold.reset()
+        aeLockApplied = false
         val sens = characteristics.get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE)
         isoMin = sens?.lower ?: 100
         isoMax = sens?.upper ?: 3200
 
         val exposure = characteristics.get(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE)
         shutterMinNs = exposure?.lower ?: 1_000L
-        // Cap the slowest allowed exposure so a low-light take cannot fall
-        // below 48 fps worth of shutter and introduce ghosting.
-        shutterMaxNs = ExposureLimits.clampExposure(
-            exposure?.upper ?: 1_000_000_000L,
-        )
+        sensorShutterMaxNs = exposure?.upper ?: 1_000_000_000L
 
         // P-mode metering is applied as an EV bias on top of the HAL AE. The
         // range and step are per device.
@@ -1007,7 +1087,7 @@ class CameraController(private val context: Context) {
 
         focus.bind(
             halModes = characteristics.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES)
-                ?.map { FocusMode.fromHal(it) }
+                ?.map { FocusMode.halName(it) }
                 ?.filterNotNull()
                 ?.distinct()
                 ?: emptyList(),
@@ -1057,6 +1137,18 @@ class CameraController(private val context: Context) {
         frameRate = fpsRange?.upper ?: targetFps
         timestampRealtime = characteristics.get(CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE) ==
             CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE_REALTIME
+        if (!stabilizationInitialized) {
+            stabilizationMode = when {
+                oisSupported -> StabilizationMode.OIS.wireValue
+                eisSupported -> StabilizationMode.EIS.wireValue
+                else -> StabilizationMode.OFF.wireValue
+            }
+            stabilizationInitialized = true
+        } else if (stabilizationMode !in availableStabilizationModes()) {
+            stabilizationMode = StabilizationMode.OFF.wireValue
+        }
+        oisEnabled = stabilizationMode == StabilizationMode.OIS.wireValue
+        eisEnabled = stabilizationMode == StabilizationMode.EIS.wireValue
 
         val zoomRange = characteristics.get(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE)
         zoomByRatioControl = zoomRange != null && zoomRange.upper > zoomRange.lower
@@ -1092,22 +1184,56 @@ class CameraController(private val context: Context) {
         )?.map(::distortionName) ?: emptyList()
 
         if (!initialized) {
-            edgeMode = if ("off" in edgeModes) "off" else edgeModes.firstOrNull() ?: "off"
-            noiseReduction = if ("off" in noiseReductionModes) {
-                "off"
-            } else {
-                noiseReductionModes.firstOrNull() ?: "off"
-            }
+            // Neutral by default: no extra sharpening or noise reduction.
+            edgeMode = "off".takeIf { it in edgeModes }
+                ?: edgeModes.firstOrNull() ?: "off"
+            noiseReduction = "off".takeIf { it in noiseReductionModes }
+                ?: noiseReductionModes.firstOrNull() ?: "off"
+            // Corrections are on by default: hot-pixel/aberration at FAST,
+            // distortion at HIGH_QUALITY when the HAL offers it.
+            hotPixelMode = preferredMode(hotPixelModes, "fast", "high_quality")
+            aberrationMode = preferredMode(aberrationModes, "fast", "high_quality")
+            distortionMode = preferredMode(distortionModes, "high_quality", "fast")
+            // "auto" is the only default that follows the device's region. A
+            // fixed 50 Hz default (the old test-bench assumption) bands in
+            // 60 Hz countries, so only fall back to an explicit rate when the
+            // HAL has no auto mode.
             antibanding = when {
-                "50hz" in antibandingModes -> "50hz"
                 "auto" in antibandingModes -> "auto"
+                FlickerGrid.stepNs("auto") == FlickerGrid.SIXTY_HZ_STEP_NS &&
+                    "60hz" in antibandingModes -> "60hz"
+                "50hz" in antibandingModes -> "50hz"
                 else -> antibandingModes.firstOrNull() ?: "auto"
+            }
+        } else {
+            // A camera switch can remove a mode; fall back to the neutral
+            // choice instead of sending an unavailable value.
+            if (edgeMode !in edgeModes) edgeMode = "off"
+            if (noiseReduction !in noiseReductionModes) noiseReduction = "off"
+            // A lens hand-off can offer a different correction list. Keep an
+            // explicit pick when still valid; otherwise re-derive the tuned
+            // default so a hand-off does not silently leave the correction off.
+            if (!hotPixelChosen) {
+                hotPixelMode = preferredMode(hotPixelModes, "fast", "high_quality")
+            } else if (hotPixelMode !in hotPixelModes) {
+                hotPixelMode = preferredMode(hotPixelModes, "fast", "high_quality")
+            }
+            if (!aberrationChosen) {
+                aberrationMode = preferredMode(aberrationModes, "fast", "high_quality")
+            } else if (aberrationMode !in aberrationModes) {
+                aberrationMode = preferredMode(aberrationModes, "fast", "high_quality")
+            }
+            if (!distortionChosen) {
+                distortionMode = preferredMode(distortionModes, "high_quality", "fast")
+            } else if (distortionMode !in distortionModes) {
+                distortionMode = preferredMode(distortionModes, "high_quality", "fast")
             }
         }
 
         // Anti-banding is known only after the mode list above, so the
-        // flicker-safe snap happens here rather than with the range clamping.
-        if (!autoExposure) shutterNs = snapShutter(shutterNs)
+        // flicker-safe floor and snap happen here rather than with the range
+        // clamping.
+        refreshShutterCeiling()
 
         updateDisplayRotation(characteristics)
     }
@@ -1316,6 +1442,12 @@ class CameraController(private val context: Context) {
                     aeCompensationSteps,
                 )
             }
+            // AE hold is only for pure HAL AE. P keeps its software bias loop
+            // live, so locking the HAL would prevent the bias from applying.
+            request.set(
+                CaptureRequest.CONTROL_AE_LOCK,
+                exposureMode == ExposureMode.AE && aeHold.lockRequested,
+            )
         } else {
             request.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF)
             request.set(CaptureRequest.SENSOR_SENSITIVITY, iso)
@@ -1331,7 +1463,7 @@ class CameraController(private val context: Context) {
         if (oisSupported) {
             request.set(
                 CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE,
-                if (oisEnabled) {
+                if (stabilizationMode == StabilizationMode.OIS.wireValue) {
                     CameraCharacteristics.LENS_OPTICAL_STABILIZATION_MODE_ON
                 } else {
                     CameraCharacteristics.LENS_OPTICAL_STABILIZATION_MODE_OFF
@@ -1341,7 +1473,7 @@ class CameraController(private val context: Context) {
         if (eisSupported) {
             request.set(
                 CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE,
-                if (eisEnabled) {
+                if (stabilizationMode == StabilizationMode.EIS.wireValue) {
                     CameraCharacteristics.CONTROL_VIDEO_STABILIZATION_MODE_ON
                 } else {
                     CameraCharacteristics.CONTROL_VIDEO_STABILIZATION_MODE_OFF
@@ -1364,6 +1496,16 @@ class CameraController(private val context: Context) {
             request.set(CaptureRequest.CONTROL_AWB_MODE, awbModeValue(wbMode))
         }
 
+        // Keep the colour/tone mode identical across lenses. The HAL still
+        // tunes each sensor differently, but a switch cannot silently move
+        // between FAST/HIGH_QUALITY pipelines. HLG keeps its default tone map:
+        // forcing FAST on the HDR path risks the 10-bit session on some HALs.
+        //
+        // Leave COLOR_CORRECTION_MODE and TONEMAP_MODE at the HAL default.
+        // Forcing FAST made the ultra-wide's per-lens CCM render blue even
+        // though the stock camera (which uses the default pipeline) matched the
+        // main lens.
+
         if (edgeMode in edgeModes) {
             request.set(CaptureRequest.EDGE_MODE, edgeModeValue(edgeMode))
         }
@@ -1376,22 +1518,22 @@ class CameraController(private val context: Context) {
                 antibandingValue(antibanding),
             )
         }
-        if ("off" in hotPixelModes) {
-            request.set(CaptureRequest.HOT_PIXEL_MODE, CameraCharacteristics.HOT_PIXEL_MODE_OFF)
+        if (hotPixelMode in hotPixelModes) {
+            request.set(CaptureRequest.HOT_PIXEL_MODE, hotPixelValue(hotPixelMode))
         }
         shadingRequestedMode()?.let {
             request.set(CaptureRequest.SHADING_MODE, shadingModeValue(it))
         }
-        if ("off" in aberrationModes) {
+        if (aberrationMode in aberrationModes) {
             request.set(
                 CaptureRequest.COLOR_CORRECTION_ABERRATION_MODE,
-                CameraCharacteristics.COLOR_CORRECTION_ABERRATION_MODE_OFF,
+                aberrationValue(aberrationMode),
             )
         }
-        if ("off" in distortionModes) {
+        if (distortionMode in distortionModes) {
             request.set(
                 CaptureRequest.DISTORTION_CORRECTION_MODE,
-                CameraCharacteristics.DISTORTION_CORRECTION_MODE_OFF,
+                distortionValue(distortionMode),
             )
         }
     }
@@ -1486,6 +1628,12 @@ class CameraController(private val context: Context) {
             edgeModes = edgeModes,
             noiseReduction = noiseReduction,
             noiseReductionModes = noiseReductionModes,
+            hotPixelMode = hotPixelMode,
+            hotPixelModes = hotPixelModes,
+            aberrationMode = aberrationMode,
+            aberrationModes = aberrationModes,
+            distortionMode = distortionMode,
+            distortionModes = distortionModes,
             antibanding = antibanding,
             antibandingModes = antibandingModes,
             shadingCorrection = shadingCorrection,
@@ -1494,11 +1642,9 @@ class CameraController(private val context: Context) {
             oisEnabled = oisEnabled,
             eisSupported = eisSupported,
             eisEnabled = eisEnabled,
+            stabilizationMode = stabilizationMode,
             exposureMode = exposureMode.wireValue,
             exposureModes = ExposureMode.wireValues,
-            meteringMode = meteringMode.wireValue,
-            meteringModes = MeteringMode.wireValues,
-            meteringSpeed = meteringSpeed,
         )
         mainHandler.post { listener?.onState(state) }
     }
@@ -1545,17 +1691,30 @@ class CameraController(private val context: Context) {
                 }
             }
 
+            if (autoExposure && exposureMode == ExposureMode.AE) {
+                val aeState = result.get(CaptureResult.CONTROL_AE_STATE)
+                aeHold.onFrame(
+                    converged = aeState == CaptureResult.CONTROL_AE_STATE_CONVERGED,
+                    locked = aeState == CaptureResult.CONTROL_AE_STATE_LOCKED,
+                )
+                if (aeHold.lockRequested != aeLockApplied) {
+                    aeLockApplied = aeHold.lockRequested
+                    android.util.Log.i(
+                        "SlateCamAeHold",
+                        "aeLock=${aeLockApplied} iso=$iso shutterNs=$shutterNs",
+                    )
+                    applyAndEmit()
+                }
+            }
+
             // While the HAL owns exposure, keep a recent reading of what it
-            // chose. Entering S then starts from the live exposure instead of
-            // the last manual value (which may be minutes old).
+            // chose. A HAL request slower than the 1/50 s floor is taken over at
+            // the cap so ghosting cannot enter the recording.
             if (autoExposure) {
                 result.get(CaptureResult.SENSOR_EXPOSURE_TIME)?.let {
-                    if (it > ExposureLimits.MAX_EXPOSURE_NS + 1_000_000L) {
-                        // HAL AE wants a slower shutter than the recording cap.
-                        // Take over exposure at the cap and let the ISO loop
-                        // keep the image exposed without ghosting.
+                    if (it > shutterMaxNs + 1_000_000L) {
                         autoExposure = false
-                        shutterNs = snapShutter(ExposureLimits.MAX_EXPOSURE_NS)
+                        shutterNs = snapShutter(shutterMaxNs)
                         applyAndEmit()
                     } else {
                         shutterNs = it.coerceIn(shutterMinNs, shutterMaxNs)
@@ -1573,6 +1732,37 @@ class CameraController(private val context: Context) {
                 focus.onCaptureResult(it, SystemClock.elapsedRealtime())
             }
 
+            // HAL colour gains are the white-balance half of automatic lens
+            // matching. Keep a converged sample for the bridge; it must not be
+            // read during the first few frames while AE/AWB are still settling.
+            result.get(CaptureResult.COLOR_CORRECTION_GAINS)?.let { gains ->
+                val red = gains.red
+                val green = gains.greenEven
+                val blue = gains.blue
+                if (red > 0f && green > 0f && blue > 0f) {
+                    wbRedGain = red
+                    wbGreenGain = green
+                    wbBlueGain = blue
+                    gainsSeen = true
+                }
+            }
+            if (gainsSeen) {
+                latestLensSample = LensSample(
+                    exposureNs = shutterNs,
+                    iso = iso,
+                    wbRed = wbRedGain,
+                    wbGreen = wbGreenGain,
+                    wbBlue = wbBlueGain,
+                )
+                if (lensSampleFrames < LENS_SAMPLE_FRAMES) {
+                    lensSampleFrames++
+                    // One emit when the first converged sample is ready, so a
+                    // pending switch can apply its trim without waiting for an
+                    // unrelated configuration change.
+                    if (lensSampleFrames == LENS_SAMPLE_FRAMES) emit()
+                }
+            }
+
             if (modesVerified) return
             modesVerified = true
             checkApplied("EDGE_MODE", edgeMode, result.get(CaptureResult.EDGE_MODE), edgeModeValue(edgeMode))
@@ -1588,12 +1778,12 @@ class CameraController(private val context: Context) {
                 result.get(CaptureResult.CONTROL_AE_ANTIBANDING_MODE),
                 antibandingValue(antibanding),
             )
-            if ("off" in hotPixelModes) {
+            if (hotPixelMode in hotPixelModes) {
                 checkApplied(
                     "HOT_PIXEL_MODE",
-                    "off",
+                    hotPixelMode,
                     result.get(CaptureResult.HOT_PIXEL_MODE),
-                    CameraCharacteristics.HOT_PIXEL_MODE_OFF,
+                    hotPixelValue(hotPixelMode),
                 )
             }
             shadingRequestedMode()?.let { requested ->
@@ -1604,20 +1794,20 @@ class CameraController(private val context: Context) {
                     shadingModeValue(requested),
                 )
             }
-            if ("off" in aberrationModes) {
+            if (aberrationMode in aberrationModes) {
                 checkApplied(
                     "ABERRATION_MODE",
-                    "off",
+                    aberrationMode,
                     result.get(CaptureResult.COLOR_CORRECTION_ABERRATION_MODE),
-                    CameraCharacteristics.COLOR_CORRECTION_ABERRATION_MODE_OFF,
+                    aberrationValue(aberrationMode),
                 )
             }
-            if ("off" in distortionModes) {
+            if (distortionMode in distortionModes) {
                 checkApplied(
                     "DISTORTION_CORRECTION_MODE",
-                    "off",
+                    distortionMode,
                     result.get(CaptureResult.DISTORTION_CORRECTION_MODE),
-                    CameraCharacteristics.DISTORTION_CORRECTION_MODE_OFF,
+                    distortionValue(distortionMode),
                 )
             }
         }
@@ -1629,6 +1819,37 @@ class CameraController(private val context: Context) {
             "SlateCam",
             "HAL ignored $name=$requested (applied=$applied, requested=$expected)",
         )
+    }
+
+    /** Prefer processing over "off"; unknown lists fall back to "off". */
+    private fun preferredMode(
+        available: List<String>,
+        first: String,
+        second: String,
+    ): String = when {
+        first in available -> first
+        second in available -> second
+        "off" in available -> "off"
+        else -> available.firstOrNull() ?: "off"
+    }
+
+    private fun hotPixelValue(mode: String): Int = when (mode) {
+        "fast" -> CameraCharacteristics.HOT_PIXEL_MODE_FAST
+        "high_quality" -> CameraCharacteristics.HOT_PIXEL_MODE_HIGH_QUALITY
+        else -> CameraCharacteristics.HOT_PIXEL_MODE_OFF
+    }
+
+    private fun aberrationValue(mode: String): Int = when (mode) {
+        "fast" -> CameraCharacteristics.COLOR_CORRECTION_ABERRATION_MODE_FAST
+        "high_quality" ->
+            CameraCharacteristics.COLOR_CORRECTION_ABERRATION_MODE_HIGH_QUALITY
+        else -> CameraCharacteristics.COLOR_CORRECTION_ABERRATION_MODE_OFF
+    }
+
+    private fun distortionValue(mode: String): Int = when (mode) {
+        "fast" -> CameraCharacteristics.DISTORTION_CORRECTION_MODE_FAST
+        "high_quality" -> CameraCharacteristics.DISTORTION_CORRECTION_MODE_HIGH_QUALITY
+        else -> CameraCharacteristics.DISTORTION_CORRECTION_MODE_OFF
     }
 
     private fun edgeModeName(value: Int): String = when (value) {
@@ -1730,11 +1951,15 @@ class CameraController(private val context: Context) {
     }
 
     companion object {
-        private const val DEFAULT_METERING_SECONDS = 0.2f
-        private const val P_DEAD_BAND_EV = 0.10f
-        private const val P_UPDATE_SECONDS = 0.2f
         private const val AF_REGION_FRACTION = 0.20f
+        private const val DEFAULT_METERING_SECONDS = 0.5f
+        private const val P_DEAD_BAND_EV = 0.20f
+        private const val P_UPDATE_SECONDS = 0.5f
+        private const val METERING_SPEED = 0.35f
         private const val ZOOM_TICK_MS = 33L
         private const val FOCUS_RAMP_MS = 33L
+
+        /** Enough results for AE/AWB to settle before a lens match reads them. */
+        private const val LENS_SAMPLE_FRAMES = 8
     }
 }

@@ -1,7 +1,16 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+val keystoreProperties = Properties()
+val keystorePropertiesFile = rootProject.file("key.properties")
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
 
 android {
@@ -22,13 +31,38 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("release") {
+            if (keystorePropertiesFile.exists()) {
+                keyAlias = keystoreProperties["keyAlias"] as String
+                keyPassword = keystoreProperties["keyPassword"] as String
+                storeFile = file(keystoreProperties["storeFile"] as String)
+                storePassword = keystoreProperties["storePassword"] as String
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO(phase-9): replace with the project release key. See docs/adr/0001-identity.md.
-            signingConfig = signingConfigs.getByName("debug")
+            // The release key lives outside the repository. Without it, local
+            // release builds fall back to the debug key so `flutter build
+            // apk --release` still works for contributors.
+            signingConfig = if (keystorePropertiesFile.exists()) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             isMinifyEnabled = false
             isShrinkResources = false
         }
+    }
+
+    // F-Droid rejects APKs that carry AGP's dependency-metadata signing block,
+    // and reproducible builds cannot match it. The information stays in the
+    // Gradle metadata, not in the shipped artifact.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
 }
 

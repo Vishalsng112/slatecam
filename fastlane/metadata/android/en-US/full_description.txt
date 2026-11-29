@@ -1,0 +1,46 @@
+SlateCam turns an Android phone or tablet into a manual cinema camera. Exposure, focus, white balance, recording and monitoring are all under your control, and the app tells you honestly what your hardware can and cannot do.
+
+No account. No ads. No telemetry. Free and open source under the MIT licence.
+
+MANUAL CONTROL
+• ISO, shutter speed or shutter angle, focus in dioptres, and manual white balance with tint
+• Program, shutter-priority and manual exposure modes with selectable metering
+• Tap to focus, pinch to zoom, focus peaking and framing guides
+• Per-lens exposure trim and automatic lens matching
+
+RECORDING
+• HEVC video with AAC audio, saved to Movies/SlateCam
+• 16:9 and 4:3, 24/25/30 fps, selectable resolution
+• 8-bit SDR everywhere, and 10-bit HLG only when the encoder is verified to produce it
+• Variable bitrate, or fixed CBR at 20/40/60/80/100 Mbps when the encoder supports it
+• Portrait and landscape clips carry the correct rotation
+• Audio input selection, gain, peak limiter and a stereo level meter
+• Thermal guard stops the take instead of silently dropping frames
+
+MONITORING
+• Histogram, waveform, zebra, false colour, focus peaking and framing guides
+• Live ISO, shutter, focus distance and zoom readouts
+• Luma metering from the same frame that is recorded
+
+LOOKS
+• Built-in and custom picture profiles with black level, gamma, knee, saturation and hue
+• Load creative 3D LUTs and monitor the result live
+• SlateLog and scene-linear working profiles
+
+LENSES AND DEVICES
+• The prober reads every physical lens, then a test recording verifies the advertised bit depth
+• A lens set offers only the recording modes every selected lens supports
+• Named shoot profiles save a lens selection and its look
+• Known device quirks are applied from a versioned database with evidence
+
+PRIVACY
+• Works offline, with no account and no analytics
+• Optional device reports are generated locally, shown to you as JSON, and shared only if you choose
+
+REQUIREMENTS
+• Android 13 (API 33) or newer with Camera2
+• Full manual cinema features depend on the device; unsupported controls are disabled with a reason
+
+Tested on the POCO X6 Pro 5G (8-bit SDR), OnePlus Pad 3 (10-bit HLG) and Xiaomi Pad 6 (8-bit).
+
+SlateCam is developed in the open at https://github.com/Vishalsng112/slatecam

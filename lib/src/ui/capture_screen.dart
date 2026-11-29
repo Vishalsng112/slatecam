@@ -1,5 +1,4 @@
 import 'dart:async' show Timer;
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -7,6 +6,7 @@ import '../pigeon/slatecam.g.dart';
 import 'control_deck.dart';
 import 'painters.dart';
 import 'playback_screen.dart';
+import 'ui_keys.dart';
 import 'ui_tokens.dart';
 import 'widgets.dart';
 import 'zoom_plugin.dart';
@@ -29,8 +29,7 @@ class _CaptureScreenState extends State<CaptureScreen>
   bool _permissionMissing = false;
   Timer? _autoOpenTimer;
 
-  bool _layoutInitialised = false;
-  bool _deckOpen = true;
+  bool _sheetOpen = false;
   bool _showGuides = false;
   bool _showHistogram = false;
   bool _showWaveform = false;
@@ -40,6 +39,10 @@ class _CaptureScreenState extends State<CaptureScreen>
   final ValueNotifier<AudioTelemetry?> _audio = ValueNotifier<AudioTelemetry?>(
     null,
   );
+
+  /// The control sheet lives in a separate route, so it needs its own live
+  /// state feed; the capture chrome keeps using [_state] plus setState.
+  final _CameraStateNotifier _stateNotifier = _CameraStateNotifier(null);
 
   String? _lastClipPath;
   String? _lastError;
@@ -63,6 +66,7 @@ class _CaptureScreenState extends State<CaptureScreen>
     _focusReticleTimer?.cancel();
     _telemetry.dispose();
     _audio.dispose();
+    _stateNotifier.dispose();
     super.dispose();
   }
 
@@ -110,6 +114,7 @@ class _CaptureScreenState extends State<CaptureScreen>
   void _onState(CameraState state) {
     if (!mounted) return;
     setState(() => _state = state);
+    _stateNotifier.publish(state);
     _notifyClipAndError(state);
   }
 
@@ -119,6 +124,8 @@ class _CaptureScreenState extends State<CaptureScreen>
   void _onTelemetry(CameraTelemetry telemetry) {
     final state = _state;
     if (!mounted || state == null) return;
+    final wasRecording = state.isRecording;
+    final wasSeconds = state.recordingSeconds;
     state.iso = telemetry.iso;
     state.shutterNs = telemetry.shutterNs;
     state.shutterAngle = telemetry.shutterAngle;
@@ -134,7 +141,6 @@ class _CaptureScreenState extends State<CaptureScreen>
     state.frameRate = telemetry.frameRate;
     state.gyroSampleCount = telemetry.gyroSampleCount;
     state.exposureMode = telemetry.exposureMode;
-    state.meteringSpeed = telemetry.meteringSpeed;
     state.zebra = telemetry.zebra;
     state.falseColor = telemetry.falseColor;
     state.peaking = telemetry.peaking;
@@ -149,6 +155,12 @@ class _CaptureScreenState extends State<CaptureScreen>
     state.waveformColumns = telemetry.waveformColumns;
     state.waveformBins = telemetry.waveformBins;
     _telemetry.value = telemetry;
+    // The sheet only needs a rebuild when record state or the clock changes;
+    // ISO/shutter/zoom already arrive through [_telemetry] builders.
+    if (state.isRecording != wasRecording ||
+        state.recordingSeconds != wasSeconds) {
+      _stateNotifier.publish(state);
+    }
     _notifyClipAndError(state);
   }
 
@@ -225,8 +237,57 @@ class _CaptureScreenState extends State<CaptureScreen>
     setState(() => _textureId = null);
   }
 
-  void _openDeck() {
-    setState(() => _deckOpen = true);
+  Future<void> _openControls() async {
+    if (_sheetOpen || !mounted) return;
+    setState(() => _sheetOpen = true);
+    final portrait = MediaQuery.orientationOf(context) == Orientation.portrait;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: false,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.transparent,
+      builder: (sheetContext) {
+        return FractionallySizedBox(
+          heightFactor: portrait ? 0.68 : 0.74,
+          child: ValueListenableBuilder<CameraState?>(
+            valueListenable: _stateNotifier,
+            builder: (context, liveState, _) {
+              final snapshot = liveState ?? _state;
+              if (snapshot == null) return const SizedBox.shrink();
+              return ControlDeck(
+                state: snapshot,
+                host: _host,
+                onClose: () => Navigator.of(sheetContext).maybePop(),
+                onCloseCamera: () {
+                  Navigator.of(sheetContext).maybePop();
+                  _closeCamera();
+                },
+                onOpenClips: () {
+                  Navigator.of(sheetContext).maybePop();
+                  _openClips();
+                },
+                showGuides: _showGuides,
+                onGuidesChanged: (value) => setState(() => _showGuides = value),
+                showHistogram: _showHistogram,
+                onHistogramChanged: (value) {
+                  setState(() => _showHistogram = value);
+                  _host.setAnalysisOverlayVisible(value || _showWaveform);
+                },
+                showWaveform: _showWaveform,
+                onWaveformChanged: (value) {
+                  setState(() => _showWaveform = value);
+                  _host.setAnalysisOverlayVisible(value || _showHistogram);
+                },
+                telemetry: _telemetry,
+                audio: _audio,
+              );
+            },
+          ),
+        );
+      },
+    );
+    if (mounted) setState(() => _sheetOpen = false);
   }
 
   Future<void> _openClips() async {
@@ -248,106 +309,61 @@ class _CaptureScreenState extends State<CaptureScreen>
 
   @override
   Widget build(BuildContext context) {
+    final state = _state;
+    final live = state != null && state.isOpen && _textureId != null;
+    final portrait = MediaQuery.orientationOf(context) == Orientation.portrait;
+    Widget preview = live ? _previewView(state) : const SizedBox.shrink();
+    if (live && portrait) {
+      // Portrait anchors the viewfinder to the top, just below the status bar,
+      // and keeps the bottom band for the lens row and capture bar. The top
+      // readouts float over the image instead of reserving a black band.
+      preview = Padding(
+        padding: EdgeInsets.only(
+          top: MediaQuery.paddingOf(context).top,
+          bottom: 132,
+        ),
+        child: preview,
+      );
+    }
     return Scaffold(
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final portrait = constraints.maxHeight > constraints.maxWidth;
-            if (!_layoutInitialised && constraints.maxWidth > 0) {
-              _layoutInitialised = true;
-              // Portrait keeps the console docked below the viewfinder so both
-              // are usable; landscape docks it beside the image on wide screens.
-              _deckOpen = constraints.maxWidth >= 760 || portrait;
-            }
-
-            final state = _state;
-            final live = state != null && state.isOpen && _textureId != null;
-
-            if (!live) return _launchView();
-
-            final preview = _previewView(state);
-            final deckWidth = constraints.maxWidth >= 1400
-                ? 760.0
-                : constraints.maxWidth >= 1000
-                ? 600.0
-                : constraints.maxWidth >= 760
-                ? 560.0
-                : math.min(360.0, math.max(300.0, constraints.maxWidth * 0.6));
-            final deck = ControlDeck(
-              state: state,
-              host: _host,
-              onClose: () => setState(() => _deckOpen = false),
-              onCloseCamera: _closeCamera,
-              onOpenClips: _openClips,
-              showGuides: _showGuides,
-              onGuidesChanged: (value) => setState(() => _showGuides = value),
-              showHistogram: _showHistogram,
-              onHistogramChanged: (value) {
-                setState(() => _showHistogram = value);
-                _host.setAnalysisOverlayVisible(value || _showWaveform);
-              },
-              showWaveform: _showWaveform,
-              onWaveformChanged: (value) {
-                setState(() => _showWaveform = value);
-                _host.setAnalysisOverlayVisible(value || _showHistogram);
-              },
-              telemetry: _telemetry,
-              audio: _audio,
-            );
-
-            if (portrait) {
-              // One responsive arrangement for phones and tablets: the same
-              // preview, zoom rail and console widgets, stacked instead of
-              // duplicated for a second orientation. The viewfinder takes its
-              // natural height for the active aspect, so the recorded frame is
-              // never cropped; the console gets the rest.
-              final turns = state.previewQuarterTurns % 4;
-              final frameWidth = state.previewOutputWidth > 0
-                  ? state.previewOutputWidth
-                  : state.previewWidth;
-              final frameHeight = state.previewOutputHeight > 0
-                  ? state.previewOutputHeight
-                  : state.previewHeight;
-              final aspect = turns.isOdd
-                  ? frameHeight / frameWidth
-                  : frameWidth / frameHeight;
-              final naturalHeight = constraints.maxWidth / aspect;
-              final maxPreview = constraints.maxHeight * 0.72;
-              final previewHeight = naturalHeight.clamp(240.0, maxPreview);
-              return Column(
-                children: [
-                  if (_deckOpen)
-                    SizedBox(height: previewHeight, child: preview)
-                  else
-                    Expanded(child: preview),
-                  if (_deckOpen) Expanded(child: deck),
-                ],
-              );
-            }
-
-            if (constraints.maxWidth >= 760) {
-              return Row(
-                children: [
-                  Expanded(child: preview),
-                  if (_deckOpen) SizedBox(width: deckWidth, child: deck),
-                ],
-              );
-            }
-
-            return Stack(
-              children: [
-                preview,
-                if (_deckOpen)
-                  Positioned(
-                    top: 0,
-                    right: 0,
-                    bottom: 0,
-                    width: deckWidth,
-                    child: deck,
+      backgroundColor: UiTokens.background,
+      body: Semantics(
+        container: true,
+        label: 'SlateCam camera',
+        child: Stack(
+          key: UiKeys.capture,
+          fit: StackFit.expand,
+          children: [
+            if (!live)
+              _launchView()
+            else ...[
+              preview,
+              const _EdgeScrim(edge: _ScrimEdge.top),
+              if (!_sheetOpen) const _EdgeScrim(edge: _ScrimEdge.bottom),
+              SafeArea(
+                minimum: const EdgeInsets.fromLTRB(10, 8, 10, 0),
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 760),
+                    child: _topChrome(state),
                   ),
-              ],
-            );
-          },
+                ),
+              ),
+              if (!_sheetOpen)
+                SafeArea(
+                  top: false,
+                  minimum: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+                  child: Align(
+                    alignment: Alignment.bottomCenter,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 640),
+                      child: _bottomChrome(state),
+                    ),
+                  ),
+                ),
+            ],
+          ],
         ),
       ),
     );
@@ -355,6 +371,7 @@ class _CaptureScreenState extends State<CaptureScreen>
 
   Widget _launchView() {
     return ColoredBox(
+      key: UiKeys.launch,
       color: UiTokens.background,
       child: Stack(
         children: [
@@ -362,9 +379,9 @@ class _CaptureScreenState extends State<CaptureScreen>
             child: DecoratedBox(
               decoration: BoxDecoration(
                 gradient: RadialGradient(
-                  center: Alignment(0.2, -0.3),
-                  radius: 1.2,
-                  colors: [Color(0xFF202018), UiTokens.background],
+                  center: Alignment(0.1, -0.4),
+                  radius: 1.25,
+                  colors: [Color(0xFF111823), UiTokens.background],
                 ),
               ),
             ),
@@ -372,88 +389,98 @@ class _CaptureScreenState extends State<CaptureScreen>
           Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'SLATECAM',
-                    style: Theme.of(context).textTheme.headlineMedium,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Open-source cinema camera',
-                    style: Theme.of(context).textTheme.bodyMedium
-                        ?.copyWith(color: UiTokens.muted),
-                  ),
-                  const SizedBox(height: 28),
-                  FilledButton.icon(
-                    onPressed: _busy
-                        ? null
-                        : () =>
-                              _permissionMissing ? _autoOpen() : _openCamera(),
-                    icon: _busy
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Icon(
-                            _permissionMissing
-                                ? Icons.lock_open_outlined
-                                : Icons.videocam_outlined,
-                          ),
-                    label: Text(
-                      _busy
-                          ? 'Opening…'
-                          : _permissionMissing
-                          ? 'Grant camera access'
-                          : 'Open camera',
+              child: GlassSurface(
+                radius: 32,
+                blurred: false,
+                padding: const EdgeInsets.fromLTRB(28, 28, 28, 24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'SLATECAM',
+                      style: Theme.of(context).textTheme.headlineMedium,
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    '4:3 · 1080p · HEVC · P / S / M exposure',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  if (_permissionMissing) ...[
-                    const SizedBox(height: 18),
-                    Container(
-                      constraints: const BoxConstraints(maxWidth: 440),
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: UiTokens.surfaceRaised,
-                        borderRadius: BorderRadius.circular(UiTokens.radius),
-                        border: Border.all(color: UiTokens.muted),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Open-source cinema camera',
+                      style: Theme.of(context).textTheme.bodyMedium
+                          ?.copyWith(color: UiTokens.muted),
+                    ),
+                    const SizedBox(height: 28),
+                    FilledButton.icon(
+                      key: UiKeys.launchOpen,
+                      onPressed: _busy
+                          ? null
+                          : () => _permissionMissing
+                                ? _autoOpen()
+                                : _openCamera(),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(220, 48),
                       ),
-                      child: Text(
-                        'Camera access is required to show the viewfinder. '
-                        'If no prompt appears, allow Camera for SlateCam in '
-                        'the system settings.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: UiTokens.muted),
+                      icon: _busy
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Icon(
+                              _permissionMissing
+                                  ? Icons.lock_open_outlined
+                                  : Icons.videocam_outlined,
+                            ),
+                      label: Text(
+                        _busy
+                            ? 'Opening…'
+                            : _permissionMissing
+                            ? 'Grant camera access'
+                            : 'Open camera',
                       ),
                     ),
-                  ],
-                  if (_bridgeError != null && !_permissionMissing) ...[
-                    const SizedBox(height: 18),
-                    Container(
-                      constraints: const BoxConstraints(maxWidth: 440),
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: UiTokens.danger.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(UiTokens.radius),
-                        border: Border.all(
-                          color: UiTokens.danger.withValues(alpha: 0.4),
+                    const SizedBox(height: 12),
+                    Text(
+                      'H.264 / H.265 · 8 / 10-bit · P / S / M exposure',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    if (_permissionMissing) ...[
+                      const SizedBox(height: 18),
+                      Container(
+                        constraints: const BoxConstraints(maxWidth: 440),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: UiTokens.surfaceRaised,
+                          borderRadius: BorderRadius.circular(UiTokens.radius),
+                          border: Border.all(color: UiTokens.muted),
+                        ),
+                        child: Text(
+                          'Camera access is required to show the viewfinder. '
+                          'If no prompt appears, allow Camera for SlateCam in '
+                          'the system settings.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: UiTokens.muted),
                         ),
                       ),
-                      child: Text(
-                        _bridgeError!,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(color: UiTokens.danger),
+                    ],
+                    if (_bridgeError != null && !_permissionMissing) ...[
+                      const SizedBox(height: 18),
+                      Container(
+                        constraints: const BoxConstraints(maxWidth: 440),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: UiTokens.danger.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(UiTokens.radius),
+                          border: Border.all(
+                            color: UiTokens.danger.withValues(alpha: 0.4),
+                          ),
+                        ),
+                        child: Text(
+                          _bridgeError!,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: UiTokens.danger),
+                        ),
                       ),
-                    ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),
@@ -462,46 +489,458 @@ class _CaptureScreenState extends State<CaptureScreen>
     );
   }
 
+  /// [Positioned] must be a direct child of [Stack]. Keeping the telemetry
+  /// builders above the Stack made the parent-data update a release-only crash
+  /// (`ParentData` cast to `StackParentData`): debug validates the ancestor and
+  /// skips the update, release applies it and throws, which left the viewfinder
+  /// unpainted. The builders therefore live inside the positioned widgets.
   Widget _previewView(CameraState state) {
     return ClipRect(
+      key: UiKeys.preview,
       child: Stack(
         fit: StackFit.expand,
         children: [
           ColoredBox(color: Colors.black, child: _previewTexture(state)),
-          ValueListenableBuilder<CameraTelemetry?>(
-            valueListenable: _telemetry,
-            builder: (context, _, _) => _statusStrip(state),
-          ),
-          _viewfinderQuality(state),
-          if (_showHistogram || _showWaveform)
-            ValueListenableBuilder<CameraTelemetry?>(
-              valueListenable: _telemetry,
-              builder: (context, _, _) => _monitorCards(state),
-            ),
-          ValueListenableBuilder<CameraTelemetry?>(
-            valueListenable: _telemetry,
-            builder: (context, _, _) => _zoomControl(state),
-          ),
-          ValueListenableBuilder<CameraTelemetry?>(
-            valueListenable: _telemetry,
-            builder: (context, _, _) => _bottomDock(state),
-          ),
+          if (!_sheetOpen && (_showHistogram || _showWaveform))
+            _monitorCards(state),
+          if (!_sheetOpen) _zoomControl(state),
           _recordingFrame(state),
         ],
       ),
     );
   }
 
+  Widget _topChrome(CameraState state) {
+    return Row(
+      key: UiKeys.topBar,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: _formatCluster(state)),
+        const SizedBox(width: 6),
+        _rotationToggle(),
+        const SizedBox(width: 6),
+        _viewfinderQuality(state),
+      ],
+    );
+  }
+
+  /// Format, record state and live exposure readouts. Kept to the top-left so
+  /// the centre of the viewfinder stays clear.
+  Widget _formatCluster(CameraState state) {
+    final portrait = state.previewQuarterTurns.isOdd;
+    final outputWidth = portrait ? state.previewHeight : state.previewWidth;
+    final outputHeight = portrait ? state.previewWidth : state.previewHeight;
+    final matches = state.recordingModes.where(
+      (candidate) => candidate.id == state.recordingMode,
+    );
+    final mode = matches.isEmpty ? null : matches.first;
+    final codec = mode?.codec == 'avc' ? 'H.264' : 'H.265';
+    final depth = mode == null
+        ? ''
+        : mode.bitDepth == 10
+        ? ' · 10b ${mode.transfer == 'hlg' ? 'HLG' : 'SDR'}'
+        : ' · 8b';
+    final output =
+        '$outputWidth×$outputHeight · ${state.frameRate}p · '
+        '$codec$depth';
+    final error = state.recordingError ?? state.error;
+    return Column(
+      key: UiKeys.formatPill,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            StatusPill(
+              color: UiTokens.info,
+              child: Text(
+                output,
+                style: const TextStyle(
+                  color: UiTokens.info,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: UiTokens.tabular,
+                ),
+              ),
+            ),
+            if (_sensorPreview)
+              const StatusPill(
+                color: UiTokens.info,
+                icon: Icons.sensors,
+                child: Text(
+                  'SENSOR',
+                  style: TextStyle(
+                    color: UiTokens.info,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            if (state.isRecording)
+              StatusPill(
+                key: UiKeys.recBadge,
+                color: UiTokens.danger,
+                icon: Icons.fiber_manual_record,
+                child: Text(
+                  'REC ${formatDuration(state.recordingSeconds)}',
+                  style: const TextStyle(
+                    color: UiTokens.danger,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    fontFeatures: UiTokens.tabular,
+                  ),
+                ),
+              ),
+            if (error != null)
+              Tooltip(
+                message: error,
+                child: StatusPill(
+                  color: UiTokens.danger,
+                  icon: Icons.warning_amber,
+                  child: const Text(
+                    'ERROR',
+                    style: TextStyle(
+                      color: UiTokens.danger,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          key: UiKeys.readouts,
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            ReadoutChip(
+              key: UiKeys.readout('iso'),
+              label: 'ISO',
+              value: state.exposureMode == 'S'
+                  ? 'auto ${state.iso}'
+                  : '${state.iso}',
+              onTap: _openControls,
+            ),
+            ReadoutChip(
+              key: UiKeys.readout('shutter'),
+              label: 'SHUTTER',
+              value: state.exposureMode == 'P'
+                  ? 'auto'
+                  : formatShutterFraction(state.shutterNs),
+              onTap: _openControls,
+            ),
+            ReadoutChip(
+              key: UiKeys.readout('wb'),
+              label: 'WB',
+              value: state.whiteBalanceMode == 'manual'
+                  ? '${state.whiteBalanceKelvin}K'
+                  : humanizeWireValue(state.whiteBalanceMode),
+              onTap: _openControls,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _bottomChrome(CameraState state) {
+    final compact = MediaQuery.sizeOf(context).height < 520;
+    final portrait = MediaQuery.orientationOf(context) == Orientation.portrait;
+    return Column(
+      key: UiKeys.bottomBar,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(child: _lensSwitcher(state)),
+            const SizedBox(width: 8),
+            _controlsPill(),
+          ],
+        ),
+        const SizedBox(height: 4),
+        GlassSurface(
+          radius: UiTokens.barRadius,
+          blurSigma: 24,
+          padding: EdgeInsets.fromLTRB(
+            12,
+            compact || portrait ? 6 : 10,
+            12,
+            compact || portrait ? 6 : 10,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (!compact && !portrait) ...[
+                _shootModeRow(state),
+                const SizedBox(height: 8),
+              ],
+              _modeCarousel(state),
+              SizedBox(height: compact || portrait ? 4 : 10),
+              _shutterRow(state, compact: compact, portrait: portrait),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _controlsPill() {
+    return Semantics(
+      button: true,
+      label: 'Open camera controls',
+      child: GlassPill(
+        key: UiKeys.controls,
+        onTap: _openControls,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.tune, size: 15, color: UiTokens.text),
+            SizedBox(width: 6),
+            Text(
+              'Controls',
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+            ),
+            SizedBox(width: 4),
+            Icon(Icons.expand_less, size: 15, color: UiTokens.muted),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _shootModeRow(CameraState state) {
+    return Row(
+      key: UiKeys.shootMode,
+      children: [
+        _shootModeChip(
+          key: UiKeys.shootSingle,
+          label: 'Single lens',
+          selected: state.lensSetMode != 'set',
+          onTap: () => _host.setLensSetMode('single'),
+        ),
+        const SizedBox(width: 6),
+        _shootModeChip(
+          key: UiKeys.shootSet,
+          label: 'Lens set',
+          selected: state.lensSetMode == 'set',
+          onTap: () => _host.setLensSetMode('set'),
+        ),
+        const Spacer(),
+        Text(
+          state.isRecording ? 'RECORDING' : 'READY',
+          style: TextStyle(
+            fontSize: 9,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.8,
+            color: state.isRecording ? UiTokens.danger : UiTokens.muted,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _shootModeChip({
+    required Key key,
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: GlassPill(
+        key: key,
+        onTap: onTap,
+        tint: selected
+            ? UiTokens.accent.withValues(alpha: 0.92)
+            : UiTokens.glassTint,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
+            color: selected ? UiTokens.onAccent : UiTokens.muted,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// One chip per resolution/aspect/rate family. Every enabled variant of a
+  /// family (SDR/HLG, H.264/H.265, 8/10-bit) is reachable from the sheet; the
+  /// carousel picks the variant that matches the active mode first.
+  Widget _modeCarousel(CameraState state) {
+    final current = state.recordingModes.where(
+      (mode) => mode.id == state.recordingMode,
+    );
+    final families = <String, List<RecordingMode>>{};
+    for (final mode in state.recordingModes.where((mode) => mode.enabled)) {
+      final key = '${mode.resolution}|${mode.aspect}|${mode.fps}';
+      families.putIfAbsent(key, () => []).add(mode);
+    }
+    if (families.isEmpty) return const SizedBox.shrink();
+    final entries = families.values.toList()
+      ..sort((a, b) {
+        final ra = _resolutionRank(a.first.resolution);
+        final rb = _resolutionRank(b.first.resolution);
+        if (ra != rb) return ra.compareTo(rb);
+        if (a.first.aspect != b.first.aspect) {
+          return a.first.aspect == '16:9' ? -1 : 1;
+        }
+        return a.first.fps.compareTo(b.first.fps);
+      });
+    final active = current.isEmpty ? null : current.first;
+    return SizedBox(
+      height: 30,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.only(right: 10),
+        itemCount: entries.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 6),
+        itemBuilder: (context, index) {
+          final family = entries[index];
+          final selected =
+              active != null && family.any((mode) => mode.id == active.id);
+          final label = recordingModeBadge(family.first);
+          return Semantics(
+            button: true,
+            selected: selected,
+            label: 'Recording mode $label',
+            child: GlassPill(
+              key: UiKeys.recordingMode(
+                '${family.first.resolution}-'
+                '${family.first.aspect.replaceAll(':', 'x')}-'
+                '${family.first.fps.toInt()}',
+              ),
+              onTap: () =>
+                  _host.selectRecordingMode(_pickFamilyMode(family, active).id),
+              selected: selected,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              child: Center(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: UiTokens.tabular,
+                    color: selected ? UiTokens.text : UiTokens.muted,
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  RecordingMode _pickFamilyMode(
+    List<RecordingMode> family,
+    RecordingMode? active,
+  ) {
+    if (active == null) return family.first;
+    for (final mode in family) {
+      if (mode.bitDepth == active.bitDepth &&
+          mode.codec == active.codec &&
+          mode.transfer == active.transfer) {
+        return mode;
+      }
+    }
+    return family.first;
+  }
+
+  int _resolutionRank(String resolution) => switch (resolution) {
+    '8K' => 0,
+    '4K' => 1,
+    '1440' => 2,
+    '1080' => 3,
+    '720' => 4,
+    _ => 5,
+  };
+
+  Widget _shutterRow(
+    CameraState state, {
+    required bool compact,
+    required bool portrait,
+  }) {
+    final actionSize = portrait ? 42.0 : (compact ? 46.0 : 50.0);
+    final recordSize = portrait ? 58.0 : (compact ? 64.0 : 74.0);
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        _roundAction(
+          key: UiKeys.gallery,
+          icon: Icons.photo_library_outlined,
+          label: 'Clips',
+          size: actionSize,
+          onTap: _openClips,
+        ),
+        _RecordButton(
+          key: UiKeys.record,
+          size: recordSize,
+          recording: state.isRecording,
+          onPressed: state.isRecording
+              ? () => _host.stopRecording()
+              : () => _host.startRecording(),
+        ),
+        _roundAction(
+          key: UiKeys.flip,
+          icon: Icons.cameraswitch_outlined,
+          label: 'Switch camera',
+          size: actionSize,
+          onTap: _otherFacingCamera(state) == null
+              ? null
+              : () => _host.setCameraId(_otherFacingCamera(state)!),
+        ),
+      ],
+    );
+  }
+
+  Widget _roundAction({
+    required Key key,
+    required IconData icon,
+    required String label,
+    required double size,
+    required VoidCallback? onTap,
+  }) {
+    return Semantics(
+      button: true,
+      label: label,
+      child: GlassIconButton(
+        key: key,
+        icon: icon,
+        tooltip: label,
+        size: size,
+        iconSize: size * 0.42,
+        onPressed: onTap,
+      ),
+    );
+  }
+
   Widget _zoomControl(CameraState state) {
+    final compact = MediaQuery.sizeOf(context).height < 520;
+    final portrait = MediaQuery.orientationOf(context) == Orientation.portrait;
     return Positioned(
-      top: 64,
-      right: 4,
-      bottom: 76,
-      width: 76,
-      child: Center(
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: ZoomPlugin(state: state, host: _host),
+      key: UiKeys.zoom,
+      top: portrait ? 10 : 92,
+      right: 6,
+      bottom: portrait ? 10 : (compact ? 190 : 236),
+      width: 62,
+      child: ValueListenableBuilder<CameraTelemetry?>(
+        valueListenable: _telemetry,
+        builder: (context, _, _) => Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: ZoomPlugin(state: state, host: _host),
+          ),
         ),
       ),
     );
@@ -514,117 +953,226 @@ class _CaptureScreenState extends State<CaptureScreen>
         ? '${state.previewOutputWidth}×${state.previewOutputHeight}'
         : '—';
     final label = switch (state.previewQuality) {
-      '1080' => 'VF 1080',
-      '720' => 'VF 720',
-      _ => 'VF Full',
+      '1080' => '1080',
+      '720' => '720',
+      _ => 'Full',
     };
-    return Positioned(
-      top: 8,
-      right: 8,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _cameraToggle(state),
-          const SizedBox(width: 6),
-          _rotationToggle(),
-          const SizedBox(width: 6),
-          PopupMenuButton<String>(
-            tooltip: 'Viewfinder resolution · preview $output',
-            color: UiTokens.surfaceRaised,
-            onSelected: (value) {
-              if (value == 'sensor') {
-                setState(() => _sensorPreview = !_sensorPreview);
-              } else {
-                _host.setPreviewQuality(value);
-              }
-            },
-            itemBuilder: (context) => [
-              _qualityItem(
-                'full',
-                'Full',
-                'Preview $output · recording size',
-                state.previewQuality == 'full',
-              ),
-              _qualityItem(
-                '1080',
-                '1080p',
-                'Cap the viewfinder at 1080 high',
-                state.previewQuality == '1080',
-              ),
-              _qualityItem(
-                '720',
-                '720p',
-                'Cap the viewfinder at 720 high',
-                state.previewQuality == '720',
-              ),
-            ],
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-              decoration: BoxDecoration(
-                color: UiTokens.surfaceGlass,
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: UiTokens.border),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    Icons.visibility_outlined,
-                    size: 12,
-                    color: UiTokens.muted,
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    label,
-                    style: const TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      color: UiTokens.muted,
-                    ),
-                  ),
-                  const Icon(
-                    Icons.expand_more,
-                    size: 13,
-                    color: UiTokens.muted,
-                  ),
-                ],
+    return PopupMenuButton<String>(
+      key: UiKeys.viewfinderQuality,
+      tooltip: 'Viewfinder resolution · preview $output',
+      color: UiTokens.glassStrong,
+      onSelected: (value) {
+        if (value == 'sensor') {
+          setState(() => _sensorPreview = !_sensorPreview);
+        } else {
+          _host.setPreviewQuality(value);
+        }
+      },
+      itemBuilder: (context) => [
+        _qualityItem(
+          'full',
+          'Full',
+          'Preview $output · recording size',
+          state.previewQuality == 'full',
+        ),
+        _qualityItem(
+          '1080',
+          '1080p',
+          'Cap the viewfinder at 1080 high',
+          state.previewQuality == '1080',
+        ),
+        _qualityItem(
+          '720',
+          '720p',
+          'Cap the viewfinder at 720 high',
+          state.previewQuality == '720',
+        ),
+        _qualityItem(
+          'sensor',
+          _sensorPreview ? 'Show upright preview' : 'Show sensor feed',
+          'Rotate the raw stream without changing the recording frame',
+          _sensorPreview,
+        ),
+      ],
+      child: GlassPill(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.visibility_outlined,
+              size: 14,
+              color: UiTokens.muted,
+            ),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                color: UiTokens.text,
               ),
             ),
-          ),
-        ],
+            const Icon(Icons.expand_more, size: 15, color: UiTokens.muted),
+          ],
+        ),
       ),
     );
   }
 
-  /// One-tap front/back switch. Picks the exposed camera on the opposite
-  /// facing and uses the same setCameraId path as the lens circles.
-  Widget _cameraToggle(CameraState state) {
-    final target = _otherFacingCamera(state);
-    final label = target == null ? 'No second camera' : 'Switch camera';
-    return Tooltip(
-      message: label,
-      child: Semantics(
-        button: true,
-        label: label,
-        child: Material(
-          color: UiTokens.surfaceGlass,
-          shape: const CircleBorder(),
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: target == null ? null : () => _host.setCameraId(target),
-            child: SizedBox(
-              width: 32,
-              height: 32,
-              child: Icon(
-                Icons.cameraswitch_outlined,
-                size: 16,
-                color: target == null ? UiTokens.border : UiTokens.muted,
-              ),
-            ),
+  /// Centered lens switcher for the viewfinder.
+  ///
+  /// Back lenses are one row; front lenses are a separate row above with a
+  /// different accent so the facing is obvious. Every chip is a direct
+  /// `selectLens` call, including probe-openable hidden lenses.
+  Widget _lensSwitcher(CameraState state) {
+    // Eligibility (including the macro policy) belongs to the bridge/probe.
+    final all = state.lensSetLenses;
+    final back = all.where((lens) => lens.facing == 'back').toList()
+      ..sort((a, b) => _lensFocalMm(a).compareTo(_lensFocalMm(b)));
+    final front = all.where((lens) => lens.facing == 'front').toList()
+      ..sort((a, b) => _lensFocalMm(a).compareTo(_lensFocalMm(b)));
+    if (back.length + front.length < 2 ||
+        (back.length <= 1 && front.length <= 1)) {
+      return const SizedBox.shrink();
+    }
+
+    var activeId = state.cameraId;
+    if (!all.any((lens) => lens.id == activeId) &&
+        state.activePhysicalCameraId != null) {
+      activeId = state.activePhysicalCameraId!;
+    }
+    if (!all.any((lens) => lens.id == activeId)) {
+      LensSetLens? fallback;
+      for (final lens in [...back, ...front]) {
+        if (lens.role == 'default') {
+          fallback = lens;
+          break;
+        }
+      }
+      fallback ??= back.isNotEmpty
+          ? back.first
+          : front.isNotEmpty
+          ? front.first
+          : null;
+      if (fallback != null) activeId = fallback.id;
+    }
+    final enabled = !state.isRecording || state.lensSetMode == 'set';
+    final portrait = MediaQuery.orientationOf(context) == Orientation.portrait;
+    final ordered = [...front, ...back];
+    if (portrait) {
+      // One horizontal strip keeps the portrait chrome short enough for a
+      // full-width 16:9 frame above it.
+      return SizedBox(
+        key: UiKeys.lenses,
+        height: 30,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: ordered.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 4),
+          itemBuilder: (context, index) {
+            final lens = ordered[index];
+            return _lensChip(
+              lens,
+              active: lens.id == activeId,
+              front: lens.facing == 'front',
+              enabled: enabled,
+            );
+          },
+        ),
+      );
+    }
+
+    return Column(
+      key: UiKeys.lenses,
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (front.isNotEmpty)
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 4,
+            runSpacing: 4,
+            children: [
+              for (final lens in front)
+                _lensChip(
+                  lens,
+                  active: lens.id == activeId,
+                  front: true,
+                  enabled: enabled,
+                ),
+            ],
+          ),
+        if (front.isNotEmpty && back.isNotEmpty) const SizedBox(height: 4),
+        if (back.isNotEmpty)
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 4,
+            runSpacing: 4,
+            children: [
+              for (final lens in back)
+                _lensChip(
+                  lens,
+                  active: lens.id == activeId,
+                  front: false,
+                  enabled: enabled,
+                ),
+            ],
+          ),
+      ],
+    );
+  }
+
+  Widget _lensChip(
+    LensSetLens lens, {
+    required bool active,
+    required bool front,
+    required bool enabled,
+  }) {
+    final accent = front ? UiTokens.info : UiTokens.accent;
+    final label = '${front ? 'F ' : ''}${_lensShortLabel(lens)}';
+    final tooltip = front
+        ? 'Front camera ${_lensShortLabel(lens)}'
+        : 'Back lens ${_lensShortLabel(lens)}';
+    final foreground = active ? UiTokens.onAccent : UiTokens.muted;
+    return Semantics(
+      button: true,
+      selected: active,
+      enabled: enabled,
+      label: tooltip,
+      child: GlassPill(
+        key: UiKeys.lens(lens.id),
+        onTap: enabled ? () => _host.selectLens(lens.id) : null,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        tint: active ? accent.withValues(alpha: 0.95) : UiTokens.glassTint,
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
+            color: enabled
+                ? (active ? foreground : UiTokens.text)
+                : UiTokens.muted.withValues(alpha: 0.5),
           ),
         ),
       ),
     );
+  }
+
+  String _lensShortLabel(LensSetLens lens) {
+    final match = RegExp(r'(\d+)mm').firstMatch(lens.label);
+    if (match != null) return '${match.group(1)}mm';
+    return lens.role.isEmpty ? 'Lens' : lens.role;
+  }
+
+  Alignment get _frameAlignment =>
+      MediaQuery.orientationOf(context) == Orientation.portrait
+      ? Alignment.topCenter
+      : Alignment.centerLeft;
+
+  int _lensFocalMm(LensSetLens lens) {
+    final match = RegExp(r'(\d+)mm').firstMatch(lens.label);
+    return int.tryParse(match?.group(1) ?? '') ?? 999;
   }
 
   String? _otherFacingCamera(CameraState state) {
@@ -656,29 +1204,13 @@ class _CaptureScreenState extends State<CaptureScreen>
   Widget _rotationToggle() {
     final portrait = MediaQuery.orientationOf(context) == Orientation.portrait;
     final label = portrait ? 'Rotate to landscape' : 'Rotate to portrait';
-    return Tooltip(
-      message: label,
-      child: Semantics(
-        button: true,
-        label: label,
-        child: Material(
-          color: UiTokens.surfaceGlass,
-          shape: const CircleBorder(),
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: _host.toggleOrientation,
-            child: SizedBox(
-              width: 32,
-              height: 32,
-              child: Icon(
-                portrait ? Icons.screen_rotation : Icons.stay_current_portrait,
-                size: 16,
-                color: UiTokens.muted,
-              ),
-            ),
-          ),
-        ),
-      ),
+    return GlassIconButton(
+      key: UiKeys.rotate,
+      icon: portrait ? Icons.screen_rotation : Icons.stay_current_portrait,
+      tooltip: label,
+      size: 40,
+      iconSize: 19,
+      onPressed: _host.toggleOrientation,
     );
   }
 
@@ -740,8 +1272,10 @@ class _CaptureScreenState extends State<CaptureScreen>
     }
 
     // Never crop the viewfinder: the red recording border must outline exactly
-    // the frame that reaches the encoder. The pane letterboxes instead.
-    return Center(
+    // the frame that reaches the encoder. Portrait pins the frame to the top;
+    // landscape pins it to the left.
+    return Align(
+      alignment: _frameAlignment,
       child: AspectRatio(
         aspectRatio: imageAspect,
         child: LayoutBuilder(
@@ -833,7 +1367,8 @@ class _CaptureScreenState extends State<CaptureScreen>
         final recording = telemetry?.isRecording ?? state.isRecording;
         if (!recording) return const SizedBox.shrink();
         return IgnorePointer(
-          child: Center(
+          child: Align(
+            alignment: _frameAlignment,
             child: AspectRatio(
               aspectRatio: aspect,
               child: DecoratedBox(
@@ -865,80 +1400,42 @@ class _CaptureScreenState extends State<CaptureScreen>
     });
   }
 
-  /// Debug status only: the output format plus record and error state. Every
-  /// other control lives in the control deck, so the preview image stays
-  /// unobstructed.
-  Widget _statusStrip(CameraState state) {
-    final recording = state.isRecording;
-    final error = state.recordingError ?? state.error;
-    final portrait = state.previewQuarterTurns.isOdd;
-    final outputWidth = portrait ? state.previewHeight : state.previewWidth;
-    final outputHeight = portrait ? state.previewWidth : state.previewHeight;
-    final output =
-        '$outputWidth×$outputHeight · ${state.frameRate}p · '
-        'HEVC${state.tenBit ? ' · 10-bit' : ''}';
+  Widget _monitorCards(CameraState state) {
+    final portrait = MediaQuery.orientationOf(context) == Orientation.portrait;
     return Positioned(
-      top: 8,
-      left: 8,
-      right: 108,
-      child: Align(
-        alignment: Alignment.topLeft,
-        child: Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          crossAxisAlignment: WrapCrossAlignment.center,
+      key: UiKeys.monitors,
+      left: 10,
+      top: portrait ? 8 : 144,
+      width: 200,
+      child: ValueListenableBuilder<CameraTelemetry?>(
+        valueListenable: _telemetry,
+        builder: (context, _, _) => Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            StatusPill(
-              color: UiTokens.info,
-              child: Text(
-                output,
-                style: const TextStyle(
-                  color: UiTokens.info,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-            if (_sensorPreview)
-              const StatusPill(
-                color: UiTokens.info,
-                icon: Icons.sensors,
-                child: Text(
-                  'SENSOR FEED',
-                  style: TextStyle(
-                    color: UiTokens.info,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
+            if (_showHistogram)
+              _monitorCard(
+                'HISTOGRAM',
+                SizedBox(
+                  height: 54,
+                  child: CustomPaint(
+                    painter: HistogramPainter(state.histogram),
+                    size: Size.infinite,
                   ),
                 ),
               ),
-            if (recording)
-              StatusPill(
-                color: UiTokens.danger,
-                icon: Icons.fiber_manual_record,
-                child: Text(
-                  'REC ${formatDuration(state.recordingSeconds)}'
-                  '${state.gyroSampleCount > 0 ? ' · gyro ${state.gyroSampleCount}' : ''}',
-                  style: const TextStyle(
-                    color: UiTokens.danger,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-            if (error != null)
-              Tooltip(
-                message: error,
-                child: StatusPill(
-                  color: UiTokens.danger,
-                  icon: Icons.warning_amber,
-                  child: const Text(
-                    'ERROR',
-                    style: TextStyle(
-                      color: UiTokens.danger,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
+            if (_showHistogram && _showWaveform) const SizedBox(height: 6),
+            if (_showWaveform)
+              _monitorCard(
+                'WAVEFORM',
+                SizedBox(
+                  height: 54,
+                  child: CustomPaint(
+                    painter: WaveformPainter(
+                      state.waveform,
+                      state.waveformColumns,
+                      state.waveformBins,
                     ),
+                    size: Size.infinite,
                   ),
                 ),
               ),
@@ -948,54 +1445,14 @@ class _CaptureScreenState extends State<CaptureScreen>
     );
   }
 
-  Widget _monitorCards(CameraState state) {
-    return Positioned(
-      left: 8,
-      bottom: 112,
-      width: 224,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (_showHistogram)
-            _monitorCard(
-              'HISTOGRAM',
-              SizedBox(
-                height: 54,
-                child: CustomPaint(
-                  painter: HistogramPainter(state.histogram),
-                  size: Size.infinite,
-                ),
-              ),
-            ),
-          if (_showHistogram && _showWaveform) const SizedBox(height: 6),
-          if (_showWaveform)
-            _monitorCard(
-              'WAVEFORM',
-              SizedBox(
-                height: 54,
-                child: CustomPaint(
-                  painter: WaveformPainter(
-                    state.waveform,
-                    state.waveformColumns,
-                    state.waveformBins,
-                  ),
-                  size: Size.infinite,
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
   Widget _monitorCard(String title, Widget child) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
       decoration: BoxDecoration(
-        color: UiTokens.surfaceGlass,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: UiTokens.border),
+        color: UiTokens.glassTint,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: UiTokens.glassBorder),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1008,96 +1465,6 @@ class _CaptureScreenState extends State<CaptureScreen>
           const SizedBox(height: 2),
           child,
         ],
-      ),
-    );
-  }
-
-  Widget _bottomDock(CameraState state) {
-    return Positioned(
-      left: 8,
-      right: 8,
-      bottom: 8,
-      child: Row(
-        children: [
-          _RecordButton(
-            recording: state.isRecording,
-            onPressed: state.isRecording
-                ? () => _host.stopRecording()
-                : () => _host.startRecording(),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  _ModePill(
-                    modes: state.exposureModes,
-                    selected: state.exposureMode,
-                    onChanged: (mode) => _host.setExposureMode(mode),
-                  ),
-                  const SizedBox(width: 6),
-                  ReadoutChip(
-                    label: 'ISO',
-                    value: state.exposureMode == 'S'
-                        ? 'auto ${state.iso}'
-                        : '${state.iso}',
-                    icon: Icons.iso,
-                    onTap: () => _openDeck(),
-                  ),
-                  const SizedBox(width: 6),
-                  ReadoutChip(
-                    label: 'SHUTTER',
-                    value: state.exposureMode == 'P'
-                        ? 'auto'
-                        : formatShutterFraction(state.shutterNs),
-                    icon: Icons.shutter_speed,
-                    onTap: () => _openDeck(),
-                  ),
-                  const SizedBox(width: 6),
-                  ReadoutChip(
-                    label: 'WB',
-                    value: state.whiteBalanceMode == 'manual'
-                        ? '${state.whiteBalanceKelvin}K'
-                        : humanizeWireValue(state.whiteBalanceMode),
-                    icon: Icons.thermostat,
-                    onTap: () => _openDeck(),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(width: 6),
-          _deckToggle(),
-        ],
-      ),
-    );
-  }
-
-  Widget _deckToggle() {
-    final label = _deckOpen ? 'Hide controls' : 'Show controls';
-    return Tooltip(
-      message: label,
-      child: Semantics(
-        button: true,
-        label: label,
-        child: Material(
-          color: UiTokens.surfaceGlass,
-          shape: const CircleBorder(),
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: () => setState(() => _deckOpen = !_deckOpen),
-            child: SizedBox(
-              width: 44,
-              height: 44,
-              child: Icon(
-                _deckOpen ? Icons.chevron_right : Icons.tune,
-                color: UiTokens.accent,
-                size: 20,
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -1121,11 +1488,67 @@ class _StateListener implements SlateCamFlutterApi {
   Future<void> onAudio(AudioTelemetry audio) async => _onAudio(audio);
 }
 
+enum _ScrimEdge { top, bottom }
+
+/// Static gradient scrim behind the chrome. It keeps white text legible on a
+/// bright scene without hiding the preview: the tint fades to transparent
+/// before the middle of the frame.
+class _EdgeScrim extends StatelessWidget {
+  const _EdgeScrim({required this.edge});
+
+  final _ScrimEdge edge;
+
+  @override
+  Widget build(BuildContext context) {
+    final top = edge == _ScrimEdge.top;
+    return Positioned(
+      top: top ? 0 : null,
+      bottom: top ? null : 0,
+      left: 0,
+      right: 0,
+      height: top ? 180 : 340,
+      child: IgnorePointer(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: top ? Alignment.topCenter : Alignment.bottomCenter,
+              end: top ? Alignment.bottomCenter : Alignment.topCenter,
+              colors: [
+                Colors.black.withValues(alpha: top ? 0.48 : 0.72),
+                Colors.black.withValues(alpha: top ? 0.12 : 0.28),
+                Colors.transparent,
+              ],
+              stops: const [0, 0.55, 1],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Forces a rebuild even when telemetry mutates the same [CameraState]
+/// instance, so the control sheet tracks live ISO/shutter/recording values.
+class _CameraStateNotifier extends ValueNotifier<CameraState?> {
+  _CameraStateNotifier(super.value);
+
+  void publish(CameraState state) {
+    value = state;
+    notifyListeners();
+  }
+}
+
 class _RecordButton extends StatelessWidget {
-  const _RecordButton({required this.recording, required this.onPressed});
+  const _RecordButton({
+    super.key,
+    required this.recording,
+    required this.onPressed,
+    this.size = 74,
+  });
 
   final bool recording;
   final VoidCallback onPressed;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
@@ -1139,22 +1562,29 @@ class _RecordButton extends StatelessWidget {
           customBorder: const CircleBorder(),
           onTap: onPressed,
           child: Container(
-            width: 54,
-            height: 54,
+            width: size,
+            height: size,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: recording ? UiTokens.danger : Colors.transparent,
+              color: Colors.black.withValues(alpha: 0.18),
               border: Border.all(
-                color: recording ? UiTokens.danger : UiTokens.accent,
-                width: 2,
+                color: recording ? UiTokens.danger : UiTokens.text,
+                width: 3.5,
               ),
             ),
             child: Center(
               child: recording
-                  ? const Icon(Icons.stop, color: Colors.white, size: 26)
+                  ? Container(
+                      width: size * 0.40,
+                      height: size * 0.40,
+                      decoration: BoxDecoration(
+                        color: UiTokens.danger,
+                        borderRadius: BorderRadius.circular(size * 0.10),
+                      ),
+                    )
                   : Container(
-                      width: 30,
-                      height: 30,
+                      width: size * 0.76,
+                      height: size * 0.76,
                       decoration: const BoxDecoration(
                         color: UiTokens.danger,
                         shape: BoxShape.circle,
@@ -1163,63 +1593,6 @@ class _RecordButton extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _ModePill extends StatelessWidget {
-  const _ModePill({
-    required this.modes,
-    required this.selected,
-    required this.onChanged,
-  });
-
-  final List<String> modes;
-  final String selected;
-  final ValueChanged<String> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: UiTokens.surfaceRaised,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: UiTokens.border),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final mode in modes)
-            InkWell(
-              borderRadius: BorderRadius.circular(999),
-              onTap: () => onChanged(mode),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 140),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: selected == mode
-                      ? UiTokens.accent
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  mode,
-                  style: TextStyle(
-                    color: selected == mode
-                        ? const Color(0xFF241800)
-                        : UiTokens.muted,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-            ),
-        ],
       ),
     );
   }

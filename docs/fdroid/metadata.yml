@@ -1,0 +1,48 @@
+Categories:
+  - Camera
+  - Video
+License: MIT
+AuthorName: Vishal Singh
+AuthorWebSite: https://vishalsng112.github.io/
+WebSite: https://vishalsng112.github.io/slatecam/
+SourceCode: https://github.com/Vishalsng112/slatecam
+IssueTracker: https://github.com/Vishalsng112/slatecam/issues
+Changelog: https://github.com/Vishalsng112/slatecam/releases
+
+AutoName: SlateCam
+
+RepoType: git
+Repo: https://github.com/Vishalsng112/slatecam.git
+
+Builds:
+  - versionName: 1.0.0
+    versionCode: 10000
+    commit: REPLACE_WITH_GIT_REV_PARSE_V1_0_0
+    output: build/app/outputs/flutter-apk/app-release.apk
+    srclibs:
+      - flutter@3.47.9
+    rm:
+      - ios
+      - linux
+      - macos
+      - web
+      - windows
+      - .github
+      - docs
+      - local-reports
+    prebuild:
+      - export PUB_CACHE=$(pwd)/.pub-cache
+      - $$flutter$$/bin/flutter config --no-analytics
+      - $$flutter$$/bin/flutter pub get --enforce-lockfile
+    scandelete:
+      - .pub-cache
+      - .flutter
+    build:
+      - export PUB_CACHE=$(pwd)/.pub-cache
+      - $$flutter$$/bin/flutter build apk --release
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+UpdateCheckData: pubspec.yaml|version:\s.+\+(\d+)|.|version:\s(.+)\+
+CurrentVersion: 1.0.0
+CurrentVersionCode: 10000

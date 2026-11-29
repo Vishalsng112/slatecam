@@ -226,6 +226,8 @@ class RecordingMode {
     required this.fps,
     required this.bitrate,
     required this.bitDepth,
+    required this.codec,
+    required this.transfer,
     required this.enabled,
     required this.reason,
   });
@@ -234,10 +236,10 @@ class RecordingMode {
 
   String label;
 
-  /// 4K | 1080 | 720
+  /// Resolution family from the native catalog (4K, 1440, 1080, 720).
   String resolution;
 
-  /// 16:9 | 4:3
+  /// Aspect family label (16:9, 4:3); exact size is in width/height.
   String aspect;
 
   int width;
@@ -251,6 +253,12 @@ class RecordingMode {
 
   /// 8 or 10.
   int bitDepth;
+
+  /// hevc (H.265) or avc (H.264).
+  String codec;
+
+  /// sdr or hlg. Ten-bit SDR is HEVC Main10 with BT.709 metadata.
+  String transfer;
 
   bool enabled;
 
@@ -268,6 +276,8 @@ class RecordingMode {
       fps,
       bitrate,
       bitDepth,
+      codec,
+      transfer,
       enabled,
       reason,
     ];
@@ -288,8 +298,10 @@ class RecordingMode {
       fps: result[6]! as int,
       bitrate: result[7]! as int,
       bitDepth: result[8]! as int,
-      enabled: result[9]! as bool,
-      reason: result[10]! as String,
+      codec: result[9]! as String,
+      transfer: result[10]! as String,
+      enabled: result[11]! as bool,
+      reason: result[12]! as String,
     );
   }
 
@@ -302,7 +314,7 @@ class RecordingMode {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(id, other.id) && _deepEquals(label, other.label) && _deepEquals(resolution, other.resolution) && _deepEquals(aspect, other.aspect) && _deepEquals(width, other.width) && _deepEquals(height, other.height) && _deepEquals(fps, other.fps) && _deepEquals(bitrate, other.bitrate) && _deepEquals(bitDepth, other.bitDepth) && _deepEquals(enabled, other.enabled) && _deepEquals(reason, other.reason);
+    return _deepEquals(id, other.id) && _deepEquals(label, other.label) && _deepEquals(resolution, other.resolution) && _deepEquals(aspect, other.aspect) && _deepEquals(width, other.width) && _deepEquals(height, other.height) && _deepEquals(fps, other.fps) && _deepEquals(bitrate, other.bitrate) && _deepEquals(bitDepth, other.bitDepth) && _deepEquals(codec, other.codec) && _deepEquals(transfer, other.transfer) && _deepEquals(enabled, other.enabled) && _deepEquals(reason, other.reason);
   }
 
   @override
@@ -311,7 +323,7 @@ class RecordingMode {
 
   @override
   String toString() {
-    return 'RecordingMode(id: $id, label: $label, resolution: $resolution, aspect: $aspect, width: $width, height: $height, fps: $fps, bitrate: $bitrate, bitDepth: $bitDepth, enabled: $enabled, reason: $reason)';
+    return 'RecordingMode(id: $id, label: $label, resolution: $resolution, aspect: $aspect, width: $width, height: $height, fps: $fps, bitrate: $bitrate, bitDepth: $bitDepth, codec: $codec, transfer: $transfer, enabled: $enabled, reason: $reason)';
   }
 }
 
@@ -984,6 +996,12 @@ class CameraState {
     required this.edgeModes,
     required this.noiseReduction,
     required this.noiseReductionModes,
+    required this.hotPixelMode,
+    required this.hotPixelModes,
+    required this.aberrationMode,
+    required this.aberrationModes,
+    required this.distortionMode,
+    required this.distortionModes,
     required this.antibanding,
     required this.antibandingModes,
     required this.shadingCorrection,
@@ -992,11 +1010,10 @@ class CameraState {
     required this.oisEnabled,
     required this.eisSupported,
     required this.eisEnabled,
+    required this.stabilizationMode,
+    required this.stabilizationModes,
     required this.exposureMode,
     required this.exposureModes,
-    required this.meteringMode,
-    required this.meteringModes,
-    required this.meteringSpeed,
     required this.deviceKey,
     required this.deviceQuirks,
     required this.deviceCalibrationActive,
@@ -1009,6 +1026,7 @@ class CameraState {
     required this.audioInputs,
     required this.audioInputKey,
     required this.audioGainDb,
+    required this.audioLimiter,
     required this.audioPermissionGranted,
     required this.audioAvailable,
     this.audioError,
@@ -1152,10 +1170,11 @@ class CameraState {
   /// Currently active shoot profile id.
   String activeShootProfile;
 
-  /// True while the camera session or the clip in flight really carries HLG10.
+  /// True while the camera session or the clip in flight really carries a
+  /// ten-bit stream (HEVC Main10, SDR or HLG).
   bool tenBit;
 
-  /// Probe verdict for this camera, size and frame rate.
+  /// Probe verdict for HLG at this camera, size and frame rate.
   bool hlgAvailable;
 
   String hlgReason;
@@ -1205,6 +1224,21 @@ class CameraState {
 
   List<String> noiseReductionModes;
 
+  /// off | fast | high_quality
+  String hotPixelMode;
+
+  List<String> hotPixelModes;
+
+  /// off | fast | high_quality
+  String aberrationMode;
+
+  List<String> aberrationModes;
+
+  /// off | fast | high_quality
+  String distortionMode;
+
+  List<String> distortionModes;
+
   String antibanding;
 
   List<String> antibandingModes;
@@ -1227,17 +1261,17 @@ class CameraState {
   /// EIS preference; on by default where supported.
   bool eisEnabled;
 
+  /// One of off | ois | eis | gyro.
+  String stabilizationMode;
+
+  /// Off plus every stabiliser the active lens can run. Gyro is reserved until
+  /// a software engine is installed.
+  List<String> stabilizationModes;
+
+  /// AE | P | S | M
   String exposureMode;
 
   List<String> exposureModes;
-
-  /// multi | center | spot | average | highlight
-  String meteringMode;
-
-  List<String> meteringModes;
-
-  /// 0 = slowest exposure response, 1 = fastest.
-  double meteringSpeed;
 
   String deviceKey;
 
@@ -1265,6 +1299,9 @@ class CameraState {
 
   /// Software input trim in dB, applied before metering and encoding.
   double audioGainDb;
+
+  /// True when the peak limiter is active for the next take.
+  bool audioLimiter;
 
   bool audioPermissionGranted;
 
@@ -1366,6 +1403,12 @@ class CameraState {
       edgeModes,
       noiseReduction,
       noiseReductionModes,
+      hotPixelMode,
+      hotPixelModes,
+      aberrationMode,
+      aberrationModes,
+      distortionMode,
+      distortionModes,
       antibanding,
       antibandingModes,
       shadingCorrection,
@@ -1374,11 +1417,10 @@ class CameraState {
       oisEnabled,
       eisSupported,
       eisEnabled,
+      stabilizationMode,
+      stabilizationModes,
       exposureMode,
       exposureModes,
-      meteringMode,
-      meteringModes,
-      meteringSpeed,
       deviceKey,
       deviceQuirks,
       deviceCalibrationActive,
@@ -1391,6 +1433,7 @@ class CameraState {
       audioInputs,
       audioInputKey,
       audioGainDb,
+      audioLimiter,
       audioPermissionGranted,
       audioAvailable,
       audioError,
@@ -1486,41 +1529,47 @@ class CameraState {
       edgeModes: (result[73]! as List<Object?>).cast<String>(),
       noiseReduction: result[74]! as String,
       noiseReductionModes: (result[75]! as List<Object?>).cast<String>(),
-      antibanding: result[76]! as String,
-      antibandingModes: (result[77]! as List<Object?>).cast<String>(),
-      shadingCorrection: result[78]! as bool,
-      shadingSupported: result[79]! as bool,
-      oisSupported: result[80]! as bool,
-      oisEnabled: result[81]! as bool,
-      eisSupported: result[82]! as bool,
-      eisEnabled: result[83]! as bool,
-      exposureMode: result[84]! as String,
-      exposureModes: (result[85]! as List<Object?>).cast<String>(),
-      meteringMode: result[86]! as String,
-      meteringModes: (result[87]! as List<Object?>).cast<String>(),
-      meteringSpeed: result[88]! as double,
-      deviceKey: result[89]! as String,
-      deviceQuirks: (result[90]! as List<Object?>).cast<String>(),
-      deviceCalibrationActive: result[91]! as bool,
-      deviceCalibrationSource: result[92] as String?,
-      deviceDatabaseVersion: result[93]! as int,
-      deviceReportOptIn: result[94]! as bool,
-      deviceReportRunning: result[95]! as bool,
-      deviceReportPath: result[96] as String?,
-      deviceReportError: result[97] as String?,
-      audioInputs: (result[98]! as List<Object?>).cast<AudioInputOption>(),
-      audioInputKey: result[99]! as String,
-      audioGainDb: result[100]! as double,
-      audioPermissionGranted: result[101]! as bool,
-      audioAvailable: result[102]! as bool,
-      audioError: result[103] as String?,
-      audioSource: result[104] as String?,
-      audioSampleRate: result[105]! as int,
-      audioChannels: result[106]! as int,
-      histogram: (result[107]! as List<Object?>).cast<int>(),
-      waveform: (result[108]! as List<Object?>).cast<int>(),
-      waveformColumns: result[109]! as int,
-      waveformBins: result[110]! as int,
+      hotPixelMode: result[76]! as String,
+      hotPixelModes: (result[77]! as List<Object?>).cast<String>(),
+      aberrationMode: result[78]! as String,
+      aberrationModes: (result[79]! as List<Object?>).cast<String>(),
+      distortionMode: result[80]! as String,
+      distortionModes: (result[81]! as List<Object?>).cast<String>(),
+      antibanding: result[82]! as String,
+      antibandingModes: (result[83]! as List<Object?>).cast<String>(),
+      shadingCorrection: result[84]! as bool,
+      shadingSupported: result[85]! as bool,
+      oisSupported: result[86]! as bool,
+      oisEnabled: result[87]! as bool,
+      eisSupported: result[88]! as bool,
+      eisEnabled: result[89]! as bool,
+      stabilizationMode: result[90]! as String,
+      stabilizationModes: (result[91]! as List<Object?>).cast<String>(),
+      exposureMode: result[92]! as String,
+      exposureModes: (result[93]! as List<Object?>).cast<String>(),
+      deviceKey: result[94]! as String,
+      deviceQuirks: (result[95]! as List<Object?>).cast<String>(),
+      deviceCalibrationActive: result[96]! as bool,
+      deviceCalibrationSource: result[97] as String?,
+      deviceDatabaseVersion: result[98]! as int,
+      deviceReportOptIn: result[99]! as bool,
+      deviceReportRunning: result[100]! as bool,
+      deviceReportPath: result[101] as String?,
+      deviceReportError: result[102] as String?,
+      audioInputs: (result[103]! as List<Object?>).cast<AudioInputOption>(),
+      audioInputKey: result[104]! as String,
+      audioGainDb: result[105]! as double,
+      audioLimiter: result[106]! as bool,
+      audioPermissionGranted: result[107]! as bool,
+      audioAvailable: result[108]! as bool,
+      audioError: result[109] as String?,
+      audioSource: result[110] as String?,
+      audioSampleRate: result[111]! as int,
+      audioChannels: result[112]! as int,
+      histogram: (result[113]! as List<Object?>).cast<int>(),
+      waveform: (result[114]! as List<Object?>).cast<int>(),
+      waveformColumns: result[115]! as int,
+      waveformBins: result[116]! as int,
     );
   }
 
@@ -1533,7 +1582,7 @@ class CameraState {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(isOpen, other.isOpen) && _deepEquals(error, other.error) && _deepEquals(cameraId, other.cameraId) && _deepEquals(activePhysicalCameraId, other.activePhysicalCameraId) && _deepEquals(cameraIds, other.cameraIds) && _deepEquals(cameraLabels, other.cameraLabels) && _deepEquals(iso, other.iso) && _deepEquals(isoMin, other.isoMin) && _deepEquals(isoMax, other.isoMax) && _deepEquals(shutterNs, other.shutterNs) && _deepEquals(shutterMinNs, other.shutterMinNs) && _deepEquals(shutterMaxNs, other.shutterMaxNs) && _deepEquals(shutterStepNs, other.shutterStepNs) && _deepEquals(focusDiopters, other.focusDiopters) && _deepEquals(focusMin, other.focusMin) && _deepEquals(focusMax, other.focusMax) && _deepEquals(focusShiftSpeed, other.focusShiftSpeed) && _deepEquals(whiteBalanceMode, other.whiteBalanceMode) && _deepEquals(whiteBalanceModes, other.whiteBalanceModes) && _deepEquals(whiteBalanceKelvin, other.whiteBalanceKelvin) && _deepEquals(whiteBalanceTint, other.whiteBalanceTint) && _deepEquals(manualWhiteBalanceSupported, other.manualWhiteBalanceSupported) && _deepEquals(autoExposure, other.autoExposure) && _deepEquals(autoFocus, other.autoFocus) && _deepEquals(autoFocusSupported, other.autoFocusSupported) && _deepEquals(focusMode, other.focusMode) && _deepEquals(focusModes, other.focusModes) && _deepEquals(focusScenario, other.focusScenario) && _deepEquals(focusScenarios, other.focusScenarios) && _deepEquals(focusShiftSensitivity, other.focusShiftSensitivity) && _deepEquals(focusTransitionSpeed, other.focusTransitionSpeed) && _deepEquals(previewWidth, other.previewWidth) && _deepEquals(previewHeight, other.previewHeight) && _deepEquals(previewOutputWidth, other.previewOutputWidth) && _deepEquals(previewOutputHeight, other.previewOutputHeight) && _deepEquals(previewQuality, other.previewQuality) && _deepEquals(previewRotationDegrees, other.previewRotationDegrees) && _deepEquals(recordingOrientationHint, other.recordingOrientationHint) && _deepEquals(previewQuarterTurns, other.previewQuarterTurns) && _deepEquals(zoomRatio, other.zoomRatio) && _deepEquals(zoomMin, other.zoomMin) && _deepEquals(zoomMax, other.zoomMax) && _deepEquals(lenses, other.lenses) && _deepEquals(recordingMode, other.recordingMode) && _deepEquals(recordingModes, other.recordingModes) && _deepEquals(bitrateMode, other.bitrateMode) && _deepEquals(bitrateTarget, other.bitrateTarget) && _deepEquals(bitratePresets, other.bitratePresets) && _deepEquals(lensSetMode, other.lensSetMode) && _deepEquals(lensSetLenses, other.lensSetLenses) && _deepEquals(shootProfiles, other.shootProfiles) && _deepEquals(activeShootProfile, other.activeShootProfile) && _deepEquals(tenBit, other.tenBit) && _deepEquals(hlgAvailable, other.hlgAvailable) && _deepEquals(hlgReason, other.hlgReason) && _deepEquals(isRecording, other.isRecording) && _deepEquals(recordingSeconds, other.recordingSeconds) && _deepEquals(clipPath, other.clipPath) && _deepEquals(recordingError, other.recordingError) && _deepEquals(shutterAngle, other.shutterAngle) && _deepEquals(frameRate, other.frameRate) && _deepEquals(gyroSampleCount, other.gyroSampleCount) && _deepEquals(profile, other.profile) && _deepEquals(pictureProfiles, other.pictureProfiles) && _deepEquals(profileSettings, other.profileSettings) && _deepEquals(creativeLut, other.creativeLut) && _deepEquals(creativeLuts, other.creativeLuts) && _deepEquals(zebra, other.zebra) && _deepEquals(falseColor, other.falseColor) && _deepEquals(peaking, other.peaking) && _deepEquals(peakingSensitivity, other.peakingSensitivity) && _deepEquals(peakingStrength, other.peakingStrength) && _deepEquals(edgeMode, other.edgeMode) && _deepEquals(edgeModes, other.edgeModes) && _deepEquals(noiseReduction, other.noiseReduction) && _deepEquals(noiseReductionModes, other.noiseReductionModes) && _deepEquals(antibanding, other.antibanding) && _deepEquals(antibandingModes, other.antibandingModes) && _deepEquals(shadingCorrection, other.shadingCorrection) && _deepEquals(shadingSupported, other.shadingSupported) && _deepEquals(oisSupported, other.oisSupported) && _deepEquals(oisEnabled, other.oisEnabled) && _deepEquals(eisSupported, other.eisSupported) && _deepEquals(eisEnabled, other.eisEnabled) && _deepEquals(exposureMode, other.exposureMode) && _deepEquals(exposureModes, other.exposureModes) && _deepEquals(meteringMode, other.meteringMode) && _deepEquals(meteringModes, other.meteringModes) && _deepEquals(meteringSpeed, other.meteringSpeed) && _deepEquals(deviceKey, other.deviceKey) && _deepEquals(deviceQuirks, other.deviceQuirks) && _deepEquals(deviceCalibrationActive, other.deviceCalibrationActive) && _deepEquals(deviceCalibrationSource, other.deviceCalibrationSource) && _deepEquals(deviceDatabaseVersion, other.deviceDatabaseVersion) && _deepEquals(deviceReportOptIn, other.deviceReportOptIn) && _deepEquals(deviceReportRunning, other.deviceReportRunning) && _deepEquals(deviceReportPath, other.deviceReportPath) && _deepEquals(deviceReportError, other.deviceReportError) && _deepEquals(audioInputs, other.audioInputs) && _deepEquals(audioInputKey, other.audioInputKey) && _deepEquals(audioGainDb, other.audioGainDb) && _deepEquals(audioPermissionGranted, other.audioPermissionGranted) && _deepEquals(audioAvailable, other.audioAvailable) && _deepEquals(audioError, other.audioError) && _deepEquals(audioSource, other.audioSource) && _deepEquals(audioSampleRate, other.audioSampleRate) && _deepEquals(audioChannels, other.audioChannels) && _deepEquals(histogram, other.histogram) && _deepEquals(waveform, other.waveform) && _deepEquals(waveformColumns, other.waveformColumns) && _deepEquals(waveformBins, other.waveformBins);
+    return _deepEquals(isOpen, other.isOpen) && _deepEquals(error, other.error) && _deepEquals(cameraId, other.cameraId) && _deepEquals(activePhysicalCameraId, other.activePhysicalCameraId) && _deepEquals(cameraIds, other.cameraIds) && _deepEquals(cameraLabels, other.cameraLabels) && _deepEquals(iso, other.iso) && _deepEquals(isoMin, other.isoMin) && _deepEquals(isoMax, other.isoMax) && _deepEquals(shutterNs, other.shutterNs) && _deepEquals(shutterMinNs, other.shutterMinNs) && _deepEquals(shutterMaxNs, other.shutterMaxNs) && _deepEquals(shutterStepNs, other.shutterStepNs) && _deepEquals(focusDiopters, other.focusDiopters) && _deepEquals(focusMin, other.focusMin) && _deepEquals(focusMax, other.focusMax) && _deepEquals(focusShiftSpeed, other.focusShiftSpeed) && _deepEquals(whiteBalanceMode, other.whiteBalanceMode) && _deepEquals(whiteBalanceModes, other.whiteBalanceModes) && _deepEquals(whiteBalanceKelvin, other.whiteBalanceKelvin) && _deepEquals(whiteBalanceTint, other.whiteBalanceTint) && _deepEquals(manualWhiteBalanceSupported, other.manualWhiteBalanceSupported) && _deepEquals(autoExposure, other.autoExposure) && _deepEquals(autoFocus, other.autoFocus) && _deepEquals(autoFocusSupported, other.autoFocusSupported) && _deepEquals(focusMode, other.focusMode) && _deepEquals(focusModes, other.focusModes) && _deepEquals(focusScenario, other.focusScenario) && _deepEquals(focusScenarios, other.focusScenarios) && _deepEquals(focusShiftSensitivity, other.focusShiftSensitivity) && _deepEquals(focusTransitionSpeed, other.focusTransitionSpeed) && _deepEquals(previewWidth, other.previewWidth) && _deepEquals(previewHeight, other.previewHeight) && _deepEquals(previewOutputWidth, other.previewOutputWidth) && _deepEquals(previewOutputHeight, other.previewOutputHeight) && _deepEquals(previewQuality, other.previewQuality) && _deepEquals(previewRotationDegrees, other.previewRotationDegrees) && _deepEquals(recordingOrientationHint, other.recordingOrientationHint) && _deepEquals(previewQuarterTurns, other.previewQuarterTurns) && _deepEquals(zoomRatio, other.zoomRatio) && _deepEquals(zoomMin, other.zoomMin) && _deepEquals(zoomMax, other.zoomMax) && _deepEquals(lenses, other.lenses) && _deepEquals(recordingMode, other.recordingMode) && _deepEquals(recordingModes, other.recordingModes) && _deepEquals(bitrateMode, other.bitrateMode) && _deepEquals(bitrateTarget, other.bitrateTarget) && _deepEquals(bitratePresets, other.bitratePresets) && _deepEquals(lensSetMode, other.lensSetMode) && _deepEquals(lensSetLenses, other.lensSetLenses) && _deepEquals(shootProfiles, other.shootProfiles) && _deepEquals(activeShootProfile, other.activeShootProfile) && _deepEquals(tenBit, other.tenBit) && _deepEquals(hlgAvailable, other.hlgAvailable) && _deepEquals(hlgReason, other.hlgReason) && _deepEquals(isRecording, other.isRecording) && _deepEquals(recordingSeconds, other.recordingSeconds) && _deepEquals(clipPath, other.clipPath) && _deepEquals(recordingError, other.recordingError) && _deepEquals(shutterAngle, other.shutterAngle) && _deepEquals(frameRate, other.frameRate) && _deepEquals(gyroSampleCount, other.gyroSampleCount) && _deepEquals(profile, other.profile) && _deepEquals(pictureProfiles, other.pictureProfiles) && _deepEquals(profileSettings, other.profileSettings) && _deepEquals(creativeLut, other.creativeLut) && _deepEquals(creativeLuts, other.creativeLuts) && _deepEquals(zebra, other.zebra) && _deepEquals(falseColor, other.falseColor) && _deepEquals(peaking, other.peaking) && _deepEquals(peakingSensitivity, other.peakingSensitivity) && _deepEquals(peakingStrength, other.peakingStrength) && _deepEquals(edgeMode, other.edgeMode) && _deepEquals(edgeModes, other.edgeModes) && _deepEquals(noiseReduction, other.noiseReduction) && _deepEquals(noiseReductionModes, other.noiseReductionModes) && _deepEquals(hotPixelMode, other.hotPixelMode) && _deepEquals(hotPixelModes, other.hotPixelModes) && _deepEquals(aberrationMode, other.aberrationMode) && _deepEquals(aberrationModes, other.aberrationModes) && _deepEquals(distortionMode, other.distortionMode) && _deepEquals(distortionModes, other.distortionModes) && _deepEquals(antibanding, other.antibanding) && _deepEquals(antibandingModes, other.antibandingModes) && _deepEquals(shadingCorrection, other.shadingCorrection) && _deepEquals(shadingSupported, other.shadingSupported) && _deepEquals(oisSupported, other.oisSupported) && _deepEquals(oisEnabled, other.oisEnabled) && _deepEquals(eisSupported, other.eisSupported) && _deepEquals(eisEnabled, other.eisEnabled) && _deepEquals(stabilizationMode, other.stabilizationMode) && _deepEquals(stabilizationModes, other.stabilizationModes) && _deepEquals(exposureMode, other.exposureMode) && _deepEquals(exposureModes, other.exposureModes) && _deepEquals(deviceKey, other.deviceKey) && _deepEquals(deviceQuirks, other.deviceQuirks) && _deepEquals(deviceCalibrationActive, other.deviceCalibrationActive) && _deepEquals(deviceCalibrationSource, other.deviceCalibrationSource) && _deepEquals(deviceDatabaseVersion, other.deviceDatabaseVersion) && _deepEquals(deviceReportOptIn, other.deviceReportOptIn) && _deepEquals(deviceReportRunning, other.deviceReportRunning) && _deepEquals(deviceReportPath, other.deviceReportPath) && _deepEquals(deviceReportError, other.deviceReportError) && _deepEquals(audioInputs, other.audioInputs) && _deepEquals(audioInputKey, other.audioInputKey) && _deepEquals(audioGainDb, other.audioGainDb) && _deepEquals(audioLimiter, other.audioLimiter) && _deepEquals(audioPermissionGranted, other.audioPermissionGranted) && _deepEquals(audioAvailable, other.audioAvailable) && _deepEquals(audioError, other.audioError) && _deepEquals(audioSource, other.audioSource) && _deepEquals(audioSampleRate, other.audioSampleRate) && _deepEquals(audioChannels, other.audioChannels) && _deepEquals(histogram, other.histogram) && _deepEquals(waveform, other.waveform) && _deepEquals(waveformColumns, other.waveformColumns) && _deepEquals(waveformBins, other.waveformBins);
   }
 
   @override
@@ -1542,7 +1591,7 @@ class CameraState {
 
   @override
   String toString() {
-    return 'CameraState(isOpen: $isOpen, error: $error, cameraId: $cameraId, activePhysicalCameraId: $activePhysicalCameraId, cameraIds: $cameraIds, cameraLabels: $cameraLabels, iso: $iso, isoMin: $isoMin, isoMax: $isoMax, shutterNs: $shutterNs, shutterMinNs: $shutterMinNs, shutterMaxNs: $shutterMaxNs, shutterStepNs: $shutterStepNs, focusDiopters: $focusDiopters, focusMin: $focusMin, focusMax: $focusMax, focusShiftSpeed: $focusShiftSpeed, whiteBalanceMode: $whiteBalanceMode, whiteBalanceModes: $whiteBalanceModes, whiteBalanceKelvin: $whiteBalanceKelvin, whiteBalanceTint: $whiteBalanceTint, manualWhiteBalanceSupported: $manualWhiteBalanceSupported, autoExposure: $autoExposure, autoFocus: $autoFocus, autoFocusSupported: $autoFocusSupported, focusMode: $focusMode, focusModes: $focusModes, focusScenario: $focusScenario, focusScenarios: $focusScenarios, focusShiftSensitivity: $focusShiftSensitivity, focusTransitionSpeed: $focusTransitionSpeed, previewWidth: $previewWidth, previewHeight: $previewHeight, previewOutputWidth: $previewOutputWidth, previewOutputHeight: $previewOutputHeight, previewQuality: $previewQuality, previewRotationDegrees: $previewRotationDegrees, recordingOrientationHint: $recordingOrientationHint, previewQuarterTurns: $previewQuarterTurns, zoomRatio: $zoomRatio, zoomMin: $zoomMin, zoomMax: $zoomMax, lenses: $lenses, recordingMode: $recordingMode, recordingModes: $recordingModes, bitrateMode: $bitrateMode, bitrateTarget: $bitrateTarget, bitratePresets: $bitratePresets, lensSetMode: $lensSetMode, lensSetLenses: $lensSetLenses, shootProfiles: $shootProfiles, activeShootProfile: $activeShootProfile, tenBit: $tenBit, hlgAvailable: $hlgAvailable, hlgReason: $hlgReason, isRecording: $isRecording, recordingSeconds: $recordingSeconds, clipPath: $clipPath, recordingError: $recordingError, shutterAngle: $shutterAngle, frameRate: $frameRate, gyroSampleCount: $gyroSampleCount, profile: $profile, pictureProfiles: $pictureProfiles, profileSettings: $profileSettings, creativeLut: $creativeLut, creativeLuts: $creativeLuts, zebra: $zebra, falseColor: $falseColor, peaking: $peaking, peakingSensitivity: $peakingSensitivity, peakingStrength: $peakingStrength, edgeMode: $edgeMode, edgeModes: $edgeModes, noiseReduction: $noiseReduction, noiseReductionModes: $noiseReductionModes, antibanding: $antibanding, antibandingModes: $antibandingModes, shadingCorrection: $shadingCorrection, shadingSupported: $shadingSupported, oisSupported: $oisSupported, oisEnabled: $oisEnabled, eisSupported: $eisSupported, eisEnabled: $eisEnabled, exposureMode: $exposureMode, exposureModes: $exposureModes, meteringMode: $meteringMode, meteringModes: $meteringModes, meteringSpeed: $meteringSpeed, deviceKey: $deviceKey, deviceQuirks: $deviceQuirks, deviceCalibrationActive: $deviceCalibrationActive, deviceCalibrationSource: $deviceCalibrationSource, deviceDatabaseVersion: $deviceDatabaseVersion, deviceReportOptIn: $deviceReportOptIn, deviceReportRunning: $deviceReportRunning, deviceReportPath: $deviceReportPath, deviceReportError: $deviceReportError, audioInputs: $audioInputs, audioInputKey: $audioInputKey, audioGainDb: $audioGainDb, audioPermissionGranted: $audioPermissionGranted, audioAvailable: $audioAvailable, audioError: $audioError, audioSource: $audioSource, audioSampleRate: $audioSampleRate, audioChannels: $audioChannels, histogram: $histogram, waveform: $waveform, waveformColumns: $waveformColumns, waveformBins: $waveformBins)';
+    return 'CameraState(isOpen: $isOpen, error: $error, cameraId: $cameraId, activePhysicalCameraId: $activePhysicalCameraId, cameraIds: $cameraIds, cameraLabels: $cameraLabels, iso: $iso, isoMin: $isoMin, isoMax: $isoMax, shutterNs: $shutterNs, shutterMinNs: $shutterMinNs, shutterMaxNs: $shutterMaxNs, shutterStepNs: $shutterStepNs, focusDiopters: $focusDiopters, focusMin: $focusMin, focusMax: $focusMax, focusShiftSpeed: $focusShiftSpeed, whiteBalanceMode: $whiteBalanceMode, whiteBalanceModes: $whiteBalanceModes, whiteBalanceKelvin: $whiteBalanceKelvin, whiteBalanceTint: $whiteBalanceTint, manualWhiteBalanceSupported: $manualWhiteBalanceSupported, autoExposure: $autoExposure, autoFocus: $autoFocus, autoFocusSupported: $autoFocusSupported, focusMode: $focusMode, focusModes: $focusModes, focusScenario: $focusScenario, focusScenarios: $focusScenarios, focusShiftSensitivity: $focusShiftSensitivity, focusTransitionSpeed: $focusTransitionSpeed, previewWidth: $previewWidth, previewHeight: $previewHeight, previewOutputWidth: $previewOutputWidth, previewOutputHeight: $previewOutputHeight, previewQuality: $previewQuality, previewRotationDegrees: $previewRotationDegrees, recordingOrientationHint: $recordingOrientationHint, previewQuarterTurns: $previewQuarterTurns, zoomRatio: $zoomRatio, zoomMin: $zoomMin, zoomMax: $zoomMax, lenses: $lenses, recordingMode: $recordingMode, recordingModes: $recordingModes, bitrateMode: $bitrateMode, bitrateTarget: $bitrateTarget, bitratePresets: $bitratePresets, lensSetMode: $lensSetMode, lensSetLenses: $lensSetLenses, shootProfiles: $shootProfiles, activeShootProfile: $activeShootProfile, tenBit: $tenBit, hlgAvailable: $hlgAvailable, hlgReason: $hlgReason, isRecording: $isRecording, recordingSeconds: $recordingSeconds, clipPath: $clipPath, recordingError: $recordingError, shutterAngle: $shutterAngle, frameRate: $frameRate, gyroSampleCount: $gyroSampleCount, profile: $profile, pictureProfiles: $pictureProfiles, profileSettings: $profileSettings, creativeLut: $creativeLut, creativeLuts: $creativeLuts, zebra: $zebra, falseColor: $falseColor, peaking: $peaking, peakingSensitivity: $peakingSensitivity, peakingStrength: $peakingStrength, edgeMode: $edgeMode, edgeModes: $edgeModes, noiseReduction: $noiseReduction, noiseReductionModes: $noiseReductionModes, hotPixelMode: $hotPixelMode, hotPixelModes: $hotPixelModes, aberrationMode: $aberrationMode, aberrationModes: $aberrationModes, distortionMode: $distortionMode, distortionModes: $distortionModes, antibanding: $antibanding, antibandingModes: $antibandingModes, shadingCorrection: $shadingCorrection, shadingSupported: $shadingSupported, oisSupported: $oisSupported, oisEnabled: $oisEnabled, eisSupported: $eisSupported, eisEnabled: $eisEnabled, stabilizationMode: $stabilizationMode, stabilizationModes: $stabilizationModes, exposureMode: $exposureMode, exposureModes: $exposureModes, deviceKey: $deviceKey, deviceQuirks: $deviceQuirks, deviceCalibrationActive: $deviceCalibrationActive, deviceCalibrationSource: $deviceCalibrationSource, deviceDatabaseVersion: $deviceDatabaseVersion, deviceReportOptIn: $deviceReportOptIn, deviceReportRunning: $deviceReportRunning, deviceReportPath: $deviceReportPath, deviceReportError: $deviceReportError, audioInputs: $audioInputs, audioInputKey: $audioInputKey, audioGainDb: $audioGainDb, audioLimiter: $audioLimiter, audioPermissionGranted: $audioPermissionGranted, audioAvailable: $audioAvailable, audioError: $audioError, audioSource: $audioSource, audioSampleRate: $audioSampleRate, audioChannels: $audioChannels, histogram: $histogram, waveform: $waveform, waveformColumns: $waveformColumns, waveformBins: $waveformBins)';
   }
 }
 
@@ -1565,7 +1614,6 @@ class CameraTelemetry {
     required this.frameRate,
     required this.gyroSampleCount,
     required this.exposureMode,
-    required this.meteringSpeed,
     required this.zebra,
     required this.falseColor,
     required this.peaking,
@@ -1611,8 +1659,6 @@ class CameraTelemetry {
 
   String exposureMode;
 
-  double meteringSpeed;
-
   bool zebra;
 
   bool falseColor;
@@ -1657,7 +1703,6 @@ class CameraTelemetry {
       frameRate,
       gyroSampleCount,
       exposureMode,
-      meteringSpeed,
       zebra,
       falseColor,
       peaking,
@@ -1695,20 +1740,19 @@ class CameraTelemetry {
       frameRate: result[12]! as int,
       gyroSampleCount: result[13]! as int,
       exposureMode: result[14]! as String,
-      meteringSpeed: result[15]! as double,
-      zebra: result[16]! as bool,
-      falseColor: result[17]! as bool,
-      peaking: result[18]! as bool,
-      peakingSensitivity: result[19]! as double,
-      peakingStrength: result[20]! as double,
-      tenBit: result[21]! as bool,
-      hlgAvailable: result[22]! as bool,
-      hlgReason: result[23]! as String,
-      activePhysicalCameraId: result[24] as String?,
-      histogram: (result[25]! as List<Object?>).cast<int>(),
-      waveform: (result[26]! as List<Object?>).cast<int>(),
-      waveformColumns: result[27]! as int,
-      waveformBins: result[28]! as int,
+      zebra: result[15]! as bool,
+      falseColor: result[16]! as bool,
+      peaking: result[17]! as bool,
+      peakingSensitivity: result[18]! as double,
+      peakingStrength: result[19]! as double,
+      tenBit: result[20]! as bool,
+      hlgAvailable: result[21]! as bool,
+      hlgReason: result[22]! as String,
+      activePhysicalCameraId: result[23] as String?,
+      histogram: (result[24]! as List<Object?>).cast<int>(),
+      waveform: (result[25]! as List<Object?>).cast<int>(),
+      waveformColumns: result[26]! as int,
+      waveformBins: result[27]! as int,
     );
   }
 
@@ -1721,7 +1765,7 @@ class CameraTelemetry {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(iso, other.iso) && _deepEquals(shutterNs, other.shutterNs) && _deepEquals(shutterAngle, other.shutterAngle) && _deepEquals(focusDiopters, other.focusDiopters) && _deepEquals(whiteBalanceMode, other.whiteBalanceMode) && _deepEquals(whiteBalanceKelvin, other.whiteBalanceKelvin) && _deepEquals(whiteBalanceTint, other.whiteBalanceTint) && _deepEquals(zoomRatio, other.zoomRatio) && _deepEquals(isRecording, other.isRecording) && _deepEquals(recordingSeconds, other.recordingSeconds) && _deepEquals(clipPath, other.clipPath) && _deepEquals(recordingError, other.recordingError) && _deepEquals(frameRate, other.frameRate) && _deepEquals(gyroSampleCount, other.gyroSampleCount) && _deepEquals(exposureMode, other.exposureMode) && _deepEquals(meteringSpeed, other.meteringSpeed) && _deepEquals(zebra, other.zebra) && _deepEquals(falseColor, other.falseColor) && _deepEquals(peaking, other.peaking) && _deepEquals(peakingSensitivity, other.peakingSensitivity) && _deepEquals(peakingStrength, other.peakingStrength) && _deepEquals(tenBit, other.tenBit) && _deepEquals(hlgAvailable, other.hlgAvailable) && _deepEquals(hlgReason, other.hlgReason) && _deepEquals(activePhysicalCameraId, other.activePhysicalCameraId) && _deepEquals(histogram, other.histogram) && _deepEquals(waveform, other.waveform) && _deepEquals(waveformColumns, other.waveformColumns) && _deepEquals(waveformBins, other.waveformBins);
+    return _deepEquals(iso, other.iso) && _deepEquals(shutterNs, other.shutterNs) && _deepEquals(shutterAngle, other.shutterAngle) && _deepEquals(focusDiopters, other.focusDiopters) && _deepEquals(whiteBalanceMode, other.whiteBalanceMode) && _deepEquals(whiteBalanceKelvin, other.whiteBalanceKelvin) && _deepEquals(whiteBalanceTint, other.whiteBalanceTint) && _deepEquals(zoomRatio, other.zoomRatio) && _deepEquals(isRecording, other.isRecording) && _deepEquals(recordingSeconds, other.recordingSeconds) && _deepEquals(clipPath, other.clipPath) && _deepEquals(recordingError, other.recordingError) && _deepEquals(frameRate, other.frameRate) && _deepEquals(gyroSampleCount, other.gyroSampleCount) && _deepEquals(exposureMode, other.exposureMode) && _deepEquals(zebra, other.zebra) && _deepEquals(falseColor, other.falseColor) && _deepEquals(peaking, other.peaking) && _deepEquals(peakingSensitivity, other.peakingSensitivity) && _deepEquals(peakingStrength, other.peakingStrength) && _deepEquals(tenBit, other.tenBit) && _deepEquals(hlgAvailable, other.hlgAvailable) && _deepEquals(hlgReason, other.hlgReason) && _deepEquals(activePhysicalCameraId, other.activePhysicalCameraId) && _deepEquals(histogram, other.histogram) && _deepEquals(waveform, other.waveform) && _deepEquals(waveformColumns, other.waveformColumns) && _deepEquals(waveformBins, other.waveformBins);
   }
 
   @override
@@ -1730,7 +1774,7 @@ class CameraTelemetry {
 
   @override
   String toString() {
-    return 'CameraTelemetry(iso: $iso, shutterNs: $shutterNs, shutterAngle: $shutterAngle, focusDiopters: $focusDiopters, whiteBalanceMode: $whiteBalanceMode, whiteBalanceKelvin: $whiteBalanceKelvin, whiteBalanceTint: $whiteBalanceTint, zoomRatio: $zoomRatio, isRecording: $isRecording, recordingSeconds: $recordingSeconds, clipPath: $clipPath, recordingError: $recordingError, frameRate: $frameRate, gyroSampleCount: $gyroSampleCount, exposureMode: $exposureMode, meteringSpeed: $meteringSpeed, zebra: $zebra, falseColor: $falseColor, peaking: $peaking, peakingSensitivity: $peakingSensitivity, peakingStrength: $peakingStrength, tenBit: $tenBit, hlgAvailable: $hlgAvailable, hlgReason: $hlgReason, activePhysicalCameraId: $activePhysicalCameraId, histogram: $histogram, waveform: $waveform, waveformColumns: $waveformColumns, waveformBins: $waveformBins)';
+    return 'CameraTelemetry(iso: $iso, shutterNs: $shutterNs, shutterAngle: $shutterAngle, focusDiopters: $focusDiopters, whiteBalanceMode: $whiteBalanceMode, whiteBalanceKelvin: $whiteBalanceKelvin, whiteBalanceTint: $whiteBalanceTint, zoomRatio: $zoomRatio, isRecording: $isRecording, recordingSeconds: $recordingSeconds, clipPath: $clipPath, recordingError: $recordingError, frameRate: $frameRate, gyroSampleCount: $gyroSampleCount, exposureMode: $exposureMode, zebra: $zebra, falseColor: $falseColor, peaking: $peaking, peakingSensitivity: $peakingSensitivity, peakingStrength: $peakingStrength, tenBit: $tenBit, hlgAvailable: $hlgAvailable, hlgReason: $hlgReason, activePhysicalCameraId: $activePhysicalCameraId, histogram: $histogram, waveform: $waveform, waveformColumns: $waveformColumns, waveformBins: $waveformBins)';
   }
 }
 
@@ -2011,48 +2055,15 @@ class SlateCamHostApi {
     ;
   }
 
-  Future<void> setAutoExposure() async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setAutoExposure$pigeonVar_messageChannelSuffix';
-    final pigeonVar_channel = BasicMessageChannel<Object?>(
-      pigeonVar_channelName,
-      pigeonChannelCodec,
-      binaryMessenger: pigeonVar_binaryMessenger,
-    );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
-    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
-    _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: true,
-    )
-    ;
-  }
-
-  Future<void> setMeteringMode(String mode) async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setMeteringMode$pigeonVar_messageChannelSuffix';
+  /// Selects AE, P (HAL AE + bias), S (fixed shutter, auto ISO) or M.
+  Future<void> setExposureMode(String mode) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setExposureMode$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[mode]);
-    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
-    _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: true,
-    )
-    ;
-  }
-
-  Future<void> setMeteringSpeed(double speed) async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setMeteringSpeed$pigeonVar_messageChannelSuffix';
-    final pigeonVar_channel = BasicMessageChannel<Object?>(
-      pigeonVar_channelName,
-      pigeonChannelCodec,
-      binaryMessenger: pigeonVar_binaryMessenger,
-    );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[speed]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
         pigeonVar_replyList,
@@ -2072,24 +2083,6 @@ class SlateCamHostApi {
       binaryMessenger: pigeonVar_binaryMessenger,
     );
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[visible]);
-    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
-    _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: true,
-    )
-    ;
-  }
-
-  /// Selects the exposure mode: P (HAL AE), S (fixed shutter, auto ISO), or M.
-  Future<void> setExposureMode(String mode) async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setExposureMode$pigeonVar_messageChannelSuffix';
-    final pigeonVar_channel = BasicMessageChannel<Object?>(
-      pigeonVar_channelName,
-      pigeonChannelCodec,
-      binaryMessenger: pigeonVar_binaryMessenger,
-    );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[mode]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
         pigeonVar_replyList,
@@ -2703,6 +2696,57 @@ class SlateCamHostApi {
     ;
   }
 
+  Future<void> setHotPixelMode(String mode) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setHotPixelMode$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[mode]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  Future<void> setAberrationMode(String mode) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setAberrationMode$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[mode]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  Future<void> setDistortionMode(String mode) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setDistortionMode$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[mode]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
   Future<void> setAntibanding(String mode) async {
     final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setAntibanding$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -2739,33 +2783,15 @@ class SlateCamHostApi {
     ;
   }
 
-  /// Optical stabilisation for the active sensor; persisted per camera ID.
-  Future<void> setOis(bool enabled) async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setOis$pigeonVar_messageChannelSuffix';
+  /// Selects one stabilisation mode: off | ois | eis | gyro.
+  Future<void> setStabilizationMode(String mode) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setStabilizationMode$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[enabled]);
-    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
-    _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: true,
-    )
-    ;
-  }
-
-  /// Electronic (video) stabilisation; persisted per camera ID.
-  Future<void> setEis(bool enabled) async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setEis$pigeonVar_messageChannelSuffix';
-    final pigeonVar_channel = BasicMessageChannel<Object?>(
-      pigeonVar_channelName,
-      pigeonChannelCodec,
-      binaryMessenger: pigeonVar_binaryMessenger,
-    );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[enabled]);
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[mode]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
         pigeonVar_replyList,
@@ -3005,6 +3031,24 @@ class SlateCamHostApi {
       binaryMessenger: pigeonVar_binaryMessenger,
     );
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[db]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  /// Enables or disables the peak limiter for the next take.
+  Future<void> setAudioLimiter(bool enabled) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setAudioLimiter$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[enabled]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
         pigeonVar_replyList,

@@ -52,15 +52,17 @@ class RecordingMode {
     required this.fps,
     required this.bitrate,
     required this.bitDepth,
+    required this.codec,
+    required this.transfer,
     required this.enabled,
     required this.reason,
   });
 
   String id;
   String label;
-  /// 4K | 1080 | 720
+  /// Resolution family from the native catalog (4K, 1440, 1080, 720).
   String resolution;
-  /// 16:9 | 4:3
+  /// Aspect family label (16:9, 4:3); exact size is in width/height.
   String aspect;
   int width;
   int height;
@@ -69,6 +71,10 @@ class RecordingMode {
   int bitrate;
   /// 8 or 10.
   int bitDepth;
+  /// hevc (H.265) or avc (H.264).
+  String codec;
+  /// sdr or hlg. Ten-bit SDR is HEVC Main10 with BT.709 metadata.
+  String transfer;
   bool enabled;
   /// Why the mode is disabled; empty when enabled.
   String reason;
@@ -326,6 +332,12 @@ class CameraState {
     required this.edgeModes,
     required this.noiseReduction,
     required this.noiseReductionModes,
+    required this.hotPixelMode,
+    required this.hotPixelModes,
+    required this.aberrationMode,
+    required this.aberrationModes,
+    required this.distortionMode,
+    required this.distortionModes,
     required this.antibanding,
     required this.antibandingModes,
     required this.shadingCorrection,
@@ -334,11 +346,10 @@ class CameraState {
     required this.oisEnabled,
     required this.eisSupported,
     required this.eisEnabled,
+    required this.stabilizationMode,
+    required this.stabilizationModes,
     required this.exposureMode,
     required this.exposureModes,
-    required this.meteringMode,
-    required this.meteringModes,
-    required this.meteringSpeed,
     required this.deviceKey,
     required this.deviceQuirks,
     required this.deviceCalibrationActive,
@@ -351,6 +362,7 @@ class CameraState {
     required this.audioInputs,
     required this.audioInputKey,
     required this.audioGainDb,
+    required this.audioLimiter,
     required this.audioPermissionGranted,
     required this.audioAvailable,
     required this.audioError,
@@ -443,9 +455,10 @@ class CameraState {
   List<ShootProfile> shootProfiles;
   /// Currently active shoot profile id.
   String activeShootProfile;
-  /// True while the camera session or the clip in flight really carries HLG10.
+  /// True while the camera session or the clip in flight really carries a
+  /// ten-bit stream (HEVC Main10, SDR or HLG).
   bool tenBit;
-  /// Probe verdict for this camera, size and frame rate.
+  /// Probe verdict for HLG at this camera, size and frame rate.
   bool hlgAvailable;
   String hlgReason;
   bool isRecording;
@@ -472,6 +485,15 @@ class CameraState {
   List<String> edgeModes;
   String noiseReduction;
   List<String> noiseReductionModes;
+  /// off | fast | high_quality
+  String hotPixelMode;
+  List<String> hotPixelModes;
+  /// off | fast | high_quality
+  String aberrationMode;
+  List<String> aberrationModes;
+  /// off | fast | high_quality
+  String distortionMode;
+  List<String> distortionModes;
   String antibanding;
   List<String> antibandingModes;
   /// Lens-shading (vignette) correction for the active sensor.
@@ -486,13 +508,14 @@ class CameraState {
   bool eisSupported;
   /// EIS preference; on by default where supported.
   bool eisEnabled;
+  /// One of off | ois | eis | gyro.
+  String stabilizationMode;
+  /// Off plus every stabiliser the active lens can run. Gyro is reserved until
+  /// a software engine is installed.
+  List<String> stabilizationModes;
+  /// AE | P | S | M
   String exposureMode;
   List<String> exposureModes;
-  /// multi | center | spot | average | highlight
-  String meteringMode;
-  List<String> meteringModes;
-  /// 0 = slowest exposure response, 1 = fastest.
-  double meteringSpeed;
   String deviceKey;
   List<String> deviceQuirks;
   bool deviceCalibrationActive;
@@ -508,6 +531,8 @@ class CameraState {
   String audioInputKey;
   /// Software input trim in dB, applied before metering and encoding.
   double audioGainDb;
+  /// True when the peak limiter is active for the next take.
+  bool audioLimiter;
   bool audioPermissionGranted;
   /// True when the monitor or recorder currently owns a working input.
   bool audioAvailable;
@@ -541,7 +566,6 @@ class CameraTelemetry {
     required this.frameRate,
     required this.gyroSampleCount,
     required this.exposureMode,
-    required this.meteringSpeed,
     required this.zebra,
     required this.falseColor,
     required this.peaking,
@@ -572,7 +596,6 @@ class CameraTelemetry {
   int frameRate;
   int gyroSampleCount;
   String exposureMode;
-  double meteringSpeed;
   bool zebra;
   bool falseColor;
   bool peaking;
@@ -618,18 +641,12 @@ abstract class SlateCamHostApi {
   /// Sets the manual colour temperature and tint; switches to manual WB.
   void setManualWhiteBalance(int kelvin, int tint);
 
-  void setAutoExposure();
-
-  void setMeteringMode(String mode);
-
-  void setMeteringSpeed(double speed);
+  /// Selects AE, P (HAL AE + bias), S (fixed shutter, auto ISO) or M.
+  void setExposureMode(String mode);
 
   /// Tells the bridge whether histogram/waveform data is visible, so the
   /// high-frequency telemetry does not carry the arrays when nobody draws them.
   void setAnalysisOverlayVisible(bool visible);
-
-  /// Selects the exposure mode: P (HAL AE), S (fixed shutter, auto ISO), or M.
-  void setExposureMode(String mode);
 
   /// Switches to another CameraManager camera ID.
   void setCameraId(String id);
@@ -724,17 +741,20 @@ abstract class SlateCamHostApi {
 
   void setNoiseReduction(String mode);
 
+  void setHotPixelMode(String mode);
+
+  void setAberrationMode(String mode);
+
+  void setDistortionMode(String mode);
+
   void setAntibanding(String mode);
 
   /// Enables or disables lens-shading (vignette) correction for the active
   /// sensor. The choice is persisted per camera ID.
   void setShadingCorrection(bool enabled);
 
-  /// Optical stabilisation for the active sensor; persisted per camera ID.
-  void setOis(bool enabled);
-
-  /// Electronic (video) stabilisation; persisted per camera ID.
-  void setEis(bool enabled);
+  /// Selects one stabilisation mode: off | ois | eis | gyro.
+  void setStabilizationMode(String mode);
 
   /// Opt-in for persisted device reports. Off by default.
   void setDeviceReportOptIn(bool enabled);
@@ -772,6 +792,9 @@ abstract class SlateCamHostApi {
 
   /// Applies a software input trim; takes effect immediately, even mid-take.
   void setAudioGain(double db);
+
+  /// Enables or disables the peak limiter for the next take.
+  void setAudioLimiter(bool enabled);
 
   /// Re-enumerates inputs (after plugging/unplugging a microphone).
   void refreshAudioInputs();

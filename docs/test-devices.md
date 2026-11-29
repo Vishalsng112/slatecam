@@ -15,8 +15,8 @@ capabilities are trusted.
 | Device | SoC | Role | Why it matters |
 |---|---|---|---|
 | POCO X6 Pro 5G | MediaTek Dimensity 8300-Ultra | **Adversarial device** | Xiaomi/MediaTek HALs are the classic case of advertised capability that does not survive a real encode. If the prober is too trusting, this device proves it. |
-| OnePlus Pad 3 | Qualcomm Snapdragon 8 Gen 3 | **Reference device** | Cleaner HAL behaviour and a different vendor stack (Qualcomm `c2.*` encoders) from the MediaTek path. Also catches tablet-specific layout and camera-set assumptions. |
-| Xiaomi Pad 6 | Qualcomm Snapdragon 870 | **Second tablet / 8-bit-only** | HyperOS/MIUI stack with no `DYNAMIC_RANGE_TEN_BIT` and no 4K 4:3 stream; proves the probe gates legacy/8-bit tablets without device branches. |
+| OnePlus Pad 3 | Qualcomm Snapdragon 8 Gen 3 | **Historical reference** | Previous Qualcomm bench; its Phase 3/5.5 evidence is retained below. No longer the current tablet. |
+| Xiaomi Pad 6 | Qualcomm Snapdragon 870 | **Current second tablet / 8-bit-only** | HyperOS/MIUI stack with no `DYNAMIC_RANGE_TEN_BIT` and no 4K 4:3 stream; proves the probe gates legacy/8-bit tablets without device branches. |
 
 ### What each device must prove
 
@@ -28,12 +28,20 @@ capabilities are trusted.
 - Thermal behaviour under a 10-minute 4K encode.
 - Whether the camera HAL lies about `MANUAL_SENSOR` or clamps manual exposure.
 
-**OnePlus Pad 3**
+**Xiaomi Pad 6 (current second tablet)**
+
+- Large-screen/tablet layout of the preview and controls on an 8-bit-only device.
+- Honest degradation: no `DYNAMIC_RANGE_TEN_BIT`, no 4K 4:3; the probe must not
+  offer HDR or a mode the tablet cannot stream.
+- HyperOS/MIUI camera-list and encoder quirks.
+- Automatic lens matching and lens-set UI on a Qualcomm 870 tablet.
+
+**OnePlus Pad 3 (historical bench)**
 
 - Baseline behaviour for a Qualcomm encoder path (HEVC Main10, HLG metadata).
 - Logical multi-camera handling on a device with a different camera topology.
-- Large-screen/tablet layout of the preview and controls.
 - Gyro timestamp source for metadata alignment.
+- Its Phase 3/5.5 evidence is retained below.
 
 ## Adding a device
 
@@ -1644,3 +1652,333 @@ With two back lenses selected, switching to Lens set updates the header to
 in set mode is refused with “lens set needs at least two selected lenses” and
 the selection stays valid. In Single lens mode the same lens can be deselected.
 The console shows `S` and `L` for the two modes.
+
+## Automatic lens match — early build (build 2214, POCO X6 Pro)
+
+An early build applied the trim on a front/back switch as well. That produced:
+
+```text
+SlateCam: setCameraId id=1 recording=false standby=null ready=null
+SlateCamLens: match 4->1 exposure=1.24x (+0.31 EV) wbR=0.650 wbB=1.350
+```
+
+The WB correction was clamped to the old ±35 % limit on that build. That
+cross-facing behaviour was later rejected: front and back frame different
+scenes, so each camera's own AE/AWB is the correct answer. The current build
+skips the match when the facing changes and reports
+`skip match ...: different facing`.
+
+## Android 14 startup crash and lens match (build 2214, Xiaomi Pad 6)
+
+The Xiaomi Pad 6 (Android 14 / SDK 34) initially threw:
+
+```text
+NoSuchFieldError: No field COLOR_CORRECTION_AVAILABLE_MODES of type
+CameraCharacteristics$Key
+```
+
+`COLOR_CORRECTION_AVAILABLE_MODES` is an API 35+ key; reading it at runtime on
+Android 14 fails even though the build compiles against API 37. The controller
+now sets `COLOR_CORRECTION_MODE_FAST` directly (the request constant exists
+since API 21) and no longer reads the availability key. The same build starts
+and previews normally.
+
+An intermediate build matched the Pad 6 B0→F1 front/back switch
+(`match 0->1 exposure=1.07x ...`). The current build correctly logs:
+
+```text
+SlateCamLens: source 0 sample=true scene=true
+SlateCamLens: skip match 0->1: different facing
+```
+
+The probe's `LensMatchVerifier` reports `lens match not measured for back/front:
+only one exposed camera` on this tablet: the second lens per facing is
+hidden/openable, and opening it destabilises the camera list. Devices with two
+exposed same-facing lenses get a `lensMatch_cA_cB` check instead.
+
+A same-facing lens switch and a recording switch through the lens set are still
+needed for full verification.
+
+## POCO X6 Pro ultrawide switch (build 2214)
+
+After running the probe, the POCO report exposes the back lenses as
+`0` main (25 mm), `2` ultrawide (16 mm) and `3` macro (24 mm). The ultrawide is
+hidden from `CameraManager.cameraIdList` but `openable=true`. Tapping the
+`16mm` circle in Single lens mode switched to camera `2`; the preview widened
+and the circle became the active amber chip.
+
+The same-facing automatic match ran on the switch:
+
+```text
+SlateCamLens: source 4 sample=true scene=true
+SlateCamLens: switch 2 mode 1440x1080@30/8
+SlateCamLens: match 4->2 exposure=2.00x (+1.00 EV) wbR=0.935 wbB=1.120
+```
+
+The exposure correction hit the +1 EV clamp and the WB correction hit the
+±12 % clamp. The preview stayed stable; a longer side-by-side recording is still
+needed to judge whether the exposure clamp should be tightened.
+
+The viewfinder now shows a centered lens chip row. On launch it showed the
+back row `16mm | 25mm` with `25mm` active, and the separate blue front row
+`F 24mm` above it. Tapping `16mm` switched to the ultrawide, the chip became
+active, and the deck's 16mm circle followed. The automatic match ran:
+
+```text
+SlateCamLens: switch 2 mode 1440x1080@30/8
+SlateCamLens: match 4->2 exposure=1.72x (+0.78 EV) wbR=0.914 wbB=1.120
+```
+
+The pill is disabled while recording unless Lens set mode is active, because
+the bridge only accepts a lens change during a take when the selected lenses
+share the active mode.
+
+## POCO X6 Pro — Phase 8 quality baseline (build 2226, 2026-11-29)
+
+Fresh probe after the AE/AWB/focus/encoding/audio tuning:
+
+```text
+device: xiaomi/duchamp (2311DRK48I)
+tier: standard
+cameras: 0 back default, 1 front default, 2 back ultrawide (hidden, not openable),
+         3 back macro (hidden, not openable), 4/5 hidden openable
+audio: 48/44.1/32/16/8 kHz, 2 ch
+warnings: auxiliary allowlist excludes this package; hidden 4/5 are openable
+```
+
+The probe completed and wrote `files/probe.json` (112,918 bytes) with no crash
+or ANR. The 10-bit path remains withheld on this device by the existing Main10
+verdict/quirk. This is the starting point for the Phase 8 regression matrix in
+[`quality-checklist.md`](quality-checklist.md); recording, thermal, lifecycle
+and untested-device runs are still outstanding.
+
+## POCO X6 Pro — Phase 8 automated smoke (build 2226, 2026-11-29)
+
+Automated ADB pass on `[redacted serial]` (physical 1220×2712, app landscape).
+
+Build gates: `flutter analyze` clean, debug APK built, `checkModuleGraph` and all
+module unit tests pass. Fresh probe wrote `files/probe.json` (112,918 bytes).
+
+### Clips verified with ffprobe
+
+| Take | Codec | Size | Rate | Bitrate | Colour |
+|---|---|---|---|---|---|
+| 720p 4:3 | HEVC Main | 1280×960 | 24 | 7.2 Mbps | bt709/tv |
+| 1080-class 16:9 | H.264 High | 2304×1296 | 30 | 13.7 Mbps | bt709/tv |
+| 4K 16:9 | HEVC Main | 3840×2160 | 30 | 40.4 Mbps | bt709/tv |
+| 60 s 1080-class | HEVC Main | 2304×1296 | 30 | 12.0 Mbps | bt709/tv |
+| CBR 20M | HEVC Main | 1280×960 | 24 | 20.0 Mbps | bt709/tv |
+| Front | HEVC Main | 1280×960 | 24 | ~19 Mbps | bt709/tv |
+
+All clips carried AAC LC 48 kHz stereo at 256 kbps.
+
+- 60 s take: 1,796 frames / 59.99 s; thermal status 0 before and after.
+- UI offered dynamic device sizes (1280×960, 1600×1200, 2304×1296,
+  2816×1584, 3840×2160) rather than only the old canonical list.
+- H.264 and H.265 switching worked; the H.264 track is `avc1` High with a valid
+  `avcC` and BT.709 tags.
+- CBR 20 Mbps measured 20.03 Mbps; the preset was honoured.
+- Front camera switch worked and recorded.
+- Backgrounding during a take stops recording after ~2 s; resuming returns to
+  preview, not the same take. This is the current lifecycle policy, not a crash.
+- 10-bit SDR/HLG could not be exercised on this device: the probe keeps it
+  withheld by the Main10 verdict/quirk.
+- Ultra-wide switch could not be exercised in this run: the probe reported
+  camera `2` as readable but not openable by this package.
+- 60 fps was not offered by camera `0` in the mode card (AE/gate).
+
+## POCO X6 Pro — Phase 8 automated pass 2 (builds 2226/2227, 2026-11-30)
+
+Second ADB pass on `[redacted serial]`, covering the checks the first pass could
+not reach. Build 2226 was used for the interaction pass; build 2227 contains the
+two control-deck fixes found during it and was used for the final recording.
+
+### Permissions and lifecycle
+
+- Revoked `CAMERA` and `RECORD_AUDIO`, force-stopped, relaunched: the system
+  camera prompt appeared, then the microphone prompt; granting both returned to
+  a live preview. No crash or ANR.
+- Backgrounding during a take still stops recording after about 2 s and returns
+  to preview. This is the current documented policy, not a regression.
+- Camera-busy recovery: opened `com.android.camera/.Camera`, then returned to
+  SlateCam. The preview reopened and the take resumed from a clean session with
+  no error, crash or ANR in logcat.
+- Rotation during preview/recording could not be forced over ADB: the activity
+  is `fullSensor`, so `wm user-rotation` and `settings put system user_rotation`
+  are ignored while the device lies flat. Needs a physical rotation test.
+
+### Exposure, flicker and focus
+
+- S mode clamped the shutter to the 1/50 floor with `Flicker-safe auto ·
+  1/100 · 10.00 ms steps · 173°`.
+- Selecting anti-banding `60hz` changed the floor to `1/60 · 16.67 ms` with
+  `1/120 · 8.33 ms steps · 144°`; returning to auto restored 1/50.
+- Focus modes CAF, AF, MF and SAF all switched without error.
+- SAF ran the software search (`diopters=4.567 target=3.867 search=true`) and
+  settled sharp.
+- Scenario Interview applied `sens=0.25 speed=0.35`; Vlogging/Wedding/Cinematic
+  were offered and selectable.
+- MF moved the lens; after the build 2227 fix the slider and label track the
+  applied value (9.23 D) instead of staying at the old 1.24 D.
+- 16mm ultrawide chip switched the preview to 0.60x and back to 25mm at 1.0x.
+
+### Audio
+
+- Built-in bottom mic selected and recorded at `48 kHz · stereo`.
+- Input gain is live mid-take: dragging the knob from +17 dB to 0 dB dropped the
+  post-gain meter from about -29 to -47 dBFS in the same take.
+- Peak limiter can be switched off and on mid-take; the chip and the recorder
+  follow immediately.
+- Every clip carried AAC LC 48 kHz stereo at about 256 kbps.
+
+### Stress take
+
+10:41 720p 4:3 24 fps H.265, CBR 20 Mbps, screen on:
+
+| Metric | Result |
+|---|---|
+| Frames | 15,386 |
+| Duration | 641.44 s |
+| Video bitrate | 20.00 Mbps |
+| File size | 1.62 GB |
+| Thermal status | 0 at 1:41, 5:11 and 10:22 |
+| App PSS | 456 MB → 474 MB |
+| A/V duration delta | 0.21 s |
+
+### Processing defaults after the fix
+
+Fresh launch with the lens restored: sharpening off, noise reduction off,
+hot-pixel FAST, chromatic aberration off (this camera offers only `off`),
+distortion high quality, vignette correction on, anti-banding auto.
+
+### Fixes shipped from this pass (build 2227)
+
+- MF slider now updates from a local draft while the native focus moves.
+- Hot-pixel / aberration / distortion changes now trigger a full state push so
+  the chip updates without waiting for an unrelated control.
+- Default corrections are re-derived across a lens hand-off instead of keeping
+  a previously forced `off` when the new camera also lists `off`.
+
+### Still outstanding
+
+- 10-bit SDR/HLG (withheld on this device by the Main10 verdict/quirk).
+- 60 fps (not offered by camera 0 in the tested mode).
+- USB and Bluetooth audio routes, storage-full and low-battery recovery.
+- Physical rotation while previewing and recording.
+- Human visual checks: skin tone, highlight rolloff, stabilization, focus feel.
+
+## POCO X6 Pro — 1.0 UI redesign (builds 2228/2229, 2026-11-30)
+
+Full-bleed Pixel-style camera chrome on `[redacted serial]`.
+
+### Layout evidence
+
+- Portrait 4:3: preview fills the width between the top readout band and the
+  capture bar; no part runs under the controls.
+- Portrait 16:9: preview is a centred 9:16 strip with side letterboxing; the
+  full frame is visible.
+- Portrait recording: the red border wraps the fitted preview rectangle, not
+  the whole screen.
+- Landscape: preview stays full-bleed; the capture bar overlays the lower part,
+  which is the intended landscape behaviour.
+- Controls sheet opens at 68 % in portrait and 74 % in landscape, keeps the
+  preview visible above and through it, and updates live while recording.
+- Mode carousel is duplicate-free (`4K 16:9 · 24`, `4K 4:3 · 24`, …); the active
+  variant is preserved when a family is selected.
+- Launch field, sheet, lens chips, readouts and capture bar use the Material 3
+  glass theme; the active lens and shoot mode are solid accent chips.
+
+### Recordings after the redesign
+
+| Take | Mode | Frames / duration | Result |
+|---|---|---|---|
+| 4K 9:16 | H.265 8-bit 30, CBR 100M | 581 / 20.03 s | ~29.0 fps, thermal 0 |
+| 4K 9:16 | H.265 8-bit 30, CBR 20M | 579 / 19.97 s | ~29.0 fps |
+| 720p 4:3 | H.265 8-bit 30, CBR 20M | 440 / 14.83 s | 29.7 fps |
+
+The 4K 30 shortfall is a camera/encoder limit at that mode, not a UI frame
+drop: 720p 30 sustains ~29.7 fps with the new glass chrome active.
+
+### Fix found and shipped
+
+- Portrait 16:9/4:3 preview overflowed under the capture bar. Build 2229 adds
+  the portrait top/bottom bands and fits the preview and recording border into
+  the remaining rectangle.
+
+### Still open
+
+- The 1080 resolution chip can be a no-op on this camera at 4:3; the bridge now
+  reports an explicit error instead of silently ignoring an unknown mode id.
+- 10-bit SDR/HLG, 60 fps, USB/Bluetooth audio and physical-rotation tests remain.
+
+
+### Transparent Controls sheet (build 2230)
+
+- The sheet and cards are fully transparent with no barrier dim or blur.
+- The capture bar, lens row, zoom rail and bottom scrim hide while the sheet is
+  open, removing the double-control overlap seen with a transparent sheet.
+- Scrolled to Picture profile → Custom profile; the live image stayed visible
+  through the card while the Black level and Gamma controls were shown.
+- Sheet scrolling works from card areas; the transparent surface absorbs
+  pointers so swipes do not reach the viewfinder.
+
+
+### Viewfinder alignment (build 2231)
+
+- Portrait: the image starts at the status-bar edge and runs to the 252 lp
+  bottom band; the readouts float over the top of the frame.
+- Landscape: the image is pinned to the left edge at full height; the right
+  letterbox carries the zoom rail and top-right tools.
+- The red recording border follows the same top/left alignment.
+
+
+### 16:9 default (build 2232)
+
+- A fresh launch selects `1296×2304 · 30p` (16:9 portrait) on the POCO instead
+  of the previous 4:3 720p mode.
+- The fallback chain prefers a wide 1080-class mode; 4:3 remains available from
+  the mode card and is the final fallback on cameras without a wide mode.
+
+
+### Full-width portrait viewfinder (build 2233)
+
+- 16:9 (`1296×2304 · 30p`) fills the full screen width in portrait; a pixel
+  scan of the screenshot shows content from x=0 to x=1219 with no side bars.
+- 4:3 (`2160×2880 · 30p`) also fills the full width and ends above the controls;
+  it leaves a black gap below but never runs past the screen edge.
+- The portrait bottom chrome is compact: one horizontal lens row, a 30 lp mode
+  carousel, a 58 lp record button and the capture bar; Single/Lens set moved to
+  the sheet header.
+
+
+## Release-build viewfinder regression (build 2234, 2026-11-30)
+
+Debug APKs showed a live viewfinder while `flutter build apk --release` showed
+a flat `#C0C0C0` frame with no camera image — on both benches, so it was not
+device-specific. Logcat on the release build carried
+`type 'ParentData' is not a subtype of type 'StackParentData' in type cast`
+from `Positioned.applyParentData`; the camera session, GL first frame,
+`SlateCamFocus`/`SlateCamMeter` scores and audio enumeration were all healthy.
+
+### Cause
+
+`Positioned` was not a direct child of its `Stack` in three places on the
+capture screen: `_EdgeScrim` was wrapped in `IgnorePointer`, and the
+histogram/waveform cards and zoom rail were returned from inside
+`ValueListenableBuilder`. `RenderObjectElement._updateParentData` only checks
+the ancestor in an `assert`; the debug build therefore skips the invalid
+parent-data update, while AOT applies it and throws. The exception aborts the
+preview subtree, leaving the engine's clear colour (grey) in its place.
+
+### Fix and evidence
+
+Each `Positioned` is now a direct `Stack` child and the telemetry builders sit
+inside it; the scrim carries its own `IgnorePointer`.
+
+| Device | Build | Result |
+|---|---|---|
+| POCO X6 Pro 5G (`2311DRK48I`, Android 16) | release, arm64 | Live viewfinder, zoom rail, `SlateCamFocus` updating; recorded `SlateCam_20261130_040429.mp4` (8.6 MB, HEVC, `codec=hevc profile=1`) |
+| OnePlus Pad 3 (`OPD2415`, Android 17) | release, arm64 | Live viewfinder at `1296×2304 · 30p`; recorded `SlateCam_20261130_040514.mp4` (5.6 MB) |
+
+No `ParentData` exception in logcat on either device after the fix.
+`flutter analyze` and `flutter test` pass.

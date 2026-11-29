@@ -4,6 +4,39 @@ Thanks for wanting to help. SlateCam is a camera app, which means bugs are
 expensive and hardware is unforgiving. Please read the architecture rules
 before writing code.
 
+## Building from source
+
+Prerequisites: Flutter 3.47 or newer, Android SDK with platform 37, and JDK 17+
+(CI pins 21). The Gradle root is `android/`, not the repository root.
+
+```sh
+flutter pub get
+flutter build apk --debug      # or: flutter run
+```
+
+Module boundary checks and the unit tests:
+
+```sh
+cd android
+./gradlew checkModuleGraph \
+  :core:common:testDebugUnitTest :core:probe:testDebugUnitTest \
+  :core:device:testDebugUnitTest :core:camera:testDebugUnitTest \
+  :core:codec:testDebugUnitTest :core:profile:test \
+  :bridge:testDebugUnitTest
+cd ..
+flutter analyze
+flutter test
+```
+
+### Release builds
+
+`flutter build apk --release` works without a key and falls back to the debug
+key for local testing. Real releases read `android/key.properties` (ignored by
+git) and sign with the project keystore. Never publish an APK signed with the
+debug key: switching signatures later forces every user to uninstall.
+
+F-Droid packaging and the metadata recipe live in [`docs/fdroid.md`](docs/fdroid.md).
+
 ## Before you start
 
 - Open an issue before starting substantial work. Someone may already be on it,

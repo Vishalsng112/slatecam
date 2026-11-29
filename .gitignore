@@ -13,6 +13,8 @@ output.json
 *.jks
 *.keystore
 keystore.properties
+key.properties
+android/key.properties
 signing/
 
 # --- Flutter / Dart --------------------------------------------------------

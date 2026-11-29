@@ -24,6 +24,16 @@ data class CameraCapabilities(
     val tenBitClaimed: Boolean,
     val afModes: List<String>,
     val zoomRange: ClosedFloatingPointRange<Float>?,
+    /**
+     * Highest frame rate the stream map reports for each output size.
+     *
+     * `CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES` is camera-wide; it cannot tell
+     * an app that 4K is limited to 30 while 1080p reaches 60. The stream map's
+     * per-size `minFrameDuration` can. Empty when the vendor does not report it.
+     */
+    val maxFrameRateBySize: Map<CameraSize, Int> = emptyMap(),
+    /** All advertised AE target ranges, used as an upper bound when the map is absent. */
+    val aeFrameRateRanges: List<IntRange> = emptyList(),
 ) {
     val autoFocusSupported: Boolean
         get() = afModes.any { it == "auto" || it == "continuous_video" }
@@ -32,6 +42,28 @@ data class CameraCapabilities(
         sizes.any { it.width == width && it.height == height }
 
     fun supportsExactFrameRate(fps: Int): Boolean = fps in exactFrameRates
+
+    /**
+     * Highest frame rate this exact size can produce, or null when the device
+     * does not publish enough information. Both the per-size stream limit and
+     * the camera-wide AE ceiling must allow the rate, so the lower wins.
+     */
+    fun maxFrameRateAt(width: Int, height: Int): Int? {
+        val streamLimit = maxFrameRateBySize[CameraSize(width, height)]
+        val aeLimit = aeFrameRateRanges.maxOfOrNull { it.last }
+        return listOfNotNull(streamLimit, aeLimit).minOrNull()
+    }
+
+    /**
+     * Whether [fps] can be requested at this size.
+     *
+     * Per-size stream data is authoritative when present. Otherwise fall back
+     * to the exact AE ranges, preserving the older, conservative behaviour.
+     */
+    fun supportsFrameRate(width: Int, height: Int, fps: Int): Boolean {
+        val limit = maxFrameRateAt(width, height)
+        return if (limit != null) fps <= limit else supportsExactFrameRate(fps)
+    }
 }
 
 object CameraCapabilitiesReader {
@@ -41,22 +73,37 @@ object CameraCapabilitiesReader {
         val c = runCatching { manager.getCameraCharacteristics(cameraId) }.getOrNull()
             ?: return null
 
-        val sizes = runCatching {
+        val streamMap = runCatching {
             c.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
-                ?.getOutputSizes(android.graphics.SurfaceTexture::class.java)
+        }.getOrNull()
+        val outputSizes = runCatching {
+            streamMap?.getOutputSizes(android.graphics.SurfaceTexture::class.java)
                 ?.distinct()
                 ?.sortedByDescending { it.width.toLong() * it.height }
-                ?.map { CameraSize(it.width, it.height) }
                 ?: emptyList()
         }.getOrDefault(emptyList())
+        val sizes = outputSizes.map { CameraSize(it.width, it.height) }
+        val maxFrameRateBySize = outputSizes.mapNotNull { size ->
+            runCatching {
+                streamMap?.getOutputMinFrameDuration(
+                    android.graphics.SurfaceTexture::class.java,
+                    size,
+                )
+            }.getOrNull()?.takeIf { it > 0L }?.let { durationNs ->
+                CameraSize(size.width, size.height) to
+                    (1_000_000_000L / durationNs).toInt()
+            }
+        }.toMap()
 
-        val exactRates = runCatching {
+        val aeRanges = runCatching {
             c.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)
-                ?.filter { it.lower == it.upper }
-                ?.map { it.lower }
-                ?.toSet()
-                ?: emptySet()
-        }.getOrDefault(emptySet())
+                ?.map { it.lower..it.upper }
+                ?: emptyList()
+        }.getOrDefault(emptyList())
+        val exactRates = aeRanges
+            .filter { it.first == it.last }
+            .map { it.first }
+            .toSet()
 
         val capabilities = runCatching {
             c.get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES)?.toList()
@@ -85,6 +132,8 @@ object CameraCapabilitiesReader {
                     it.lower..it.upper
                 }
             }.getOrNull(),
+            maxFrameRateBySize = maxFrameRateBySize,
+            aeFrameRateRanges = aeRanges,
         )
     }
 

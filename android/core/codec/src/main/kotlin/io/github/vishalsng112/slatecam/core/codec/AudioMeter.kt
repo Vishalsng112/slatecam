@@ -93,14 +93,22 @@ object AudioMeter {
         )
     }
 
-    /** Applies gain, then measures the gained signal. */
+    /** Applies gain (optionally through a limiter), then measures the signal. */
     fun process(
         pcm: ByteArray,
         length: Int,
         channels: Int,
         gainDb: Float,
+        limiter: AudioLimiter? = null,
     ): AudioLevel {
-        val clipped = applyGain(pcm, length, gainDb)
+        val clipped = if (limiter != null) {
+            limiter.process(pcm, length, gainDb)
+            // The limiter keeps the output below full scale; its activity is
+            // not the same as a clipped recording.
+            false
+        } else {
+            applyGain(pcm, length, gainDb)
+        }
         val level = measure(pcm, length, channels)
         return if (clipped && !level.clipped) level.copy(clipped = true) else level
     }

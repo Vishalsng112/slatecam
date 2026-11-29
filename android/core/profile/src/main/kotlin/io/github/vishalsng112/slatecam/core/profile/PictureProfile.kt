@@ -1,7 +1,7 @@
 package io.github.vishalsng112.slatecam.core.profile
 
 /** The built-in picture profiles. */
-enum class ProfileKind { STANDARD, SLATE_LOOK, CUSTOM }
+enum class ProfileKind { STANDARD, SLATE_LOOK, CINE, CUSTOM }
 
 /**
  * Look gamma presets. These are creative curves in the delivery domain, not the
@@ -10,6 +10,7 @@ enum class ProfileKind { STANDARD, SLATE_LOOK, CUSTOM }
  */
 enum class GammaPreset(val wire: String) {
     STANDARD("standard"),
+    FLAT("flat"),
     MOVIE("movie"),
     STILL("still"),
     CINE1("cine1"),
@@ -71,6 +72,10 @@ enum class ColorMode(val wire: String) {
     MOVIE("movie"),
     STILL("still"),
     CINEMA("cinema"),
+    /** Sony S-Gamut/Cine-inspired separation with a warm, EOS-like bias. */
+    SGAMUT_CINE("sgamut_cine"),
+    /** Canon EOS Color v5-inspired pleasing skin and highlight warmth. */
+    EOS_V5("eos_v5"),
     PRO("pro"),
     ITU709_MATRIX("itu709_matrix"),
     MONO("mono"),
@@ -234,21 +239,47 @@ data class PictureProfile(
         private val STANDARD_SETTINGS = ProfileSettings()
 
         /**
-         * Sony S-Cinetone-inspired look: the S-Cinetone shoulder, a soft knee,
-         * slightly muted saturation, a touch of warmth and 18% grey anchored
-         * without a pedestal.
+         * Flat slate look: lifted shadows, low contrast and a long highlight
+         * shoulder. EOS-v5-inspired colour keeps shadow detail separated instead
+         * of muddying it.
          */
         private val SLATE_LOOK_SETTINGS = ProfileSettings(
             blackLevel = 0,
-            gamma = GammaPreset.SCINETONE,
+            gamma = GammaPreset.FLAT,
+            blackGammaRange = BlackGammaRange.WIDE,
+            // Less shadow lift than before: skin had gone dull/washed.
+            blackGammaLevel = 1,
+            kneeMode = KneeMode.MANUAL,
+            kneePoint = 92,
+            kneeSlope = 3,
+            colorMode = ColorMode.EOS_V5,
+            saturation = 4,
+            colorPhase = 1,
+            colorDepthR = 1,
+            colorDepthG = 0,
+            colorDepthB = 1,
+            colorDepthC = 1,
+            colorDepthM = 1,
+            colorDepthY = 0,
+        )
+
+        /**
+         * Cine look: S-Gamut/Cine-style separation with a gentle highlight
+         * rolloff. More saturated than SlateLook while keeping shadow colour.
+         */
+        private val CINE_SETTINGS = ProfileSettings(
+            blackLevel = 0,
+            gamma = GammaPreset.CINE2,
             blackGammaRange = BlackGammaRange.MIDDLE,
             blackGammaLevel = 1,
             kneeMode = KneeMode.MANUAL,
-            kneePoint = 95,
-            kneeSlope = 2,
-            colorMode = ColorMode.CINEMA,
-            saturation = -2,
-            colorPhase = 1,
+            kneePoint = 92,
+            kneeSlope = 3,
+            colorMode = ColorMode.SGAMUT_CINE,
+            // Clean Cine separation without the extra saturation and hue
+            // boosts that pushed skin red.
+            saturation = 0,
+            colorPhase = 0,
         )
 
         val STANDARD = PictureProfile(
@@ -263,6 +294,12 @@ data class PictureProfile(
             settings = SLATE_LOOK_SETTINGS,
         )
 
+        val CINE = PictureProfile(
+            id = "cine",
+            kind = ProfileKind.CINE,
+            settings = CINE_SETTINGS,
+        )
+
         val CUSTOM = PictureProfile(
             id = "custom",
             kind = ProfileKind.CUSTOM,
@@ -270,7 +307,7 @@ data class PictureProfile(
         )
 
         val all: List<PictureProfile> =
-            listOf(STANDARD, SLATE_LOOK, CUSTOM)
+            listOf(STANDARD, SLATE_LOOK, CINE, CUSTOM)
 
         fun custom(settings: ProfileSettings): PictureProfile =
             CUSTOM.copy(settings = settings.normalized())
@@ -278,6 +315,7 @@ data class PictureProfile(
         fun byId(id: String, customSettings: ProfileSettings = ProfileSettings.IDENTITY): PictureProfile =
             when (id) {
                 SLATE_LOOK.id -> SLATE_LOOK
+                CINE.id -> CINE
                 CUSTOM.id -> custom(customSettings)
                 else -> STANDARD
             }
@@ -352,6 +390,8 @@ data class GammaCurve(
 
 private fun GammaPreset.curve(): GammaCurve = when (this) {
     GammaPreset.STANDARD -> GammaCurve(1f, 1f, 0f, 0f)
+    // Lifted, low-contrast curve with a long shoulder: the flat slate look.
+    GammaPreset.FLAT -> GammaCurve(0.86f, 0.92f, 0.04f, 0.42f)
     GammaPreset.ITU709 -> GammaCurve(1f, 1f, 0f, 0f)
     GammaPreset.MOVIE -> GammaCurve(0.96f, 1.04f, 0.01f, 0.15f)
     GammaPreset.STILL -> GammaCurve(0.92f, 1.08f, 0f, 0.10f)
@@ -378,6 +418,20 @@ private fun ColorMode.matrix(): FloatArray = when (this) {
         1.01f, 0.02f, -0.01f,
         0.01f, 1.00f, 0.01f,
         -0.02f, 0.01f, 1.02f,
+    )
+    // S-Gamut/Cine-style separation: stronger chroma without lifting neutrals.
+    // Every row sums to 1 so white stays white and only separation increases.
+    ColorMode.SGAMUT_CINE -> floatArrayOf(
+        1.04f, -0.02f, -0.02f,
+        -0.02f, 1.03f, -0.01f,
+        -0.01f, -0.03f, 1.04f,
+    )
+    // EOS Color v5-inspired look: warm reds, smooth green separation and a
+    // gentle shadow-blue lift. Neutral-preserving rows.
+    ColorMode.EOS_V5 -> floatArrayOf(
+        1.06f, -0.03f, -0.03f,
+        -0.02f, 1.04f, -0.02f,
+        -0.02f, -0.03f, 1.05f,
     )
     ColorMode.PRO -> floatArrayOf(
         0.98f, 0.01f, 0.01f,

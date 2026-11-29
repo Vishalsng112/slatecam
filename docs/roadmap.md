@@ -4,24 +4,29 @@ This is the canonical phase plan. Update it whenever phase order, scope or
 status changes. Shipped details live in [`CHANGELOG.md`](../CHANGELOG.md);
 detailed remaining work lives in [`backlog.md`](backlog.md).
 
-**Last updated:** 2026-11-25
+**Last updated:** 2026-11-30
 
 ## Status
 
 | Phase | Theme | Status |
 |---|---|---|
 | 0 | Foundation | Done |
-| 1 | Prober | Done (schema 1.12.0, prober 1.10.0) |
+| 1 | Prober | Done (schema 1.12.0, prober 1.13.0) |
 | 2 | Camera core + preview | Done |
 | 3 | Recording | Done on Pad 3 and POCO X6 Pro; audio input selection, pre-roll metering and gain ship (ADR 0028) |
 | 4 | GPU + profiles | Done; scene-linear shader, picture profiles, FP16 encoder intermediate and dither shipped |
 | 5 | Advanced capture | Mostly done: shutter angle, gyro, focus shift, concurrent verification, metering patterns, AE response speed, software focus with scenarios and manual white balance. Phase-detect/hybrid AF has no Camera2 control |
-| **5.5** | **Shoot profiles / Lens set** | **Complete except measured colour data: verification, shoot set, profiles, console and seamless switch done** |
+| **5.5** | **Shoot profiles / Lens set** | **Complete: exposure-only lens trim; each lens keeps independent AWB (ADR 0037 superseded)** |
 | 6 | AI (optional) | Contract only |
 | 7 | Device database | Done |
-| 8 | Quality | Not started |
-| 9 | Release | Not started |
+| 8 | Quality | In progress — automated POCO pass done; 1.0 UI redesign landed (ADR 0039) |
+| 9 | Release | In progress: signed GitHub release published, user docs and F-Droid metadata ready; F-Droid merge request pending |
 | 10 | Maintenance | Not started |
+
+**Current test bench:** Xiaomi Pad 6 + POCO X6 Pro. The Phase 3/5.5 evidence
+originally captured on the OnePlus Pad 3 is retained in
+[`test-devices.md`](test-devices.md) as historical evidence; the Xiaomi Pad 6 is
+8-bit-only and re-verifies the tablet layout and honest degradation path.
 
 ## Phase table
 
@@ -33,7 +38,7 @@ detailed remaining work lives in [`backlog.md`](backlog.md).
 | 3 | 8-bit and 10-bit HLG HEVC with audio, MediaStore, recording modes, thermal guard |
 | 4 | picture profiles, LUTs, shader histogram/zebra/false colour/waveform/peaking/guides |
 | 5 | RAW burst, shutter angle, gyro metadata/alignment, focus shift, metering/AE response, software contrast AF with scenarios |
-| 5.5 | Per-camera capability modes, Lens set common mode, switch while recording, per-camera colour matching |
+| 5.5 | Per-camera capability modes, Lens set common mode, switch while recording, per-camera exposure trim |
 | 6 | LiteRT subject tracking and focus assist; optional local assistant |
 | 7 | Opt-in reports, device table, quirks, calibration data |
 | 8 | Real-device stress tests, profiling, multi-version checks, startup stability |
@@ -80,8 +85,12 @@ Phase 5.5 ──────► Phase 8 quality (cross-device stress)
   direct chips for all primary choices; no tab or menu needed to switch a lens.
 - Seamless switch: the encoder keeps receiving repeated frames while the new
   session starts; Pad back→front measured 5,969 frames with one 122 ms pause.
-- Colour: `ColorCalibration` solver and tests are in place; shipping matrices
-  needs captured 24-patch data for each lens.
+- Colour: automatic lens matching derives a clamped exposure/WB trim from the
+  two same-facing lenses' converged HAL 3A metadata on switch, then a same-facing
+  central scene pass refines the residual with a bounded ramp (ADR 0037).
+  Front/back switches are excluded. Measured ColorChecker matrices remain
+  optional maintainer data for the device database; there is no user calibration
+  workflow. The probe's `LensMatchVerifier` measures exposed same-facing pairs.
 - Logical zoom handoff: discovery, controller and `logicalZoomHandoff` verdict
   ship; hidden macro stability remains a backlog item.
 - Dual-session switch: implemented and gated on a per-pair `dualSessionSwitch`
@@ -89,10 +98,11 @@ Phase 5.5 ──────► Phase 8 quality (cross-device stress)
 
 ## Next phase
 
-Finish the remaining Phase 5.5 scope (measured colour matrices, seamless
-switch), then Phase 5
-remaining items (hybrid AF) or Phase 6 AI. Phase 8/9 after cross-device
-Phase 3 + 5.5 sign-off.
+Phase 5.5 is complete for the current feature set. Phase 8 is in progress using
+[`quality-checklist.md`](quality-checklist.md): regression matrix, thermal and
+startup stability. Phase 9 release follows: signed APK and F-Droid packaging.
+Phase 5's hybrid AF has no Camera2 control and Phase 6 AI is optional; neither
+should delay shipping a stable build.
 
 ## Change policy
 

@@ -134,6 +134,7 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
 
     private var captureWidth = 1920
     private var captureHeight = 1080
+
     private var previewWidth = 1920
     private var previewHeight = 1080
     private var started = false
@@ -1076,19 +1077,33 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
         val waveform = IntArray(WAVEFORM_COLUMNS * WAVEFORM_BINS)
         val grid = FloatArray(LUMA_GRID_WIDTH * LUMA_GRID_HEIGHT)
         val gridCounts = IntArray(grid.size)
+        var sumRed = 0L
+        var sumGreen = 0L
+        var sumBlue = 0L
+        var centerCount = 0
+        val left = ANALYSIS_WIDTH / 4
+        val right = ANALYSIS_WIDTH * 3 / 4
+        val top = ANALYSIS_HEIGHT / 4
+        val bottom = ANALYSIS_HEIGHT * 3 / 4
 
         for (pixel in 0 until ANALYSIS_WIDTH * ANALYSIS_HEIGHT) {
             val offset = pixel * 4
             val r = pixels[offset].toInt() and 0xFF
             val g = pixels[offset + 1].toInt() and 0xFF
             val b = pixels[offset + 2].toInt() and 0xFF
+            val x = pixel % ANALYSIS_WIDTH
+            val y = pixel / ANALYSIS_WIDTH
+            if (x in left until right && y in top until bottom) {
+                sumRed += r
+                sumGreen += g
+                sumBlue += b
+                centerCount++
+            }
             val luma = (0.2126f * r + 0.7152f * g + 0.0722f * b) / 255f
             lumaFrame[pixel] = luma
 
             histogram[(luma * (HISTOGRAM_BINS - 1)).toInt().coerceIn(0, HISTOGRAM_BINS - 1)]++
 
-            val x = pixel % ANALYSIS_WIDTH
-            val y = pixel / ANALYSIS_WIDTH
             // The preview is rotated in Dart; match the waveform columns to the
             // orientation the user actually sees.
             val column = when (displayRotation) {
@@ -1113,6 +1128,7 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
             if (gridCounts[cell] > 0) grid[cell] /= gridCounts[cell]
         }
 
+        val centerPixels = centerCount.coerceAtLeast(1).toFloat()
         callback(
             FrameAnalysis(
                 histogram = histogram,
@@ -1121,6 +1137,9 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
                 gridWidth = LUMA_GRID_WIDTH,
                 gridHeight = LUMA_GRID_HEIGHT,
                 focusScore = focusScore(),
+                meanRed = sumRed / (centerPixels * 255f),
+                meanGreen = sumGreen / (centerPixels * 255f),
+                meanBlue = sumBlue / (centerPixels * 255f),
             ),
         )
     }

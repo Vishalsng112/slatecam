@@ -27,10 +27,41 @@ data class AudioInputDevice(
     val channelCounts: List<Int>,
 )
 
+/**
+ * A capture format the platform actually initialised.
+ *
+ * The preferred target is still 48 kHz stereo, but a mono-only mic, a 44.1 kHz
+ * USB interface or a Bluetooth SCO route must degrade to what it supports
+ * instead of failing audio for the whole take.
+ */
+data class AudioCaptureFormat(
+    val sampleRate: Int,
+    val channels: Int,
+) {
+    val channelConfig: Int
+        get() = if (channels >= 2) {
+            android.media.AudioFormat.CHANNEL_IN_STEREO
+        } else {
+            android.media.AudioFormat.CHANNEL_IN_MONO
+        }
+}
+
+/** An open record with the format it negotiated. */
+data class AudioCapture(
+    val record: AudioRecord,
+    val source: String,
+    val format: AudioCaptureFormat,
+)
+
 /** Recording format used by the monitor, recorder and UI. */
 object AudioSpec {
+    /** Preferred format; [AudioInputs.openCapture] downgrades when needed. */
     const val SAMPLE_RATE = 48_000
     const val CHANNELS = 2
+
+    /** Ordered by preference; every entry is tried before giving up. */
+    internal val RATE_CANDIDATES = listOf(48_000, 44_100, 32_000, 16_000, 8_000)
+    internal val CHANNEL_CANDIDATES = listOf(2, 1)
 }
 
 /**
@@ -147,6 +178,59 @@ object AudioInputs {
                     "preferred=$routed rate=$sampleRate channels=${channelConfig}",
             )
             return AudioInputHandle(record, sourceName(source))
+        }
+        return null
+    }
+
+    /**
+     * Opens the best format this input actually accepts.
+     *
+     * The old path requested 48 kHz stereo unconditionally; a mono-only or
+     * 44.1 kHz device then failed every source and recorded a silent clip.
+     * Candidates are ordered 48/44.1/32/16/8 kHz and stereo then mono, with
+     * the selected device's advertised rates tried next. The returned format is
+     * what the encoder must be configured with.
+     */
+    fun openCapture(context: Context, key: String?): AudioCapture? {
+        if (!hasPermission(context)) return null
+        val preferred = find(context, key)
+        val deviceRates = preferred?.sampleRates?.toList().orEmpty()
+            .sortedByDescending { it }
+        val rates = (AudioSpec.RATE_CANDIDATES + deviceRates).distinct()
+        val deviceChannels = preferred?.channelCounts?.toList().orEmpty()
+            .filter { it in 1..2 }
+            .sortedDescending()
+        val channels = (AudioSpec.CHANNEL_CANDIDATES + deviceChannels).distinct()
+
+        for (rate in rates) {
+            for (count in channels) {
+                val channelConfig = if (count >= 2) {
+                    android.media.AudioFormat.CHANNEL_IN_STEREO
+                } else {
+                    android.media.AudioFormat.CHANNEL_IN_MONO
+                }
+                val minBuffer = runCatching {
+                    AudioRecord.getMinBufferSize(
+                        rate,
+                        channelConfig,
+                        android.media.AudioFormat.ENCODING_PCM_16BIT,
+                    )
+                }.getOrDefault(0)
+                if (minBuffer <= 0) continue
+                val handle = openRecord(
+                    context = context,
+                    key = key,
+                    sampleRate = rate,
+                    channelConfig = channelConfig,
+                    encoding = android.media.AudioFormat.ENCODING_PCM_16BIT,
+                    bufferSize = maxOf(minBuffer * 2, 8192),
+                ) ?: continue
+                return AudioCapture(
+                    record = handle.record,
+                    source = handle.source,
+                    format = AudioCaptureFormat(rate, count),
+                )
+            }
         }
         return null
     }

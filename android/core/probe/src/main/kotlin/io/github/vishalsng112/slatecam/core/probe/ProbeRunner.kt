@@ -21,6 +21,7 @@ import io.github.vishalsng112.slatecam.core.probe.verify.ConcurrentSessionVerifi
 import io.github.vishalsng112.slatecam.core.probe.verify.EncoderVerifier
 import io.github.vishalsng112.slatecam.core.probe.verify.LogicalZoomHandoffVerifier
 import io.github.vishalsng112.slatecam.core.probe.verify.DualSessionSwitchVerifier
+import io.github.vishalsng112.slatecam.core.probe.verify.LensMatchVerifier
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlin.math.roundToInt
@@ -78,9 +79,15 @@ class ProbeRunner(private val context: Context) {
             .filter { it.tenBit }
             .map { it.width to it.height }
             .toSet()
-        val sizesToVerify = VERIFY_SIZES
-            .filter { it in claimedTenBitSizes }
-            .ifEmpty { listOf(FALLBACK_VERIFY_SIZE) }
+        // Verify the sizes this device actually claims, not a fixed test-bench
+        // list. Largest first so UHD evidence is preferred; a device whose
+        // 10-bit path is only exposed below UHD still gets a verdict.
+        val sizesToVerify = claimedTenBitSizes
+            .sortedWith(
+                compareByDescending<Pair<Int, Int>> { it.first.toLong() * it.second }
+                    .thenByDescending { it.first },
+            )
+            .take(MAX_VERIFY_SIZES)
 
         val encodeOutcomes = if (verify) {
             sizesToVerify.mapIndexed { index, (width, height) ->
@@ -159,27 +166,56 @@ class ProbeRunner(private val context: Context) {
         } else {
             emptyList()
         }
-
-        // Tier uses the primary camera's largest claimed pair, so a mix of sizes
-        // or cameras cannot be promoted to cinema.
-        val primarySize = sizesToVerify.firstOrNull()
-        val primaryEncode = encodeOutcomes.firstOrNull()?.check
-        val primarySession = primarySize?.let { size ->
-            sessionResults.firstOrNull {
-                it.cameraId == primaryCameraInfo?.id &&
-                    it.width == size.first && it.height == size.second
-            }?.check
+        // Same-facing adjacent lenses are the ones a Lens set switches between.
+        // Measure the trim the runtime would apply; this is evidence for the
+        // device database, not a user calibration gate.
+        val lensMatchChecks = if (verify) {
+            val verifier = LensMatchVerifier(context)
+            cameras
+                .filter { it.exposed }
+                .groupBy { it.facing }
+                .flatMap { (facing, group) ->
+                    if (group.size < 2) {
+                        warnings += "lens match not measured for $facing: " +
+                            "only ${group.size} exposed camera"
+                        emptyList()
+                    } else {
+                        group.sortedBy { it.id.toIntOrNull() ?: Int.MAX_VALUE }
+                            .zipWithNext { a, b -> verifier.verify(a, b) }
+                    }
+                }
+        } else {
+            emptyList()
         }
-        val primaryPairPass = primaryEncode?.status == "pass" && primarySession?.status == "pass"
+
+        // A device is cinema-capable when any claimed size passed both halves
+        // on the primary camera. Requiring UHD specifically would lock out
+        // devices whose P010 path exists only at FHD or a 4:3 size.
+        val passingEncodeSizes = encodeOutcomes
+            .filter { it.check.status == "pass" }
+            .map { it.width to it.height }
+            .toSet()
+        val primarySessionSizes = sessionResults
+            .filter {
+                it.cameraId == primaryCameraInfo?.id &&
+                    it.check.status == "pass"
+            }
+            .map { it.width to it.height }
+            .toSet()
+        val primaryVerifiedSize = sizesToVerify.firstOrNull {
+            it in passingEncodeSizes && it in primarySessionSizes
+        }
         val main10Verified = when {
             !verify -> "not_run"
-            primaryPairPass -> "pass"
-            else -> primaryEncode?.status ?: "not_run"
+            primaryVerifiedSize != null -> "pass"
+            else -> encodeOutcomes.firstOrNull()?.check?.status ?: "not_run"
         }
         val sessionVerified = when {
             !verify -> "not_run"
-            primaryPairPass -> "pass"
-            else -> primarySession?.status ?: "not_run"
+            primaryVerifiedSize != null -> "pass"
+            else -> sessionResults
+                .firstOrNull { it.cameraId == primaryCameraInfo?.id }
+                ?.check?.status ?: "not_run"
         }
         val passingCodecs = encodeOutcomes
             .filter { it.check.status == "pass" }
@@ -288,12 +324,14 @@ class ProbeRunner(private val context: Context) {
                     sessionResults.isNotEmpty() ||
                     concurrentCheck != null ||
                     dualSessionChecks.isNotEmpty() ||
-                    logicalZoomChecks.isNotEmpty(),
+                    logicalZoomChecks.isNotEmpty() ||
+                    lensMatchChecks.isNotEmpty(),
                 checks = encodeOutcomes.map { it.check } +
                     sessionResults.map { it.check } +
                     listOfNotNull(concurrentCheck) +
                     dualSessionChecks +
-                    logicalZoomChecks,
+                    logicalZoomChecks +
+                    lensMatchChecks,
             ),
             cameraAux = cameraAux,
             warnings = warnings,
@@ -343,20 +381,14 @@ class ProbeRunner(private val context: Context) {
         }
 
     companion object {
-        const val PROBER_VERSION = "1.12.0"
+        const val PROBER_VERSION = "1.13.0"
 
         /**
-         * Sizes the prober exercises for the 10-bit path. UHD first: it is the
-         * primary tier verdict. FHD is included because it is the size the
-         * recorder currently captures, and a preset verdict covers only the size
-         * that actually encoded.
+         * Cap on 10-bit sizes exercised per run. Each size costs one encode and
+         * one session per lens, so a device that claims every size is sampled
+         * rather than spending minutes in the prober.
          */
-        private val VERIFY_SIZES = listOf(
-            3840 to 2160,
-            1920 to 1080,
-            1440 to 1080,
-        )
-        private val FALLBACK_VERIFY_SIZE = 1920 to 1080
+        private const val MAX_VERIFY_SIZES = 6
 
         private fun checkId(base: String, width: Int, height: Int, index: Int): String {
             if (index == 0) return base

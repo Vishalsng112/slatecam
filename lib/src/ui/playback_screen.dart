@@ -173,7 +173,9 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
     if (clip == null) return;
     final shared = await widget.host.shareMediaClip(clip.id);
     if (!mounted) return;
-    if (!shared) _snack('No app available to share this clip.', UiTokens.danger);
+    if (!shared) {
+      _snack('No app available to share this clip.', UiTokens.danger);
+    }
   }
 
   void _snack(String message, Color color) {
@@ -188,11 +190,10 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
     );
   }
 
-  Future<String?> _thumbnail(MediaClip clip) =>
-      _thumbnails.putIfAbsent(
-        clip.id,
-        () => widget.host.mediaClipThumbnail(clip.id),
-      );
+  Future<String?> _thumbnail(MediaClip clip) => _thumbnails.putIfAbsent(
+    clip.id,
+    () => widget.host.mediaClipThumbnail(clip.id),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -242,10 +243,8 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
           ),
           Text(
             'SLATECAM CLIPS',
-            style: Theme.of(context).textTheme.labelLarge?.copyWith(
-              letterSpacing: 2.0,
-              fontSize: 12,
-            ),
+            style: Theme.of(context).textTheme.labelLarge
+                ?.copyWith(letterSpacing: 2.0, fontSize: 12),
           ),
           const SizedBox(width: 12),
           if (_selected == null)
@@ -297,7 +296,8 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
       return _messageView(
         icon: Icons.video_library_outlined,
         title: 'No clips yet',
-        detail: 'Recorded clips appear here. They live in Movies/SlateCam and '
+        detail:
+            'Recorded clips appear here. They live in Movies/SlateCam and '
             'are never uploaded.',
       );
     }
@@ -327,7 +327,10 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
     final ready = player != null && value != null && value.isInitialized;
     final durationMs = ready ? value.duration.inMilliseconds : 0;
     final positionMs = ready
-        ? value.position.inMilliseconds.clamp(0, durationMs == 0 ? 1 : durationMs)
+        ? value.position.inMilliseconds.clamp(
+            0,
+            durationMs == 0 ? 1 : durationMs,
+          )
         : 0;
     return Column(
       children: [
@@ -419,17 +422,13 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
                     tooltip: ready && value.isPlaying ? 'Pause' : 'Play',
                     onPressed: ready ? _togglePlay : null,
                     icon: Icon(
-                      ready && value.isPlaying
-                          ? Icons.pause
-                          : Icons.play_arrow,
+                      ready && value.isPlaying ? Icons.pause : Icons.play_arrow,
                     ),
                   ),
                   IconButton(
                     tooltip: _muted ? 'Unmute' : 'Mute',
                     onPressed: ready ? _toggleMute : null,
-                    icon: Icon(
-                      _muted ? Icons.volume_off : Icons.volume_up,
-                    ),
+                    icon: Icon(_muted ? Icons.volume_off : Icons.volume_up),
                   ),
                   const SizedBox(width: 6),
                   Expanded(
@@ -593,10 +592,7 @@ class _ClipTile extends StatelessWidget {
                     '${_formatDate(clip.dateAddedMs)}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: UiTokens.muted,
-                      fontSize: 9,
-                    ),
+                    style: const TextStyle(color: UiTokens.muted, fontSize: 9),
                   ),
                 ],
               ),
@@ -649,7 +645,11 @@ String _formatBytes(int bytes) {
     value /= 1024;
     unit++;
   }
-  final digits = value >= 100 ? 0 : value >= 10 ? 1 : 2;
+  final digits = value >= 100
+      ? 0
+      : value >= 10
+      ? 1
+      : 2;
   return '${value.toStringAsFixed(digits)} ${units[unit]}';
 }
 

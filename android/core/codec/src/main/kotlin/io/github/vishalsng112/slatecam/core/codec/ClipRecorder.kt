@@ -3,7 +3,6 @@ package io.github.vishalsng112.slatecam.core.codec
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
-import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
@@ -12,15 +11,18 @@ import android.media.MediaFormat
 import android.media.MediaMuxer
 import android.view.Surface
 import io.github.vishalsng112.slatecam.core.common.HevcSps
+import io.github.vishalsng112.slatecam.core.common.VideoCodec
 import java.nio.ByteBuffer
 
 /**
- * Phase 3 recorder: HEVC video from a GL surface plus AAC audio, muxed to MP4.
+ * Recorder: H.264/H.265 video from a GL surface plus AAC audio, muxed to MP4.
  *
- * Video frames arrive through the encoder input surface, so the GPU pipeline
- * stays the only producer. Audio uses the selected input and software gain;
- * missing permission or a failed input is reported by the bridge instead of
- * silently pretending the track exists.
+ * H.265 carries both eight-bit SDR and ten-bit SDR/HLG (Main10). H.264 is the
+ * eight-bit fallback for devices without a usable HEVC encoder. Video frames
+ * arrive through the encoder input surface, so the GPU pipeline stays the only
+ * producer. Audio uses the selected input and software gain; missing permission
+ * or a failed input is reported by the bridge instead of silently pretending
+ * the track exists.
  */
 class ClipRecorder(private val context: Context) {
 
@@ -28,6 +30,7 @@ class ClipRecorder(private val context: Context) {
     data class AudioConfig(
         val inputKey: String = AudioInputs.DEFAULT_KEY,
         val gainDb: Float = 0f,
+        val limiter: Boolean = true,
     )
 
     @Volatile
@@ -43,6 +46,11 @@ class ClipRecorder(private val context: Context) {
     @Volatile
     private var audioGainDb = 0f
 
+    @Volatile
+    private var audioLimiterEnabled = true
+
+    private val limiter = AudioLimiter()
+
     /** Meter callback from the audio thread, already gain-corrected. */
     @Volatile
     var onAudioLevel: ((AudioLevel) -> Unit)? = null
@@ -57,6 +65,11 @@ class ClipRecorder(private val context: Context) {
     /** Platform source used for this take, e.g. `unprocessed`. */
     @Volatile
     var audioSource: String? = null
+        private set
+
+    /** Format the input actually negotiated for this take. */
+    @Volatile
+    var audioFormat: AudioCaptureFormat? = null
         private set
 
     private var muxer: MediaMuxer? = null
@@ -79,6 +92,9 @@ class ClipRecorder(private val context: Context) {
 
     @Volatile
     private var hlg = false
+
+    @Volatile
+    private var codec = VideoCodec.HEVC
 
     /** Video format waiting for csd-0, which some encoders emit with sample 1. */
     private var pendingVideoFormat: MediaFormat? = null
@@ -109,7 +125,9 @@ class ClipRecorder(private val context: Context) {
             val name = codecs.findEncoderForFormat(format) ?: return@runCatching false
             val info = codecs.codecInfos.firstOrNull { it.name == name }
                 ?: return@runCatching false
-            info.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_HEVC)
+            val mime = format.getString(MediaFormat.KEY_MIME)
+                ?: MediaFormat.MIMETYPE_VIDEO_HEVC
+            info.getCapabilitiesForType(mime)
                 .encoderCapabilities?.isBitrateModeSupported(cbr) ?: false
         }.getOrDefault(false)
         if (!supported) {
@@ -129,7 +147,9 @@ class ClipRecorder(private val context: Context) {
         height: Int,
         fps: Int,
         bitrate: Int,
-        tenBitHlg: Boolean,
+        videoCodec: VideoCodec,
+        tenBit: Boolean,
+        hlg: Boolean,
         muxer: MediaMuxer,
         orientationHint: Int = 0,
         audio: AudioConfig = AudioConfig(),
@@ -138,14 +158,18 @@ class ClipRecorder(private val context: Context) {
         check(!running) { "already recording" }
         lastError = null
         audioStarted = false
+        audioFormat = null
         audioInputKey = audio.inputKey
         audioGainDb = audio.gainDb
+        audioLimiterEnabled = audio.limiter
+        limiter.reset()
         videoEos = false
         audioEos = false
         muxerStarted = false
         videoTrack = -1
         audioTrack = -1
-        hlg = tenBitHlg
+        this.codec = videoCodec
+        this.hlg = hlg && videoCodec == VideoCodec.HEVC
         pendingVideoFormat = null
         pendingVps = null
         pendingSps = null
@@ -155,7 +179,7 @@ class ClipRecorder(private val context: Context) {
         this.muxer = muxer
 
         val format = MediaFormat.createVideoFormat(
-            MediaFormat.MIMETYPE_VIDEO_HEVC,
+            videoCodec.mimeType,
             width,
             height,
         ).apply {
@@ -167,19 +191,21 @@ class ClipRecorder(private val context: Context) {
             setInteger(MediaFormat.KEY_FRAME_RATE, fps)
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
             // MediaTek encoders otherwise default to a quality mode that ignores
-            // KEY_BIT_RATE and produces ~150 Mbps at 1080p. Omit the mode for the
-            // HLG path: setting it appears to force an 8-bit Main stream.
-            if (!tenBitHlg) {
+            // KEY_BIT_RATE and produces ~150 Mbps at 1080p. Omit the mode for
+            // ten-bit paths: setting it appears to force an 8-bit Main stream.
+            if (!tenBit) {
                 setInteger(
                     MediaFormat.KEY_BITRATE_MODE,
                     rateControlMode(this, constantBitrate),
                 )
             }
-            if (tenBitHlg) {
+            if (tenBit && videoCodec == VideoCodec.HEVC) {
                 setInteger(
                     MediaFormat.KEY_PROFILE,
                     MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10,
                 )
+            }
+            if (this@ClipRecorder.hlg) {
                 setInteger(MediaFormat.KEY_COLOR_STANDARD, MediaFormat.COLOR_STANDARD_BT2020)
                 setInteger(MediaFormat.KEY_COLOR_TRANSFER, MediaFormat.COLOR_TRANSFER_HLG)
                 setInteger(MediaFormat.KEY_COLOR_RANGE, MediaFormat.COLOR_RANGE_LIMITED)
@@ -187,15 +213,15 @@ class ClipRecorder(private val context: Context) {
                 // Say BT.709 explicitly. Encoder defaults differ per vendor (QTI
                 // tagged SDR clips as smpte170m/bt470bg while MediaTek used
                 // BT.709), so relying on the default mislabels footage on some
-                // devices. SDR is always BT.709 limited range.
+                // devices. SDR, including ten-bit SDR, is BT.709 limited range.
                 setInteger(MediaFormat.KEY_COLOR_STANDARD, MediaFormat.COLOR_STANDARD_BT709)
                 setInteger(MediaFormat.KEY_COLOR_TRANSFER, MediaFormat.COLOR_TRANSFER_SDR_VIDEO)
                 setInteger(MediaFormat.KEY_COLOR_RANGE, MediaFormat.COLOR_RANGE_LIMITED)
             }
         }
 
-        val video = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_HEVC)
-        android.util.Log.i("SlateCam", "video encoder=${video.name}")
+        val video = MediaCodec.createEncoderByType(videoCodec.mimeType)
+        android.util.Log.i("SlateCam", "video encoder=${video.name} (${videoCodec.label})")
         video.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
         val inputSurface = video.createInputSurface()
         video.start()
@@ -222,6 +248,7 @@ class ClipRecorder(private val context: Context) {
         running = false
         audioStarted = false
         audioSource = null
+        audioFormat = null
 
         runCatching { videoEncoder?.signalEndOfInputStream() }
         runCatching { audioRecord?.stop() }
@@ -249,10 +276,17 @@ class ClipRecorder(private val context: Context) {
     }
 
     private fun startAudio() {
+        // Negotiate the input first: the AAC encoder must be configured for the
+        // rate/channel count the device actually accepted.
+        val capture = AudioInputs.openCapture(context, audioInputKey)
+            ?: error("no usable audio input")
+        val record = capture.record
+        val negotiated = capture.format
+
         val format = MediaFormat.createAudioFormat(
             MediaFormat.MIMETYPE_AUDIO_AAC,
-            AudioSpec.SAMPLE_RATE,
-            AudioSpec.CHANNELS,
+            negotiated.sampleRate,
+            negotiated.channels,
         ).apply {
             setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
             setInteger(MediaFormat.KEY_BIT_RATE, AUDIO_BITRATE)
@@ -261,28 +295,21 @@ class ClipRecorder(private val context: Context) {
 
         audioBaseUs = System.nanoTime() / 1_000
 
-        val encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
-        encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-        encoder.start()
+        val encoder = runCatching {
+            MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC).also {
+                it.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+                it.start()
+            }
+        }.getOrElse { error ->
+            runCatching { record.release() }
+            throw error
+        }
         audioEncoder = encoder
 
-        val minBuffer = AudioRecord.getMinBufferSize(
-            AudioSpec.SAMPLE_RATE,
-            AudioFormat.CHANNEL_IN_STEREO,
-            AudioFormat.ENCODING_PCM_16BIT,
-        )
-        val handle = AudioInputs.openRecord(
-            context = context,
-            key = audioInputKey,
-            sampleRate = AudioSpec.SAMPLE_RATE,
-            channelConfig = AudioFormat.CHANNEL_IN_STEREO,
-            encoding = AudioFormat.ENCODING_PCM_16BIT,
-            bufferSize = maxOf(minBuffer * 2, 8192),
-        ) ?: error("no usable audio input")
-        val record = handle.record
         record.startRecording()
         audioRecord = record
-        audioSource = handle.source
+        audioSource = capture.source
+        audioFormat = negotiated
         audioStarted = true
 
         audioThread = Thread(::audioLoop, "slatecam-audio").apply { start() }
@@ -291,6 +318,11 @@ class ClipRecorder(private val context: Context) {
     /** Gain changes take effect on the next PCM buffer, including mid-take. */
     fun setAudioGain(gainDb: Float) {
         audioGainDb = gainDb
+    }
+
+    /** Limiter can be turned off for a clean, unprocessed take. */
+    fun setAudioLimiter(enabled: Boolean) {
+        audioLimiterEnabled = enabled
     }
 
     private fun audioLoop() {
@@ -311,8 +343,9 @@ class ClipRecorder(private val context: Context) {
                 val level = AudioMeter.process(
                     pcm,
                     read,
-                    AudioSpec.CHANNELS,
+                    audioFormat?.channels ?: AudioSpec.CHANNELS,
                     audioGainDb,
+                    if (audioLimiterEnabled) limiter else null,
                 )
                 val now = android.os.SystemClock.elapsedRealtime()
                 if (now - lastLevelMs >= 80L) {
@@ -374,7 +407,7 @@ class ClipRecorder(private val context: Context) {
                         val trackFormat = encoder.outputFormat
                         android.util.Log.i(
                             "SlateCam",
-                            "recorded video format: profile=${
+                            "recorded video format: codec=${codec.wireValue} profile=${
                                 trackFormat.getInteger(MediaFormat.KEY_PROFILE, -1)
                             } standard=${
                                 trackFormat.getInteger(MediaFormat.KEY_COLOR_STANDARD, -1)
@@ -384,32 +417,50 @@ class ClipRecorder(private val context: Context) {
                                 trackFormat.getInteger(MediaFormat.KEY_COLOR_RANGE, -1)
                             } csd=${trackFormat.containsKey("csd-0")}",
                         )
-                        val sps = runCatching {
-                            trackFormat.getByteBuffer("csd-0")?.let { original ->
-                                // Read a duplicate: advancing the buffer the muxer
-                                // will consume would strip the codec config (hvcC).
-                                val copy = original.duplicate()
-                                val bytes = ByteArray(copy.remaining())
-                                copy.get(bytes)
-                                HevcSps.parse(bytes)
+                        if (codec == VideoCodec.AVC) {
+                            // AVC carries avcC in csd-0; no SPS rewriting is
+                            // needed. Defer only when the vendor emits the config
+                            // with the first access unit.
+                            if (trackFormat.containsKey("csd-0")) {
+                                applyColourTagging(trackFormat, null)
+                                videoTrack = runCatching {
+                                    muxer?.addTrack(trackFormat) ?: -1
+                                }.getOrDefault(-1)
+                                pendingVideoFormat = null
+                                maybeStartMuxer()
+                            } else {
+                                pendingVideoFormat = trackFormat
                             }
-                        }.getOrNull()
-                        if (sps != null) {
-                            logSps(sps, trackFormat)
-                            applyColourTagging(trackFormat, sps)
-                            videoTrack = runCatching {
-                                muxer?.addTrack(trackFormat) ?: -1
-                            }.getOrDefault(-1)
-                            pendingVideoFormat = null
-                            maybeStartMuxer()
                         } else {
-                            // QTI emits the config with the first access unit,
-                            // not in outputFormat. Defer addTrack until then.
-                            pendingVideoFormat = trackFormat
-                            android.util.Log.i(
-                                "SlateCam",
-                                "csd-0 missing; waiting for first sample to build hvcC",
-                            )
+                            val sps = runCatching {
+                                trackFormat.getByteBuffer("csd-0")?.let { original ->
+                                    // Read a duplicate: advancing the buffer the
+                                    // muxer will consume would strip the codec
+                                    // config (hvcC).
+                                    val copy = original.duplicate()
+                                    val bytes = ByteArray(copy.remaining())
+                                    copy.get(bytes)
+                                    HevcSps.parse(bytes)
+                                }
+                            }.getOrNull()
+                            if (sps != null) {
+                                logSps(sps, trackFormat)
+                                applyColourTagging(trackFormat, sps)
+                                videoTrack = runCatching {
+                                    muxer?.addTrack(trackFormat) ?: -1
+                                }.getOrDefault(-1)
+                                pendingVideoFormat = null
+                                maybeStartMuxer()
+                            } else {
+                                // QTI emits the config with the first access
+                                // unit, not in outputFormat. Defer addTrack
+                                // until then.
+                                pendingVideoFormat = trackFormat
+                                android.util.Log.i(
+                                    "SlateCam",
+                                    "csd-0 missing; waiting for first sample to build hvcC",
+                                )
+                            }
                         }
                         progressed = true
                     }
@@ -420,7 +471,9 @@ class ClipRecorder(private val context: Context) {
                         val configBuffer =
                             info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0
                         if (videoTrack < 0 && pendingVideoFormat != null) {
-                            if (configBuffer) {
+                            if (codec == VideoCodec.AVC) {
+                                ensureAvcTrack(encoder)
+                            } else if (configBuffer) {
                                 captureConfigNals(encoder, index, info)
                             } else {
                                 ensureVideoTrackFromSample(encoder, index, info)
@@ -544,6 +597,19 @@ class ClipRecorder(private val context: Context) {
             "captured codec config: vps=${pendingVps != null} " +
                 "sps=${pendingSps != null} pps=${pendingPps != null}",
         )
+    }
+
+    /** AVC track from the encoder's output format (csd-0 already an avcC). */
+    private fun ensureAvcTrack(encoder: MediaCodec) {
+        val format = encoder.outputFormat
+        applyColourTagging(format, null)
+        videoTrack = runCatching { muxer?.addTrack(format) ?: -1 }.getOrDefault(-1)
+        pendingVideoFormat = null
+        android.util.Log.i(
+            "SlateCam",
+            "AVC track added: csd=${format.containsKey("csd-0")}",
+        )
+        maybeStartMuxer()
     }
 
     /**

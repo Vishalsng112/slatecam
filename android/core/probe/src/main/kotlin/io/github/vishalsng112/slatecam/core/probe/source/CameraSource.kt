@@ -774,7 +774,12 @@ class CameraSource(private val context: Context) {
 
     private companion object {
         /** Numeric IDs above the last listed camera are worth a read attempt. */
-        const val MAX_SCAN_CAMERA_ID = 7
+        /**
+         * Highest numeric ID probed for vendor-hidden cameras. Devices with
+         * many aux sensors enumerate IDs into the teens; the old cap of 7 was
+         * enough for the test bench and missed later lenses elsewhere.
+         */
+        const val MAX_SCAN_CAMERA_ID = 15
 
         val CAPABILITY_NAMES: Map<Int, String> = mapOf(
             CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_BACKWARD_COMPATIBLE

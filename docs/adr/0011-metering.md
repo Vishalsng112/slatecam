@@ -1,6 +1,6 @@
 # ADR 0011 — Exposure metering patterns and response speed
 
-- **Status:** Accepted
+- **Status:** Partially superseded — AE/P/S/M remain; metering pattern and speed controls are removed (2026-11-29)
 - **Date:** 2026-11-24
 - **Phase:** 5 (advanced capture)
 - **Depends on:** ADR 0005 (colour pipeline), ADR 0010 (focus/stabilisation)

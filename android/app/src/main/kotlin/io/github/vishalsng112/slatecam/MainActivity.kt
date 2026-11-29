@@ -42,6 +42,13 @@ class MainActivity : FlutterActivity() {
         bridge = installed
     }
 
+    override fun onPostResume() {
+        super.onPostResume()
+        // Create the preview texture only after the Flutter view is attached;
+        // doing it in configureFlutterEngine aborts release builds.
+        bridge?.prepareTexture()
+    }
+
     override fun onDestroy() {
         bridge?.permissionRequester = null
         bridge?.dispose()

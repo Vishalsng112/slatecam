@@ -1,28 +1,17 @@
 package io.github.vishalsng112.slatecam.core.camera
 
+import io.github.vishalsng112.slatecam.core.common.FlickerGrid
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.log2
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
-/**
- * Exposure modes exposed by the capture engine.
- *
- * Av (aperture priority) is deliberately absent: phone apertures are fixed and
- * Camera2 has no key for selecting one. The four modes map to real controls:
- * stock HAL AE, program auto, shutter priority and manual.
- */
+/** Exposure modes exposed by the capture engine. */
 enum class ExposureMode(val wireValue: String, val label: String) {
-    /** Pure HAL auto-exposure; this is the default. */
     AE("AE", "AE"),
-
-    /** Program auto: HAL AE with the software exposure bias. */
     PROGRAM("P", "P"),
-
-    /** Shutter priority: the shutter is fixed and our loop drives ISO. */
     SHUTTER_PRIORITY("S", "S"),
-
-    /** Fully manual ISO and shutter. */
     MANUAL("M", "M"),
     ;
 
@@ -34,37 +23,10 @@ enum class ExposureMode(val wireValue: String, val label: String) {
     }
 }
 
-/**
- * Recording-safe exposure limits. A frame longer than 1/48 s introduces the
- * low-frame-rate ghosting this camera must avoid, so app-controlled shutter
- * values are capped here.
- */
-object ExposureLimits {
-    const val MIN_FPS = 48
-    const val MAX_EXPOSURE_NS = 1_000_000_000L / MIN_FPS
-
-    fun clampExposure(ns: Long): Long = ns.coerceAtMost(MAX_EXPOSURE_NS)
-}
-
-/**
- * Conversion from a metered [MeterSample] to an exposure correction.
- *
- * The same loop drives P-mode AE compensation and S-mode ISO. The user-facing
- * speed (0 = slow, 1 = fast) changes both the proportional gain and the
- * per-second EV limit, so a slow setting glides and a fast setting snaps.
- *
- * Pure Kotlin so the response curve is testable without a camera.
- */
+/** Conversion from a metered [MeterSample] to an exposure correction. */
 class ExposureController(
     private val deadBandEv: Float = 0.06f,
 ) {
-    /**
-     * Returns the EV correction for one metering update, or 0 inside the dead
-     * band. Callers apply it to ISO (S) or AE compensation (P).
-     *
-     * @param elapsedSeconds time since the previous metering update.
-     * @param speed 0 = slowest, 1 = fastest.
-     */
     fun correctionEv(
         sample: MeterSample,
         elapsedSeconds: Float,
@@ -84,7 +46,6 @@ class ExposureController(
         return (errorEv * gain).coerceIn(-maxStep, maxStep)
     }
 
-    /** ISO for the next metering update in shutter-priority mode. */
     fun nextIso(
         sample: MeterSample,
         currentIso: Int,
@@ -108,5 +69,46 @@ class ExposureController(
         const val GAIN_FAST = 1.0f
         const val EV_PER_SECOND_SLOW = 0.4f
         const val EV_PER_SECOND_FAST = 4.0f
+    }
+}
+
+/**
+ * Recording-safe shutter limits.
+ *
+ * The floor is two mains flicker periods:
+ * - 50 Hz → 20 ms (1/50 s)
+ * - 60 Hz → 16.67 ms (1/60 s)
+ *
+ * That keeps the shutter on the flicker grid and avoids the low-frame-rate
+ * ghosting this camera must avoid. The active capture frame rate can tighten
+ * the floor further, but never loosen it.
+ */
+object ExposureLimits {
+    const val MIN_FPS_50_HZ = 50
+    const val MIN_FPS_60_HZ = 60
+
+    /** Flicker-safe ceiling for the active anti-banding mode. */
+    fun maxExposureNs(
+        antibanding: String,
+        region: String? = Locale.getDefault().country,
+    ): Long {
+        val step = FlickerGrid.stepNs(antibanding, region)
+            ?: return 1_000_000_000L / MIN_FPS_50_HZ
+        return step * 2L
+    }
+
+    /**
+     * Clamp to the flicker ceiling, then to the capture frame period so a take
+     * can never ask for a frame longer than the stream can deliver.
+     */
+    fun clampExposure(
+        ns: Long,
+        antibanding: String,
+        frameRate: Int,
+        region: String? = Locale.getDefault().country,
+    ): Long {
+        val flickerCeiling = maxExposureNs(antibanding, region)
+        val frameCeiling = 1_000_000_000L / frameRate.coerceAtLeast(1)
+        return ns.coerceAtMost(minOf(flickerCeiling, frameCeiling))
     }
 }

@@ -18,6 +18,10 @@ recorded in [`adr/`](adr/) and summarised in [`codebase-map.md`](codebase-map.md
 | 20-minute thermal test | planned | 60 s at 1080p30 10-bit verified thermal 0 |
 | Colour-space menu | planned, gated | SDR enabled; HLG only when verified. Never offer what the probe did not verify |
 | Declared transfer/gamma selection | planned, gated | Signal and metadata must change together |
+| AVC probe verdict | planned | H.264 is enabled from live `MediaCodecInfo` and verified by the take starting; add a probe preset/check if a recorded AVC verdict is needed for the device database |
+| Frame-rate-aware 10-bit verification | planned | Current probe evidence is per size, so 24/25/30 share one verdict. Verify per (size, fps) before offering 10-bit at 60 |
+| Recommended ten-bit profile | planned | The controller requests HLG10 directly; read `REQUEST_RECOMMENDED_TEN_BIT_DYNAMIC_RANGE_PROFILE` and support HDR10 or an honest downgrade |
+| Encoder bitrate clamp | planned | CBR presets are not clamped to `VideoCapabilities.bitrateRange`; a capped encoder silently deviates from the selected target |
 
 ## Phase 4 — remaining
 
@@ -27,7 +31,7 @@ recorded in [`adr/`](adr/) and summarised in [`codebase-map.md`](codebase-map.md
 | Creative LUT UI | `setCreativeLut` / `reloadLuts` remain in the bridge but are hidden from the UI; restore selection/reload when the LUT workflow is prioritised |
 | 10-bit 4K 4:3 verification | `dci43_*` / `uhd43_*` / `qhd43_*` presets exist but current reports pre-date them; run the device report to enable 10-bit at 4096×3072 / 3840×2880 / 2880×2160 |
 | Creative vignette | Shader effect, distinct from lens-shading correction (correction toggle is current) |
-| Colour calibration data | Model, shader stage and loader exist; measured ColorChecker matrices are data to add |
+| Colour calibration data | Model, shader stage and loader exist; measured ColorChecker matrices are optional **maintainer** data for the device database, never a user workflow (ADR 0037) |
 | Control-panel touch pass | Dropdowns did not respond to synthetic taps |
 | Analysis-overlay payload | Histogram/waveform still cross Pigeon as int lists at 2 Hz; move to a compact binary payload or decode off the UI thread to remove the residual ~50 ms holds while the cards are visible |
 | Peaking temporal decay | Needs a ping-pong mask buffer |
@@ -37,7 +41,7 @@ recorded in [`adr/`](adr/) and summarised in [`codebase-map.md`](codebase-map.md
 | Item | Notes |
 |---|---|
 | Phase-detect/hybrid AF | Software contrast AF ships; Camera2 exposes no PDAF controls for a hybrid pass |
-| Scene-referred metering | Metering shares the analysis frame with the histogram/waveform, so a strong LUT or log profile can bias the target; add a pre-look metering pass |
+
 | True 10-bit encoder input | FP16 intermediate + dither ships; the encoder surface is still RGBA8888. A 10-bit/P010 surface or buffer-input path is still required for true 10-bit source |
 | Recordable log / S-Log / S-Gamut | Picture profiles ship look gammas only; a custom log or gamut cannot be tagged honestly in an HLG/Rec.709 container until a recordable-log delivery exists |
 | Picture-profile Detail controls | Level only is planned; V/H balance, B/W balance, limit, crispening and highlight detail need a spatial detail pass |
@@ -45,11 +49,14 @@ recorded in [`adr/`](adr/) and summarised in [`codebase-map.md`](codebase-map.md
 | Monitoring-only LUT | Creative LUT is baked into both outputs; a separate preview-only LUT is not implemented |
 | Viewfinder latency | Preview goes through Flutter's texture path. Split the pipeline: encoder renders every camera frame while the preview is blitted to a native surface (or FBO) on vsync; also revisit async analysis readback via JNI/PBO. Measured baseline in ADR 0022 |
 
-| Per-lens CCM/WB measurement | Schema and lookup ship; the database still has no measured ColorChecker data |
+| Lens-role heuristics | FOV thresholds and the 2.5 MP macro cut are phone-shaped. Devices whose main lens is ≥100° H FOV have no reference lens, and cameras without `SENSOR_INFO_PHYSICAL_SIZE` fall to `unknown` and disappear from the lens UI |
+
+| Per-lens CCM/WB measurement | Schema and lookup ship; measured ColorChecker data is optional maintainer input, not a user task |
 | 65³ LUT support | The 2D atlas `n*n × n` exceeds common texture limits at 65; needs tiling or GLES3 3D textures |
 | Hybrid contrast-detect AF | Laplacian variance from the analysis FBO + HAL coarse acquisition; fall back to HAL AF |
 | RAW burst → DNG sequence | Camera2 has no RAW video; expect low fps and large files |
 | Gyro container embedding | Sidecar v2 is frame-aligned; embedding an MP4 metadata track remains |
+| Gyro stabilisation engine | Interface (`gyro` mode) is reserved; algorithm, support verdict, sensor input, frame warp, rolling-shutter/lens correction and preview/encoder consistency are not implemented |
 | Per-physical streams | Only worthwhile on devices that expose physical IDs; lens switching now uses camera IDs |
 
 Focus shift speed, shutter angle, gyro alignment and concurrent verification are
@@ -63,7 +70,7 @@ AF handling). Remaining:
 | Item | Notes |
 |---|---|
 | Manual focus UI | The MF slider, tap-to-focus and pinch zoom ship in the Focus card; **focus/AE lock** remains and is not implemented |
-| Measured colour matrices | `ColorCalibration` solves a 3×3 matrix + trim; capture 24 patches per lens and add the result to the device database |
+| Measured colour matrices | `ColorCalibration` solves a 3×3 matrix + trim. Keep this as maintainer-captured device data only; do not expose a user calibration workflow |
 | Logical zoom handoff controller | Implemented and gated by the recorded `logicalZoomHandoff` verdict |
 | `logicalZoomHandoff` verdict | Implemented: stream sweep checks gaps, exposure/WB jumps and active physical IDs; runs last in the probe |
 | Hidden logical fallback | POCO hidden logical `4` survives front→back once hidden macro is excluded; other hidden round trips still need verdict coverage |
@@ -86,6 +93,7 @@ Remaining:
 | Loudness history | Meters are instantaneous; LUFS/true-peak history is future |
 | Audio metadata in MP4 | Input, gain and source are in state, not embedded in the clip |
 | Bluetooth caveat | SCO input is low quality; surface a warning when selected |
+| Multi-channel metering | Capture negotiates mono/stereo; a 4-channel USB interface is still labelled stereo and only L/R are metered |
 
 ## Phase 6 — AI
 
@@ -96,14 +104,27 @@ GL frame handoff, opt-in UI, optional local assistant.
 ## Phase 7 — device database
 
 The database, quirks, overrides, opt-in reports and loader are implemented.
-Remaining: measured ColorChecker matrices, and new quirk entries from real device
-reports (including the Pad's hidden-lens policy). See
+Remaining: optional maintainer-captured ColorChecker matrices, and new quirk
+entries from real device reports (including the Pad's hidden-lens policy). See
 [`device-database.md`](device-database.md).
 
 ## Phase 8–10
 
 Stress tests, profiling, startup stability, signed releases, F-Droid, API
-tracking. Unchanged.
+tracking. Automated POCO pass 2 covers 10-bit-adjacent codecs, flicker, focus,
+audio and a 10-minute stress take; see
+[`quality-checklist.md`](quality-checklist.md) and
+[`test-devices.md`](test-devices.md). Still outstanding:
+
+| Item | Notes |
+|---|---|
+| Physical rotation during preview/recording | `fullSensor` ignores ADB rotation lock |
+| USB mic plug/unplug, Bluetooth audio | Needs hardware |
+| Storage-full and low-battery recovery | Needs a controlled device state |
+| 10-bit SDR/HLG on a verified device | POCO withholds it by Main10 verdict |
+| 60 fps mode | Not offered by camera 0 in the tested configuration |
+| Visual colour/focus/stabilization review | Needs human eyes |
+| Untested third device | Probe + short recording matrix |
 
 ## Media workflow
 

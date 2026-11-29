@@ -1,9 +1,7 @@
 package io.github.vishalsng112.slatecam.core.codec
 
 import android.content.Context
-import android.media.AudioFormat
 import android.media.AudioRecord
-import kotlin.math.max
 
 /**
  * Pre-roll metering without an encoder. Holds the selected input while the
@@ -29,6 +27,11 @@ class AudioMonitor(private val context: Context) {
     var sourceLabel: String? = null
         private set
 
+    /** Sample rate and channel count the monitor actually opened. */
+    @Volatile
+    var format: AudioCaptureFormat? = null
+        private set
+
     /** Called on the monitor thread for every PCM buffer. */
     @Volatile
     var onLevel: ((AudioLevel) -> Unit)? = null
@@ -48,24 +51,12 @@ class AudioMonitor(private val context: Context) {
         this.inputKey = inputKey ?: AudioInputs.DEFAULT_KEY
         this.gainDb = gainDb
 
-        val minBuffer = AudioRecord.getMinBufferSize(
-            AudioSpec.SAMPLE_RATE,
-            AudioFormat.CHANNEL_IN_STEREO,
-            AudioFormat.ENCODING_PCM_16BIT,
-        )
-        val handle = AudioInputs.openRecord(
-            context = context,
-            key = this.inputKey,
-            sampleRate = AudioSpec.SAMPLE_RATE,
-            channelConfig = AudioFormat.CHANNEL_IN_STEREO,
-            encoding = AudioFormat.ENCODING_PCM_16BIT,
-            bufferSize = max(minBuffer * 2, 8192),
-        )
-        if (handle == null) {
+        val capture = AudioInputs.openCapture(context, this.inputKey)
+        if (capture == null) {
             onFailure?.invoke("no usable audio input")
             return
         }
-        val record = handle.record
+        val record = capture.record
         runCatching { record.startRecording() }
             .onFailure {
                 runCatching { record.release() }
@@ -73,7 +64,8 @@ class AudioMonitor(private val context: Context) {
                 return
             }
 
-        sourceLabel = handle.source
+        sourceLabel = capture.source
+        format = capture.format
         this.record = record
         running = true
         thread = Thread(::loop, "slatecam-audio-monitor").apply { start() }
@@ -91,6 +83,7 @@ class AudioMonitor(private val context: Context) {
         record = null
         thread = null
         sourceLabel = null
+        format = null
     }
 
     private fun loop() {
@@ -107,7 +100,7 @@ class AudioMonitor(private val context: Context) {
                 val level = AudioMeter.process(
                     buffer,
                     read,
-                    AudioSpec.CHANNELS,
+                    format?.channels ?: AudioSpec.CHANNELS,
                     gainDb,
                 )
                 onLevel?.invoke(level)

@@ -379,6 +379,17 @@ presets the prober would grant the cinema tier to a phone that cannot record
 Adding a recording mode means adding a preset, so the prober and the UI can
 never disagree about what is supported.
 
+The preset matrix verifies the catalogue's evidence-bearing modes, not the
+runtime picker. `RecordingModeCatalog` also reads the live stream map and
+offers 8-bit sizes and per-size rates that this matrix does not enumerate (2.7K,
+1440p, 120/240 fps, vendor-specific 4:3 sizes). Those modes need no probe
+verdict for 8-bit; 10-bit remains restricted to the matrix until verification
+is frame-rate aware. A 10-bit mode with no matching preset is shown disabled
+with a "not probe-verified" reason. Ten-bit SDR reuses the same per-size Main10
+evidence as HLG (the encoder half), while HLG additionally carries the camera
+HLG10 session requirement. H.264 has no preset: it is enabled from the live
+encoder capabilities and proven by the take starting.
+
 ```json
 "presets": {
   "uhd30_10bit": {
@@ -709,6 +720,12 @@ from a device name or a fixed camera ID. All additions are optional.
 Schema 1.11.0 adds the tone-map and colour-correction control lists used by the
 staged manual-colour pipeline (ADR 0016). They are probes, not promises: a mode
 being advertised does not mean the HAL applies it to video or HLG10.
+
+Prober 1.13.0 verifies every claimed 10-bit size (capped at six, largest
+first) instead of the fixed UHD/FHD/1440×1080 list with an assumed 1920×1080
+fallback. The cinema tier passes when any claimed size passed both halves on the
+primary camera, so an FHD-only or 4:3-only P010 path is no longer blocked. The
+report shape is unchanged.
 
 Schema 1.12.0 adds `cameras[].logical_zoom`: discovery for driving lens
 handoff through `CONTROL_ZOOM_RATIO` on a logical multi-camera (ADR 0029).

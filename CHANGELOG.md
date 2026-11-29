@@ -9,6 +9,345 @@ pre-1.0; build numbers are the debug APK `versionCode` used during device tests.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-11-30
+
+First public release. SlateCam is a manual cinema camera for Android 13+: one
+GL pixel path from camera to preview, HEVC encoder and analysis, with honestly
+gated hardware features.
+
+### Highlights
+- Manual exposure (P/S/M), ISO, shutter speed or angle, manual focus and white
+  balance, AE hold, metering patterns and a flicker-safe shutter floor.
+- HEVC + AAC recording to MediaStore, 16:9 and 4:3, 24/25/30 fps, VBR or fixed
+  CBR, portrait/landscape rotation and a thermal guard.
+- 8-bit SDR everywhere; verified 10-bit HLG per lens and per mode.
+- Picture profiles, SlateLog, creative LUTs, histogram, waveform, zebra, false
+  colour, peaking and framing guides.
+- Per-lens probing and capability gating, lens sets, automatic lens matching,
+  named shoot profiles, stabilisation modes, gyro sidecar and audio metering.
+- Versioned device database with quirks and opt-in, inspectable device reports.
+- No account, no ads, no telemetry; MIT licensed.
+
+### Fixed — release-build viewfinder (build 2234)
+- The release APK now shows the live viewfinder. Three overlays placed a
+  `Positioned` behind a non-`Stack` parent (`_EdgeScrim` inside `IgnorePointer`,
+  the histogram/waveform cards and the zoom rail inside `ValueListenableBuilder`).
+  Debug validates the ancestor and silently skips the parent-data update; the
+  AOT release build applied it and threw `ParentData is not a subtype of
+  StackParentData`, which aborted the preview subtree and left a flat grey
+  frame. Each `Positioned` is now a direct `Stack` child and the builders live
+  inside it.
+- Verified on POCO X6 Pro 5G (Android 16) and OnePlus Pad 3 (Android 17) with
+  `flutter build apk --release`: live preview, telemetry and HEVC recording.
+
+### Fixed — full-width portrait viewfinder (build 2233)
+- Portrait now gives 16:9 the full screen width: the bottom chrome is compact
+  (single-line lens row, shoot mode in the sheet header, 30 lp mode row, 58 lp
+  record), so the 9:16 frame fits width without side bars.
+- 4:3 also fits full width and stays inside the viewfinder rectangle; the fit
+  is per-aspect, so neither mode runs out of the screen.
+- Landscape keeps the left-anchored preview and the existing chrome.
+
+### Changed — 16:9 default mode (build 2232)
+- Fresh camera opens now select the closest enabled 16:9 1080-class mode at
+  30 fps instead of open-gate 4:3. The fallback order is 1920×1080,
+  1440×1080, closest wide 16:9 at 30/60 fps, then 4:3.
+- Pixel-size ties prefer the higher frame rate, so a 2304×1296 family opens at
+  30 fps rather than 24 when both are enabled.
+
+### Changed — viewfinder alignment (build 2231)
+- Portrait anchors the viewfinder to the top of the screen, just below the
+  status bar; the top readouts float over the image and the bottom band keeps
+  the capture bar clear.
+- Landscape anchors the viewfinder to the left edge; the right letterbox holds
+  the zoom rail and the top-right tools.
+- The recording border follows the same alignment.
+
+### Changed — fully transparent Controls sheet (build 2230)
+- The Controls sheet and its cards are now fully transparent: no tint, no
+  backdrop blur and no barrier dim.
+- The capture bar, lens row, zoom rail and bottom scrim hide while the sheet is
+  open, so the sheet never stacks a second set of controls over the preview.
+- Text and chips use a shadow and hairline borders for legibility over the live
+  image; sliders use a dark inactive track.
+- Picture-profile tuning now shows the viewfinder through the panel, so gamma,
+  black level, knee and colour changes are visible while adjusting.
+- The transparent sheet still absorbs pointers and scrolls from empty card
+  areas.
+
+### Fixed — portrait viewfinder fit (build 2229)
+- Portrait now letterboxes the preview between the top readout band and the
+  capture bar instead of letting a 9:16 or 4:3 frame run under the controls.
+- The red recording border is drawn around the same fitted rectangle.
+- Landscape stays full-bleed, which already fitted correctly.
+
+### Changed — 1.0 camera UI redesign (build 2228)
+- Replaced the docked side console with a full-bleed viewfinder and a
+  bottom-heavy Pixel Camera layout: translucent top cluster, lens row, capture
+  bar and one Controls sheet.
+- Material 3 dark theme with a cool accent, pill chips, rounded glass panels
+  and Apple-style translucent material over the live preview.
+- Controls sheet opens from the bottom at 68 % (portrait) or 74 % (landscape),
+  stays live while recording, keeps the preview visible, and closes by grip
+  drag, chevron or back gesture.
+- Capture bar: gallery, 74/64 lp record, camera flip, Single/Lens-set chips and
+  a duplicate-free resolution/aspect/rate mode carousel.
+- Added stable automation keys (`lib/src/ui/ui_keys.dart`) and semantic labels
+  for every action; schema documented in `docs/ui-design.md` §5.12.
+- Reworked the launch field and readouts to the same material and accent.
+
+### Fixed — control deck state sync (build 2227)
+- Manual-focus slider now tracks the value being applied instead of sticking at
+  the previous dioptre value until a later state push.
+- Processing changes (hot-pixel, chromatic aberration, distortion) now push a
+  full state snapshot, so the selected chip updates immediately.
+- Processing defaults are re-derived when a lens hand-off offers a different
+  correction list: hot-pixel and aberration fall back to FAST, distortion to
+  HIGH QUALITY, while an explicit user pick still wins when valid.
+
+### Changed — Phase 8 quality started
+- Added [`docs/quality-checklist.md`](docs/quality-checklist.md): build gates,
+  device matrix, recording/colour/focus/audio regression, lifecycle recovery,
+  stress runs and release-candidate checks.
+- Roadmap Phase 8 moved to In progress.
+
+### Changed — audio limiter and input defaults (build 2226)
+- Added a fast-attack / slow-release peak limiter to the recorder. It is on by
+  default, keeps peaks below -1 dBFS, and can be switched off in the Audio card.
+- The limiter runs after input gain and before the meter and AAC encoder, so a
+  hot input is controlled without marking the take as clipped.
+- Gain, limiter state and input choice persist.
+- Input negotiation remains 48/44.1/32/16/8 kHz and stereo/mono with the AAC
+  encoder configured to match.
+
+### Changed — encoder bitrate quality and clamping (build 2225)
+- VBR targets now scale for 10-bit (x1.5) and H.264 (x1.15) in addition to
+  resolution and frame rate.
+- CBR targets and VBR targets are clamped to the selected encoder's actual
+  `bitrateRange`.
+- The CBR preset list is filtered to the active encoder's supported range.
+- Lens-switch fallback uses the same policy and depth/codec scale.
+
+### Changed — flicker-aware shutter floor (build 2224)
+- The shutter floor now follows anti-banding: 1/50 s for 50 Hz and 1/60 s for
+  60 Hz (`auto` uses the device region).
+- The active capture frame rate can tighten the floor further but never loosen
+  it.
+- The Exposure card's floor indicator now reflects the live mode.
+- Anti-banding changes and frame-rate changes recompute the ceiling immediately.
+
+### Changed — unified focus state machine (build 2223)
+- Focus is now four explicit modes: **CAF** (continuous), **AF** (one-shot),
+  **MF** (manual) and **SAF** (software contrast).
+- Camera2 variants (`CONTROL_AF_MODE_CONTINUOUS_PICTURE`, `AUTO`, `MACRO`,
+  `EDOF`) are no longer exposed as separate operator modes; each maps into the
+  unified mode family.
+- One trigger path only: SINGLE mode and a tap set a one-shot trigger flag that
+  is consumed exactly once; the repeating request always carries `IDLE`.
+- Manual/SAF lens distance, the software engine, scenarios and capability
+  gating stay in one controller with documented invariants.
+- Legacy persisted focus values are normalized on restore.
+- Focus mode and trigger transitions log under `SlateCamFocus`.
+
+### Fixed — lens white-balance matching removed (build 2222)
+- Removed the AWB lock/hold completely. Each lens's AWB now runs freely and is
+  never frozen mid-convergence, which removes the yellow/blue start-then-correct
+  behaviour on both main and ultra-wide.
+- Removed WB from `LensTrim` and from lens matching entirely. Automatic lens
+  matching now corrects exposure only; scene refinement is exposure-only too.
+- The camera no longer sends `CONTROL_AWB_LOCK`.
+
+### Fixed — ultra-wide blue cast from forced HAL colour mode (build 2221)
+- Removed the forced `COLOR_CORRECTION_MODE_FAST` and `TONEMAP_MODE_FAST`
+  requests. The ultra-wide's FAST CCM rendered blue; the HAL default matches the
+  stock camera pipeline.
+
+### Fixed — ultra-wide blue cast (build 2221)
+- AWB hold now waits 18 converged frames instead of 6, so the ultra-wide's
+  slower AWB settle is not frozen at a blue intermediate state.
+- The post-switch scene WB residual can now correct up to 8% instead of 4%,
+  which is enough to remove a remaining blue cast without a visible jump.
+
+### Fixed — yellow/blue lens-switch casts (build 2220)
+- Automatic lens matching no longer compares HAL AWB gains across sensors;
+  those gains are sensor-relative and produced a yellow main / blue ultra cast.
+- Exposure matching remains. White-balance matching now uses only the
+  post-switch scene residual, which compares the pixels both lenses actually
+  rendered.
+
+### Changed — lens-match trim safety (build 2220)
+- WB trim clamp reduced from 12% to 10%, and the post-switch residual from
+  6% to 4%.
+- The residual now requires a stable scene and rejects a luma ratio beyond one
+  stop or a neutral-chroma difference above 0.35, so a moving scene cannot
+  produce a large colour correction.
+- The bridge waits longer (10 samples, 6 stable) before applying the residual.
+
+### Changed — Cine/SlateLook skin balance (build 2219)
+- Cine no longer adds global saturation or per-hue boosts, and its S-Gamut/Cine
+  matrix is milder, removing the red skin cast.
+- SlateLook raises saturation and reduces the shadow lift, restoring skin
+  density that had gone dull.
+- The EOS Color v5 and S-Gamut/Cine matrices still preserve neutral white.
+
+### Changed — profile colour matrices (build 2219)
+- S-Gamut/Cine and EOS Color v5 look matrices now preserve neutral white
+  (each row sums to 1) while increasing chroma separation, so skylines and
+  white surfaces no longer gain a cast.
+- SlateLook and Cine keep their flat/Cine curves and highlight shoulders; this
+  pass only removes the brightness lift the former matrices introduced.
+
+### Changed — processing defaults and correction controls (build 2219)
+- Default processing is now neutral: edge sharpening `off`, noise reduction
+  `off`.
+- Hot-pixel correction defaults to `fast`, chromatic-aberration correction to
+  `fast`, and distortion correction to `high_quality` when advertised.
+- The Capture card now exposes Hot-pixel correction, Chromatic aberration and
+  Distortion correction as direct mode chips.
+
+### Fixed — AWB pumping and processing defaults (build 2218)
+- Auto white balance now holds after convergence. A sustained neutral-colour
+  shift above ~12% for 15 analysis samples unlocks it; a hand, a coloured object
+  or a single-frame change does not.
+- AWB lock is reset on manual WB, camera switches and mode changes.
+- Edge sharpening and noise reduction now default to `fast` when available
+  instead of `off`.
+- Hot-pixel, chromatic-aberration and distortion correction are now enabled
+  when the HAL advertises them, instead of being forced off. Distortion
+  correction prefers `high_quality`, the others prefer `fast`.
+
+### Fixed — AE pumping on small scene changes (build 2217)
+- Pure HAL AE now uses an automatic hold: after eight converged frames the
+  request locks `CONTROL_AE_LOCK`; a sustained luma change above ~0.25 EV for
+  six samples unlocks, re-converges and locks again.
+- A single spike, hand movement, focus hunt or one-frame highlight cannot
+  release the hold.
+- AE hold is only active in AE mode. P keeps its software bias live; S/M are
+  already manual or ISO-driven.
+
+### Changed — picture profiles: sensor Standard, flat SlateLook, Cine (build 2216)
+- Standard is an explicit sensor pass-through: identity gamma/matrix/knee and
+  no creative LUT, so the renderer shows the camera's own image.
+- SlateLook is now a genuinely flat look: lifted shadows, low contrast, long
+  highlight shoulder, EOS Color v5-inspired warm separation and extra shadow
+  chroma.
+- Added a **Cine** profile using S-Gamut/Cine-style colour separation with a
+  gentler highlight rolloff and more chroma than SlateLook.
+- Added `GammaPreset.FLAT` and `ColorMode.SGAMUT_CINE` / `EOS_V5` for the
+  profiles and the custom editor.
+
+### Changed — exposure modes restored, metering controls removed (build 2216)
+- AE/P/S/M are back in the Exposure card. P uses a fixed multi metering pattern
+  and fixed response speed; S drives ISO; M is manual; AE is stock HAL AE.
+- Removed the metering pattern selector and meter-speed slider. Their state,
+  Pigeon fields and host methods are gone.
+- The bottom dock no longer carries an exposure-mode pill; ISO/shutter readouts
+  show the active values.
+- The shutter never goes slower than 1/50 s (20 ms); faster speeds remain
+  available. `ExposureLimits` applies the floor to the slider and angle presets,
+  and HAL AE is taken over at the floor if it asks for a slower exposure.
+
+### Added — unified stabilisation interface (build 2215)
+- OIS and EIS are now one `StabilizationMode` (`off | ois | eis | gyro`) instead
+  of two independent switches. The mode list contains only what the active lens
+  advertises.
+- The Focus & stabilisation card exposes the supported modes as one selector.
+  OIS and EIS remain mutually exclusive. See ADR 0038.
+- `gyro` is reserved in the interface for the software engine. It is not
+  offered until an engine reports support, and the previous experimental gyro
+  implementation has been removed so it can be designed separately.
+
+### Added — ten-bit SDR and H.264/H.265 choice (build 2215)
+- The unified recording mode now carries `codec` (H.265/HEVC or H.264/AVC)
+  and `transfer` (SDR or HLG) alongside resolution, aspect, rate and bit depth.
+- Eight-bit offers both H.264 and H.265 where the hardware encoder accepts the
+  size/rate. Ten-bit is HEVC only and offers SDR (Main10 with BT.709 metadata)
+  as well as HLG. A ten-bit SDR clip no longer opens an HLG10 camera session.
+- The Recording mode card gains Codec and Transfer rows inside the same card;
+  the lens-set common mode and the default/fallback policy keep the chosen
+  codec and range consistent.
+- `ClipRecorder` writes AVC or HEVC tracks: AVC uses its avcC `csd-0` directly,
+  while HEVC keeps the hvcC/SPS verification path.
+- `VideoEncoderCapabilities` now checks hardware AVC as well as HEVC, including
+  Main10 availability for ten-bit modes.
+
+### Changed — capability-driven recording modes (untested-device fix)
+- `RecordingModeCatalog` now derives candidate sizes from the live camera
+  stream map instead of assuming the three test-device sizes. Common 2.7K,
+  1440p, 8K and extra 4:3 sizes that a device exposes are offered automatically.
+- 8-bit modes use the per-size `minFrameDuration` and AE range to offer
+  48/50/60/120/240 fps where the sensor proves them. 10-bit stays on 24/25/30
+  until verification is frame-rate aware.
+- A mode is disabled when no hardware HEVC encoder accepts its size, rate or
+  bit depth, so the picker no longer offers takes that cannot start.
+- The default mode and lens-switch fallback target a 1080-class 8-bit mode but
+  fall back to the closest enabled size (then the live stream size) instead of
+  requesting a fixed 1440×1080 or 1920×1080 stream.
+- Flutter resolution chips are generated from the device's mode list; 720p is
+  selectable again. Frame-rate chips only offer rates that have an enabled
+  mode, and shutter-angle chips that exceed the mode's exposure ceiling are
+  hidden instead of silently snapping.
+
+### Fixed — 10-bit evidence and anti-banding on untested devices
+- The prober verifies every claimed 10-bit size (including 4:3 and
+  FHD-only paths), capped at six sizes, instead of three fixed test-bench
+  sizes plus an assumed 1920×1080 fallback.
+- The cinema tier now passes when any claimed size verifies on the primary
+  camera. A device whose P010 path exists only below UHD is no longer blocked
+  from all 10-bit recording.
+- Anti-banding defaults to `auto`, falling back to the region's 50/60 Hz mode
+  only when the HAL has no auto mode. The previous 50 Hz default banded in
+  60 Hz countries.
+- Audio capture negotiates 48/44.1/32/16/8 kHz and stereo/mono against the
+  selected input, and configures the AAC encoder to match. Mono-only mics,
+  44.1 kHz USB interfaces and Bluetooth inputs no longer fail silently.
+- Audio telemetry reports the negotiated rate and channel count.
+- Hidden-camera discovery scans IDs through 15, and the probe reports the
+  device's actual input sample rates rather than a fixed 48/44.1 kHz list.
+
+### Fixed — Android 14 camera startup (build 2214)
+- `COLOR_CORRECTION_AVAILABLE_MODES` is an API 35+ key; reading it on Android 14
+  threw `NoSuchFieldError` and blocked startup on the Xiaomi Pad 6. The
+  controller now sets `COLOR_CORRECTION_MODE_FAST` directly and only reads
+  `TONEMAP_AVAILABLE_TONE_MAP_MODES`, which is available on API 33+.
+
+### Added — Single-lens circles switch the active lens (build 2214)
+- In `Single lens` mode, tapping a lens circle now calls `selectLens` and
+  switches the active camera; in `Lens set` mode the same circle toggles set
+  membership. The amber highlight follows the active lens in single mode.
+- The viewfinder now has a centered lens switcher: one row of back-lens chips
+  (`16mm`, `25mm`) and, above it, a separate front-camera row in a different
+  accent (`F 24mm`). Every chip switches directly; recording is disabled unless
+  Lens set mode is active.
+- Probe-openable hidden lenses are reachable this way. On the POCO X6 Pro the
+  probe exposes the 16 mm ultrawide (`camera 2`) and the 25 mm main
+  (`camera 0`); tapping 16 mm switches to the ultrawide and triggers the
+  automatic match.
+
+### Added — Automatic lens matching (build 2214)
+- A lens switch now derives a small exposure and white-balance trim from the
+  active and standby lenses' converged HAL 3A metadata when both belong to the
+  same facing. The trim is clamped to ±1 EV and ±12% per WB channel, composed
+  with the device's base `InputProfile`, and cleared when exposure or WB is
+  changed. Front/back switches are intentionally left alone.
+- `COLOR_CORRECTION_MODE_FAST` and SDR `TONEMAP_MODE_FAST` are requested
+  explicitly so both lenses use the same HAL modes; HLG keeps its default tone
+  map.
+- A post-switch scene pass compares the central region's mean luma and neutral
+  chromaticity for same-facing lenses, then ramps a residual trim of at most
+  ±0.25 EV and ±6% WB over 8 steps. It gives up if the scene is moving.
+- The prober's `LensMatchVerifier` measures exposed same-facing lens pairs and
+  reports the trim the runtime would apply; devices with one exposed camera per
+  facing record a warning instead of opening hidden lenses.
+- The user-facing ColorChecker workflow is dropped. `ColorCalibration` stays as
+  a maintainer tool for optional device-database matrices. See ADR 0037.
+
+### Added — SlateCam launcher icon (build 2213)
+- Replaced the Flutter template icon with the SlateCam mark: an S-shaped
+  aperture inside a viewfinder frame, in bone, amber and record red on slate
+  black. Added legacy, round, adaptive and monochrome launcher layers; the
+  artwork rationale and master live in `docs/branding/`.
+
 ### Changed — VBR/CBR bitrate control (build 2212)
 - The Bitrate row is now selectable: **VBR** keeps the system variable-bitrate
   mode with the catalog's per-mode target, and **CBR** pins 20/40/60/80/100

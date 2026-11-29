@@ -15,4 +15,8 @@ data class FrameAnalysis(
     val gridHeight: Int,
     /** Normalised Laplacian energy in the central focus ROI. */
     val focusScore: Float,
+    /** Mean display-referred channel values in the central 50% region, 0..1. */
+    val meanRed: Float = 0f,
+    val meanGreen: Float = 0f,
+    val meanBlue: Float = 0f,
 )

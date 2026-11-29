@@ -2,105 +2,92 @@ package io.github.vishalsng112.slatecam.core.camera
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FocusModeTest {
 
     @Test
-    fun `video prefers continuous video`() {
+    fun `continuous prefers video then picture`() {
+        val modes = listOf("off", "auto", "continuous_picture", "continuous_video")
+        assertEquals(FocusMode.CONTINUOUS, FocusMode.defaultFor(FocusMode.options(modes, false)))
         assertEquals(
-            FocusMode.CONTINUOUS_VIDEO,
-            FocusMode.defaultFor(
-                listOf("off", "auto", "continuous_picture", "continuous_video"),
-            ),
+            android.hardware.camera2.CameraCharacteristics.CONTROL_AF_MODE_CONTINUOUS_VIDEO,
+            FocusMode.toHal(FocusMode.CONTINUOUS, modes),
+        )
+        assertEquals(
+            android.hardware.camera2.CameraCharacteristics.CONTROL_AF_MODE_CONTINUOUS_PICTURE,
+            FocusMode.toHal(FocusMode.CONTINUOUS, listOf("continuous_picture")),
         )
     }
 
     @Test
-    fun `falls back to continuous picture then auto`() {
+    fun `single maps to auto then macro`() {
         assertEquals(
-            FocusMode.CONTINUOUS_PICTURE,
-            FocusMode.defaultFor(listOf("off", "auto", "continuous_picture")),
+            android.hardware.camera2.CameraCharacteristics.CONTROL_AF_MODE_AUTO,
+            FocusMode.toHal(FocusMode.SINGLE, listOf("auto", "macro")),
         )
         assertEquals(
-            FocusMode.AUTO,
-            FocusMode.defaultFor(listOf("off", "auto")),
-        )
-    }
-
-    @Test
-    fun `front camera with only off stays manual`() {
-        assertEquals(FocusMode.OFF, FocusMode.defaultFor(listOf("off")))
-    }
-
-    @Test
-    fun `software focus is never the hardware default`() {
-        assertEquals(
-            FocusMode.OFF,
-            FocusMode.defaultFor(listOf("off", FocusMode.SOFTWARE)),
-        )
-        assertEquals(
-            FocusMode.CONTINUOUS_VIDEO,
-            FocusMode.defaultFor(listOf("off", "continuous_video", FocusMode.SOFTWARE)),
+            android.hardware.camera2.CameraCharacteristics.CONTROL_AF_MODE_MACRO,
+            FocusMode.toHal(FocusMode.SINGLE, listOf("macro")),
         )
     }
 
     @Test
-    fun `software focus is recognized`() {
-        assertTrue(FocusMode.isSoftware(FocusMode.SOFTWARE))
-        assertFalse(FocusMode.isSoftware(FocusMode.CONTINUOUS_VIDEO))
-    }
-
-    @Test
-    fun `manual is not automatic`() {
-        assertFalse(FocusMode.isAutomatic(FocusMode.OFF))
-        assertTrue(FocusMode.isAutomatic(FocusMode.CONTINUOUS_VIDEO))
-        assertFalse(FocusMode.isAutomatic(FocusMode.SOFTWARE))
-    }
-
-    @Test
-    fun `options include every reported HAL mode plus software`() {
+    fun `options are unified and capability-gated`() {
         assertEquals(
             listOf(
-                FocusMode.CONTINUOUS_VIDEO,
-                FocusMode.CONTINUOUS_PICTURE,
-                FocusMode.AUTO,
-                FocusMode.MACRO,
-                FocusMode.EDOF,
-                FocusMode.OFF,
+                FocusMode.CONTINUOUS,
+                FocusMode.SINGLE,
+                FocusMode.MANUAL,
                 FocusMode.SOFTWARE,
             ),
             FocusMode.options(
-                listOf("edof", "off", "macro", "auto", "continuous_picture", "continuous_video"),
+                listOf(
+                    "continuous_video",
+                    "continuous_picture",
+                    "auto",
+                    "macro",
+                    "edof",
+                    "off",
+                ),
                 hasSoftware = true,
             ),
         )
         assertEquals(
-            listOf(FocusMode.CONTINUOUS_VIDEO, FocusMode.OFF),
+            listOf(FocusMode.CONTINUOUS, FocusMode.MANUAL),
             FocusMode.options(listOf("continuous_video", "off"), hasSoftware = false),
         )
     }
 
     @Test
-    fun `HAL names round-trip`() {
-        for (mode in FocusMode.options(
-            listOf("continuous_video", "continuous_picture", "auto", "macro", "edof", "off"),
-            hasSoftware = false,
-        )) {
-            val value = FocusMode.toHal(mode)
-            assertTrue(value != null)
-            assertEquals(mode, FocusMode.fromHal(value!!))
-            assertTrue(FocusMode.isKnown(mode))
-        }
-        assertEquals(null, FocusMode.toHal(FocusMode.SOFTWARE))
-        assertFalse(FocusMode.isKnown("mode_99"))
+    fun `manual and software both use AF off`() {
+        assertEquals(
+            android.hardware.camera2.CameraCharacteristics.CONTROL_AF_MODE_OFF,
+            FocusMode.toHal(FocusMode.MANUAL, listOf("off")),
+        )
+        assertEquals(
+            android.hardware.camera2.CameraCharacteristics.CONTROL_AF_MODE_OFF,
+            FocusMode.toHal(FocusMode.SOFTWARE, listOf("off")),
+        )
     }
 
     @Test
-    fun `continuous covers both camera video modes`() {
-        assertTrue(FocusMode.isContinuous(FocusMode.CONTINUOUS_VIDEO))
-        assertTrue(FocusMode.isContinuous(FocusMode.CONTINUOUS_PICTURE))
-        assertFalse(FocusMode.isContinuous(FocusMode.AUTO))
+    fun `legacy persisted values map to unified modes`() {
+        assertEquals(FocusMode.CONTINUOUS, FocusMode.fromWire("continuous_video"))
+        assertEquals(FocusMode.SINGLE, FocusMode.fromWire("auto"))
+        assertEquals(FocusMode.MANUAL, FocusMode.fromWire("off"))
+        assertEquals(FocusMode.SOFTWARE, FocusMode.fromWire("software"))
+        assertNull(FocusMode.fromWire("unknown"))
+    }
+
+    @Test
+    fun `mode predicates are exclusive`() {
+        assertTrue(FocusMode.isContinuous(FocusMode.CONTINUOUS))
+        assertTrue(FocusMode.isAutomatic(FocusMode.SINGLE))
+        assertFalse(FocusMode.isAutomatic(FocusMode.SOFTWARE))
+        assertTrue(FocusMode.isManual(FocusMode.MANUAL))
+        assertTrue(FocusMode.isSoftware(FocusMode.SOFTWARE))
     }
 }

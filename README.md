@@ -1,161 +1,180 @@
-# SlateCam
+<p align="center">
+  <img src="docs/branding/slatecam-icon-1024.png" alt="SlateCam icon" width="120">
+</p>
 
-**Open-source cinema camera for Android.**
+<h1 align="center">SlateCam</h1>
 
-SlateCam turns an Android phone into a manual cinema camera: full manual
-exposure and focus, 10-bit HEVC recording, picture profiles you actually
-control, and on-device monitoring tools. Built in the open, with no telemetry,
-no account, and no subscription.
+<p align="center"><strong>Turn your Android phone into a manual cinema camera.</strong><br>
+Free, open source, no account, no ads, no telemetry.</p>
 
-- Application ID: `io.github.vishalsng112.slatecam`
-- License: MIT
-- Minimum Android: 13 (API 33) — no lite mode, one code path
-- Target Android: 17 (API 37)
+<p align="center">
+  <a href="https://github.com/Vishalsng112/slatecam/releases/latest"><img alt="Download the latest release" src="https://img.shields.io/github/v/release/Vishalsng112/slatecam?label=download&style=flat-square"></a>
+  <img alt="Android 13+" src="https://img.shields.io/badge/Android-13%2B-3ddc84?style=flat-square&logo=android&logoColor=white">
+  <img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-fea708?style=flat-square">
+</p>
 
-Architecture decisions are recorded in [`docs/adr/`](docs/adr/).
+<p align="center">
+  <img src="docs/screenshots/capture-portrait.jpg" alt="SlateCam capture screen in portrait" width="300">
+  <img src="docs/screenshots/capture-landscape.jpg" alt="SlateCam capture screen in landscape" width="470">
+</p>
 
-> **Status: Phase 3 complete on both test devices. Phase 5.5 per-lens
-> verification, the shoot-set editor and named shoot profiles are complete (Pad
-> 10-bit HLG movie mode across lenses); remaining work is colour matrices and
-> seamless switching. The audio control surface is current.**
-> Phases 0–4 are complete: preview, manual and P/S/M exposure, 8-bit SDR and
-> **10-bit HLG** recording via MediaStore, recording modes (16:9/4:3,
-> 24/30 fps), profiles, LUTs, and monitoring tools. Phase 5 adds shutter angle,
-> gyro sidecars, and concurrent-camera verification. Phase 6 is an AI contract
-> only; no LiteRT engine ships yet. Phase 7 adds the versioned device database,
-> quirks, calibration loading and opt-in reports. HLG is enabled by the probe
-> and verified from the encoded SPS; the POCO stays 8-bit because its SPS says
-> Main/8-bit.
+## What is SlateCam?
+
+SlateCam replaces your phone's automatic camera app with a manual one built for
+video: you set the exposure, focus and white balance, watch the signal with
+on-screen scopes, and record HEVC clips that keep the right rotation, colour
+and bit depth.
+
+It is honest about hardware. Instead of trusting a marketing sheet, SlateCam
+probes each lens and encoder, then verifies a real recording before it offers a
+feature. If your phone cannot do 10-bit, the app records 8-bit SDR and tells you
+why — it never silently pretends.
+
+## Install
+
+**Android 13 or newer is required.** SlateCam is not on Google Play.
+
+### Download the APK (available now)
+
+1. Open the [latest release](https://github.com/Vishalsng112/slatecam/releases/latest).
+2. Download **`SlateCam-1.0.0-arm64-v8a.apk`** for nearly all modern phones and
+   tablets. Use `SlateCam-1.0.0-universal.apk` only if the arm64 build refuses
+   to install.
+3. Open the downloaded file and allow your browser or file manager to install
+   unknown apps when Android asks.
+4. If Google Play Protect warns about an app from outside the store, choose
+   **Install anyway**. The release is signed by the project; the signing
+   certificate is attached to every release.
+
+Updates install over the previous GitHub build and keep your settings and
+profiles.
+
+### F-Droid
+
+An F-Droid submission is being prepared. When SlateCam appears in F-Droid it
+will be built and signed by F-Droid, so uninstall the GitHub build once before
+installing from F-Droid. Your recorded clips stay in `Movies/SlateCam`.
+
+### First launch
+
+1. Allow **Camera**, **Microphone** and notifications.
+2. SlateCam probes the device, opens the rear camera and selects a wide 1080p
+   mode at 30 fps.
+3. Use the recording-mode chips along the bottom for resolution, aspect and
+   frame rate. Tap **Controls** for everything else.
+4. Clips are saved to `Movies/SlateCam` and also appear in the in-app gallery
+   (the frame icon, bottom left), where you can play, share or delete them.
+
+## What you can do
+
+**Exposure and focus**
+- Program, shutter-priority and manual exposure
+- ISO, shutter speed or shutter angle (including a flicker-safe 1/50 floor)
+- Tap to focus, pinch to zoom, focus peaking and framing guides
+- Manual white balance with Kelvin and tint, or automatic
+- AE hold, zebra and exposure compensation
+
+**Recording**
+- HEVC video with AAC audio, straight to the system gallery
+- 16:9 and 4:3, 24 / 25 / 30 fps, from 720p up to the sensor's open gate
+- 8-bit SDR everywhere; **10-bit HLG only when a test encode proves it**
+- Variable bitrate, or fixed CBR at 20 / 40 / 60 / 80 / 100 Mbps
+- Portrait and landscape clips with the correct rotation
+- Audio input selection, gain in dB, a peak limiter and a stereo meter
+- Gyro sidecar recording for stabilisation in post
+- Thermal guard: the take stops with a reason instead of dropping frames
+
+**Monitoring**
+- Histogram, waveform, zebra, false colour, peaking and guides
+- Live ISO, shutter, focus distance, zoom and audio levels
+- All scopes read the same frame that is recorded
+
+**Looks**
+- Built-in and custom picture profiles: black level, gamma, knee, saturation, hue
+- SlateLog and scene-linear working profiles
+- Creative 3D LUTs with a live preview
+- Saved per-device looks
+
+**Lenses and shoot profiles**
+- Every physical lens is probed and can be picked individually
+- A lens set shows only the modes every selected lens supports
+- Automatic lens matching keeps the look consistent when you switch
+- Named shoot profiles save a lens selection and its look
+- Per-lens exposure trim and calibration
+
+**Stabilisation**
+- Off, optical (OIS), electronic (EIS) or combined, when the device offers it
+
+## Device support
+
+SlateCam runs on Android 13+ devices with Camera2. Features are enabled per
+lens and per encoder, not per brand.
+
+| Device | What we verified |
+|---|---|
+| POCO X6 Pro 5G | Full manual control, 8-bit SDR HEVC (its encoder rejects Main10) |
+| OnePlus Pad 3 | Full manual control, verified 10-bit HLG, lens switching |
+| Xiaomi Pad 6 | Tablet layout on an 8-bit-only device; honest SDR fallback |
+
+Other phones usually land in the standard 8-bit tier. Devices can be added to
+the database from the **Device report** screen: run the probe, read the report,
+and share it only if you want to.
+
+If a control is missing or disabled, the app shows the reason on screen.
+
+## Tips and known limits
+
+- **10-bit is not universal.** It appears only after the prober and a test
+  encode confirm Main10 at that size and frame rate.
+- **Preview quality** (`Full`, `1080`, `720`) only changes the viewfinder; the
+  recording keeps the selected mode.
+- **Heat is real.** Long 4K takes warm the phone; the thermal guard protects the
+  clip. Let the device cool between long takes.
+- **Switching from GitHub to F-Droid** requires one uninstall, because the two
+  builds use different signing keys.
+- **Bluetooth and USB microphones** are not selectable yet; built-in and
+  headset mics are.
+
+## Privacy
+
+- No account, no ads, no analytics, no tracking SDKs.
+- The camera and recordings work fully offline.
+- Device reports are opt-in, generated on the device, and shown as JSON before
+  you decide to share them.
+- Clips live in the system gallery under `Movies/SlateCam`; nothing is uploaded.
+
+## Help and feedback
+
+- **Questions and ideas:** [GitHub Discussions](https://github.com/Vishalsng112/slatecam/discussions)
+- **Bugs:** [open an issue](https://github.com/Vishalsng112/slatecam/issues) and
+  include your device model, Android version and what the app reported. For
+  camera problems, a device report helps a lot.
+- **Device reports:** use the in-app **Device report** screen, or attach
+  `probe.json` to an issue.
+
+## Licence and credits
+
+SlateCam is released under the [MIT licence](LICENSE). The SlateCam name, icon
+and branding are not covered by the code licence; see [TRADEMARK.md](TRADEMARK.md).
+
+Built by [Vishal Singh](https://vishalsng112.github.io/) and contributors.
 
 ---
 
-## Why another camera app
+<details>
+<summary>For developers</summary>
 
-Free apps already expose manual controls on Android. SlateCam exists for the
-things those apps do not do:
-
-1. **Honest device support.** Features are gated by what the camera hardware
-   actually reports and actually verifies — never by SoC brand or model name.
-   If your phone cannot do 10-bit, SlateCam will tell you exactly why instead
-   of silently degrading.
-2. **Open pipeline.** Picture profiles, the log curve, and LUT handling are
-   documented, versioned, and replaceable. You are not locked into one vendor's
-   look.
-3. **No telemetry, no account, no cloud requirement.** The optional community
-   device database is opt-in, and you can inspect exactly what a report
-   contains before it is sent.
-4. **Built for the long term.** A device quirk table that grows with real
-   reports, not a release that rots when the maintainer disappears.
-
-## Design principles
-
-These are architectural constraints, not aspirations. Changes to them require
-an architecture decision record.
-
-1. **Kotlin is the single source of truth.** Camera state, session control,
-   and encoding live in Kotlin. Flutter renders state snapshots and sends
-   commands. Dart never owns authoritative camera state.
-2. **Frames never cross the Flutter bridge.** The preview is a native GPU
-   texture; heavy pixels stay native. Only control messages and telemetry cross.
-3. **One pixel path.** Camera frames flow through a single GL pipeline for
-   preview, recording, and monitoring tools. There is no separate
-   "record directly from camera" shortcut.
-4. **Probe first, then feature.** Every capability claim is produced by the
-   prober and verified by a test recording before it is surfaced in the UI.
-5. **Real devices from day one.** Emulators are for CI smoke tests only.
-
-## Requirements for the full cinema tier
-
-A device reaches the cinema tier only when all of the following are verified,
-not merely advertised:
-
-| Requirement | Where it comes from |
-|---|---|
-| Camera hardware level `FULL` or `LEVEL_3` | `CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL` |
-| Manual sensor control | `REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR` |
-| Manual post-processing control | `REQUEST_AVAILABLE_CAPABILITIES_MANUAL_POST_PROCESSING` |
-| 10-bit dynamic range output | `REQUEST_AVAILABLE_CAPABILITIES_DYNAMIC_RANGE_TEN_BIT` |
-| Hardware HEVC Main10 encoder | `MediaCodecList` + verified test encode |
-| Verified HLG recording | Test clip decoded and color metadata checked |
-
-Devices that fail these fall back to a standard tier (8-bit manual) or are
-listed as unsupported. See [docs/compatibility.md](docs/compatibility.md).
-
-## Architecture at a glance
-
-Kotlin owns camera state and pixels; Flutter renders snapshots and sends
-commands. Camera frames go through one GL pipeline to preview, recorder and
-analysis; no pixels cross the Pigeon bridge.
-
-```
-Flutter UI  ──Pigeon commands──►  :bridge  ──►  :core:camera / :core:codec / :core:gpu
-     ▲                                  │
-     └────── CameraState (Pigeon) ◄─────┘
-
-Camera2 ─► SurfaceTexture ─► GlPreviewRenderer ─┬─► preview texture
-                                                 ├─► HEVC encoder surface
-                                                 └─► analysis FBO
-```
-
-The full module map, runtime flows, contracts and “where to change what” table
-are in [`docs/codebase-map.md`](docs/codebase-map.md). Module boundaries are
-enforced by `checkModuleGraph`; see
-[`docs/adr/0003-modules.md`](docs/adr/0003-modules.md).
-
-Key modules:
-
-| Module | Role |
-|---|---|
-| `lib/src/ui` | capture screen, control deck, zoom plugin, overlays |
-| `:bridge` | Pigeon API and camera state mapping |
-| `:core:camera` | Camera2 controller, per-camera capabilities, recording modes |
-| `:core:gpu` | EGL/GLES renderer and colour/monitoring shader |
-| `:core:codec` | HEVC/AAC recorder, gyro recorder |
-| `:core:probe` | capability prober, verifiers, lens roles |
-| `:core:device` | device database, quirks, calibration, capability gates |
-| `:core:profile` | SlateLog, picture profiles, LUTs |
-| `:core:common` | pure helpers, HEVC SPS inspection |
-| `:core:ai` | AI contracts only |
-
-## Documentation
-
-- [`CHANGELOG.md`](CHANGELOG.md) — what shipped
-- [`docs/roadmap.md`](docs/roadmap.md) — phase order, scope, status
-- [`docs/backlog.md`](docs/backlog.md) — not-yet-shipped work
-- [`docs/codebase-map.md`](docs/codebase-map.md) — navigation and change guide
-- [`docs/test-devices.md`](docs/test-devices.md) — device evidence log
-- [`docs/compatibility.md`](docs/compatibility.md) — tiers and quirks policy
-- [`docs/device-database.md`](docs/device-database.md) — database and calibration
-- [`docs/probe-schema.md`](docs/probe-schema.md) — probe JSON contract
-- [`docs/ui-design.md`](docs/ui-design.md) — UI specification
-- [`docs/adr/`](docs/adr/) — architecture decisions
-
-## Building
-
-Prerequisites: Flutter 3.47 or newer, Android SDK with platform 37, and JDK 17+
-(CI pins 21). The Gradle root is `android/`, not the repository root.
+Source, architecture and build instructions are in
+[CONTRIBUTING.md](CONTRIBUTING.md) and [`docs/`](docs/). The short version:
 
 ```sh
 flutter pub get
-flutter build apk --debug      # or: flutter run
+flutter build apk --release
+cd android && ./gradlew checkModuleGraph
 ```
 
-Module boundary checks and other Gradle tasks:
+The module map is in [`docs/codebase-map.md`](docs/codebase-map.md), device
+evidence in [`docs/test-devices.md`](docs/test-devices.md), and F-Droid
+packaging notes in [`docs/fdroid.md`](docs/fdroid.md).
 
-```sh
-cd android
-./gradlew checkModuleGraph
-```
-
-The app builds and shows the Phase 0 shell. There is no camera functionality
-yet — the pipeline lands in Phase 2.
-
-## Contributing
-
-Read [CONTRIBUTING.md](CONTRIBUTING.md). Contributions are accepted under the
-Developer Certificate of Origin (DCO); sign off your commits with `git commit -s`.
-
-## License
-
-MIT — see [LICENSE](LICENSE). The SlateCam name and branding are not covered by
-the code license; see [TRADEMARK.md](TRADEMARK.md).
+</details>
