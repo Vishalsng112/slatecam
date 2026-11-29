@@ -42,7 +42,7 @@ Repo: https://github.com/Vishalsng112/slatecam.git
 Builds:
   - versionName: 1.0.0
     versionCode: 10000
-    commit: <git rev-parse v1.0.0>
+    commit: 1ad43e36ef12c7c434ca1eb9ad3c9a1f47b6d11a
     output: build/app/outputs/flutter-apk/app-release.apk
     srclibs:
       - flutter@3.47.9
