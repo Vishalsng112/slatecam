@@ -28,7 +28,7 @@ in `flutter --version` when the release is cut.
 ```yaml
 Categories:
   - Camera
-  - Video
+  - Multimedia
 License: MIT
 AuthorName: Vishal Singh
 AuthorWebSite: https://vishalsng112.github.io/
