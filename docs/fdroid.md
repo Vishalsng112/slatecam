@@ -82,8 +82,9 @@ The Flutter version must be an exact release tag: `flutter@stable` and
 ## Signing and updates
 
 - GitHub releases use the project key in `android/key.properties`
-  (`slatecam-release.jks`). Keep that keystore safe: losing it means users must
-  uninstall to update.
+  (`slatecam-release.jks`, certificate SHA-256
+  `bd38c7f534f11f39f8bdf6bbf2d6c4b66bb04128ed209fb7279af3fe003d148b`). Keep that
+  keystore safe: losing it means users must uninstall to update.
 - F-Droid signs its own builds. A user moving from the GitHub APK to F-Droid
   must uninstall once; recorded clips stay in `Movies/SlateCam`.
 - If reproducible builds are enabled later, add `Binaries` and
