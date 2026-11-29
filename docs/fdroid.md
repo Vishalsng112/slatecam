@@ -16,6 +16,9 @@ update over each other.
 
 ## Submission
 
+The merge request text is ready in
+[`docs/fdroid/mr-description.md`](fdroid/mr-description.md).
+
 F-Droid takes new apps as a merge request against
 [fdroiddata](https://gitlab.com/fdroid/fdroiddata). The recipe below is ready to
 drop in as `metadata/io.github.vishalsng112.slatecam.yml`; replace the commit
