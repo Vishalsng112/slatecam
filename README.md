@@ -9,6 +9,7 @@ Free, open source, no account, no ads, no telemetry.</p>
 
 <p align="center">
   <a href="https://github.com/Vishalsng112/slatecam/releases/latest"><img alt="Download the latest release" src="https://img.shields.io/github/v/release/Vishalsng112/slatecam?label=download&style=flat-square"></a>
+  <a href="https://github.com/Vishalsng112/slatecam/releases"><img alt="Total APK downloads" src="https://img.shields.io/github/downloads/Vishalsng112/slatecam/total?label=downloads&style=flat-square"></a>
   <img alt="Android 13+" src="https://img.shields.io/badge/Android-13%2B-3ddc84?style=flat-square&logo=android&logoColor=white">
   <img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-fea708?style=flat-square">
 </p>
@@ -137,11 +138,14 @@ If a control is missing or disabled, the app shows the reason on screen.
 
 ## Privacy
 
-- No account, no ads, no analytics, no tracking SDKs.
+- The app has no account, ads, analytics or tracking SDKs.
 - The camera and recordings work fully offline.
 - Device reports are opt-in, generated on the device, and shown as JSON before
   you decide to share them.
 - Clips live in the system gallery under `Movies/SlateCam`; nothing is uploaded.
+- The project website uses a cookieless aggregate counter for visits and
+  download clicks (no cookies, no fingerprints, no personal data); see
+  [`PRIVACY.md`](PRIVACY.md).
 
 ## Help and feedback
 

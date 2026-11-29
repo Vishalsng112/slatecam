@@ -18,5 +18,20 @@ to your device.
   capture, notifications for the recording foreground service. You can revoke
   them in Android settings at any time; the app then explains what is disabled.
 
+## Website
+
+The SlateCam project website (`vishalsng112.github.io/slatecam`) is separate
+from the app and uses a cookieless aggregate counter:
+
+- One visit per browser per day, stored in `localStorage`, not a cookie.
+- Download clicks on the website are counted.
+- Do Not Track and Global Privacy Control are honoured.
+- No fingerprint, user ID, referrer or personal data is collected.
+- The counters are two plain integers hosted by Abacus. GitHub provides the
+  exact APK download counts for the GitHub releases.
+
+The app itself sends nothing. See [`docs/analytics.md`](docs/analytics.md) for
+the full description.
+
 Questions about privacy can be raised in the
 [issue tracker](https://github.com/Vishalsng112/slatecam/issues).

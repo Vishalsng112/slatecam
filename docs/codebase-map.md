@@ -18,6 +18,7 @@ the owner of each concern and the contracts between modules.
 | [`test-devices.md`](test-devices.md) | Chronological device evidence | Current status |
 | [`quality-checklist.md`](quality-checklist.md) | Release-candidate regression, stress and lifecycle checks | Phase plans |
 | [`fdroid.md`](fdroid.md) | F-Droid recipe, submission and signing rules | Store listing copy |
+| [`analytics.md`](analytics.md) | Site counter, download stats and privacy rules | App telemetry (there is none) |
 | [`../PRIVACY.md`](../PRIVACY.md) | User-facing privacy statement | Implementation detail |
 | [`ui-design.md`](ui-design.md) | UI layout, controls, responsive rules | Native behaviour |
 | [`adr/`](adr/) | Accepted architecture decisions | Open questions |

@@ -55,3 +55,7 @@ Thumbs.db
 # Kotlin incremental metadata
 .kotlin/
 android/.kotlin/
+
+# --- Website analytics admin keys: never commit --------------------------
+analytics.env
+.slatecam-analytics*
