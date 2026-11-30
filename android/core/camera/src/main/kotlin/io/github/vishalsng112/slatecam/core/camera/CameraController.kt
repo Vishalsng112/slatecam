@@ -109,6 +109,12 @@ data class CameraUiState(
     val oisEnabled: Boolean = false,
     val eisSupported: Boolean = false,
     val eisEnabled: Boolean = false,
+    /** True when this sensor advertises a flash unit usable as a torch. */
+    val torchAvailable: Boolean = false,
+    /** True while the torch is held on. */
+    val torchEnabled: Boolean = false,
+    /** User preference: off | on | auto. */
+    val torchMode: String = "off",
     /** One of off | ois | eis | gyro. Gyro is reserved for the future engine. */
     val stabilizationMode: String = StabilizationMode.OFF.wireValue,
     val exposureMode: String = ExposureMode.AE.wireValue,
@@ -128,6 +134,8 @@ data class CameraUiState(
  * Threading: every Camera2 call happens on the module's own HandlerThread.
  * State is always emitted on the main thread.
  */
+private val TORCH_MODES = setOf("off", "on", "auto")
+
 class CameraController(private val context: Context) {
 
     fun interface Listener {
@@ -231,6 +239,12 @@ class CameraController(private val context: Context) {
     private var videoStabilizationModes: List<String> = emptyList()
     private var eisSupported = false
     private var eisEnabled = true
+    private var torchAvailable = false
+    private var torchEnabled = false
+    private var torchMode = "off"
+    private var torchDarkFrames = 0
+    private var torchBrightFrames = 0
+    private var torchOnSinceMs = 0L
     private var stabilizationMode = StabilizationMode.OFF.wireValue
     private var stabilizationInitialized = false
     private var aberrationModes: List<String> = emptyList()
@@ -443,7 +457,86 @@ class CameraController(private val context: Context) {
         }
     }
 
-    /** Selects AE, P, S or M. */
+    /**
+     * Selects the torch preference: off, on or auto.
+     *
+     * ``on`` holds FLASH_MODE_TORCH; ``auto`` follows the live exposure and
+     * keeps the LED off in bright scenes. The camera request owns the LED while
+     * open; CameraManager.setTorchMode is used only when no session is active.
+     */
+    fun setTorchMode(mode: String) {
+        handler.post {
+            if (!torchAvailable) {
+                emit()
+                return@post
+            }
+            if (mode !in TORCH_MODES) return@post
+            if (torchMode == mode) {
+                emit()
+                return@post
+            }
+            torchMode = mode
+            torchDarkFrames = 0
+            torchBrightFrames = 0
+            val target = when (mode) {
+                "on" -> true
+                "off" -> false
+                // Keep the current LED state for auto; the capture loop decides.
+                else -> torchEnabled
+            }
+            if (target != torchEnabled) {
+                torchEnabled = target
+                if (target) torchOnSinceMs = SystemClock.elapsedRealtime()
+                applyTorch()
+            } else {
+                emit()
+            }
+        }
+    }
+
+    private fun applyTorch() {
+        if (open) {
+            applyAndEmit()
+        } else {
+            runCatching {
+                val manager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+                manager.setTorchMode(cameraId, torchEnabled)
+            }.onFailure {
+                android.util.Log.w("SlateCam", "torch ${if (torchEnabled) "on" else "off"} failed: ${it.message}")
+            }
+            emit()
+        }
+    }
+
+    /**
+     * Auto torch: dark when the exposure sits at >=60% of the sensor's max ISO,
+     * bright when it falls to <=15%. These are exposure-relative, not
+     * device-specific; hystereses stop the LED from flickering at the boundary.
+     */
+    private fun evaluateTorchAuto(nowMs: Long) {
+        if (torchMode != "auto" || !torchAvailable) return
+        val dark = iso >= isoMax * 0.60f
+        val bright = iso <= isoMax * 0.15f
+        if (torchEnabled) {
+            torchBrightFrames = if (bright) torchBrightFrames + 1 else 0
+            torchDarkFrames = 0
+            if (torchBrightFrames >= 90 && nowMs - torchOnSinceMs >= 3_000L) {
+                torchEnabled = false
+                torchBrightFrames = 0
+                applyAndEmit()
+            }
+        } else {
+            torchDarkFrames = if (dark) torchDarkFrames + 1 else 0
+            torchBrightFrames = 0
+            if (torchDarkFrames >= 20) {
+                torchEnabled = true
+                torchOnSinceMs = nowMs
+                torchDarkFrames = 0
+                applyAndEmit()
+            }
+        }
+    }
+
     fun setExposureMode(mode: String) {
         val selected = ExposureMode.fromWire(mode)
         handler.post {
@@ -1078,6 +1171,9 @@ class CameraController(private val context: Context) {
     }
 
     private fun readCapabilities(characteristics: CameraCharacteristics) {
+        torchAvailable =
+            characteristics.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+        if (!torchAvailable) torchEnabled = false
         aeHold.reset()
         aeLockApplied = false
         val sens = characteristics.get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE)
@@ -1528,6 +1624,17 @@ class CameraController(private val context: Context) {
         }
         fpsRange?.let { request.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, it) }
 
+        if (torchAvailable) {
+            request.set(
+                CaptureRequest.FLASH_MODE,
+                if (torchEnabled) {
+                    CaptureRequest.FLASH_MODE_TORCH
+                } else {
+                    CaptureRequest.FLASH_MODE_OFF
+                },
+            )
+        }
+
         focus.applyTo(request, afRegion, maxAfRegions)
 
         // Optical and electronic stabilisation are independent requests. Each is
@@ -1638,6 +1745,7 @@ class CameraController(private val context: Context) {
     }
 
     private fun closeInternal() {
+        disableTorch()
         stopZoomRamp()
         runCatching { session?.close() }
         runCatching { device?.close() }
@@ -1647,6 +1755,20 @@ class CameraController(private val context: Context) {
         previewSurface = null
         activePhysicalCameraId = null
         open = false
+    }
+
+    private fun disableTorch() {
+        if (!torchEnabled) return
+        torchEnabled = false
+        // Closing the camera releases a request-held torch automatically; only
+        // a closed camera needs the manager call.
+        if (!open) {
+            runCatching {
+                val manager =
+                    context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+                manager.setTorchMode(cameraId, false)
+            }
+        }
     }
 
     private fun emit() {
@@ -1715,6 +1837,9 @@ class CameraController(private val context: Context) {
             oisEnabled = oisEnabled,
             eisSupported = eisSupported,
             eisEnabled = eisEnabled,
+            torchAvailable = torchAvailable,
+            torchEnabled = torchEnabled,
+            torchMode = torchMode,
             stabilizationMode = stabilizationMode,
             exposureMode = exposureMode.wireValue,
             exposureModes = ExposureMode.wireValues,
@@ -1797,6 +1922,7 @@ class CameraController(private val context: Context) {
                     iso = it.coerceIn(isoMin, isoMax)
                 }
             }
+            evaluateTorchAuto(SystemClock.elapsedRealtime())
 
             // Track the HAL's lens position so manual take-over starts from the
             // converged value and SAF can seed its search. Continuous AF keeps

@@ -85,6 +85,7 @@ root is `android/`, not the repository root.
 | Per-lens calibration / WB / shadow | `:core:device` | `CalibrationEntry`, `DeviceDatabase.calibrationFor`, `InputProfile` |
 | Independent viewfinder resolution | `:core:gpu`, `:bridge`, Flutter | `GlPreviewRenderer` capture/preview sizes, `SlateCamBridge.previewOutputFor` |
 | Stabilisation mode (OIS/EIS, gyro reserved) | `:core:common`, `:core:camera`, `:bridge` | `StabilizationMode`, `CameraController.setStabilization/applyControls` |
+| Torch (off/on/auto) | `:core:camera` | `CameraController.setTorchMode/evaluateTorchAuto`, `FLASH_INFO_AVAILABLE`, `FLASH_MODE_TORCH` |
 | Frame rendering, shader, overlays | `:core:gpu` | `GlPreviewRenderer.kt` |
 | Live telemetry vs configuration state | `:bridge`, Flutter | `SlateCamBridge.pushTelemetry/pushState`, `CameraTelemetry`, `capture_screen.dart` builders |
 | Recording/mux/audio | `:core:codec` | `ClipRecorder.kt`, `GyroRecorder.kt`, `AudioInputs.kt`, `AudioMonitor.kt`, `AudioMeter.kt`, `AudioLimiter.kt` |

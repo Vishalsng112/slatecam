@@ -346,6 +346,9 @@ class CameraState {
     required this.oisEnabled,
     required this.eisSupported,
     required this.eisEnabled,
+    required this.torchAvailable,
+    required this.torchEnabled,
+    required this.torchMode,
     required this.stabilizationMode,
     required this.stabilizationModes,
     required this.exposureMode,
@@ -511,6 +514,12 @@ class CameraState {
   bool eisSupported;
   /// EIS preference; on by default where supported.
   bool eisEnabled;
+  /// True when this camera advertises a flash unit usable as a torch.
+  bool torchAvailable;
+  /// True while the preview request is holding FLASH_MODE_TORCH.
+  bool torchEnabled;
+  /// User preference: off | on | auto.
+  String torchMode;
   /// One of off | ois | eis | gyro.
   String stabilizationMode;
   /// Off plus every stabiliser the active lens can run. Gyro is reserved until
@@ -655,6 +664,11 @@ abstract class SlateCamHostApi {
 
   /// Selects AE, P (HAL AE + bias), S (fixed shutter, auto ISO) or M.
   void setExposureMode(String mode);
+
+  /// Selects the torch preference: off | on | auto. No-op when the camera has
+  /// no flash. Auto follows the live exposure and switches the LED on in low
+  /// light with hysteresis.
+  void setTorchMode(String mode);
 
   /// Tells the bridge whether histogram/waveform data is visible, so the
   /// high-frequency telemetry does not carry the arrays when nobody draws them.

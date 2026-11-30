@@ -9,6 +9,19 @@ are the APK `versionCode` used during device tests.
 
 ## [Unreleased]
 
+### Added — torch
+- Torch integration: per-camera `FLASH_INFO_AVAILABLE` drives a live
+  `torchAvailable`/`torchEnabled`/`torchMode` state. The quick button cycles
+  **off → on → auto**.
+- `on` applies `FLASH_MODE_TORCH` to the repeating preview request (and
+  `CameraManager.setTorchMode` while the camera is closed). Auto watches the
+  live exposure: LED on at ≥60 % of max ISO, off at ≤15 %, with 20-frame /
+  90-frame hysteresis and a 3 s minimum on-time.
+- Disabled with “Torch not available” on cameras without a flash; torch turns
+  off on camera switch/close. Verified on the tablet: fixed exposure
+  (ISO 1600) auto-enabled the LED (preview mean 68 → 98), and ISO 100
+  auto-disabled it (98 → 5). Mode cycling and front-camera disable verified.
+
 ### Changed — mcpro24fps UI rebuild
 - Rebuilt the camera chrome around the on-device mcpro24fps study in
   [`mcpro_ui.md`](mcpro_ui.md): true-black canvas, flat square controls, light

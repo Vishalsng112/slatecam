@@ -510,6 +510,10 @@ class SlateCamBridge private constructor(
         controller.setExposureMode(mode)
     }
 
+    override fun setTorchMode(mode: String) {
+        controller.setTorchMode(mode)
+    }
+
     override fun setCameraId(id: String) {
         android.util.Log.i(
             "SlateCam",
@@ -1359,6 +1363,9 @@ class SlateCamBridge private constructor(
                 previous.shadingCorrection != state.shadingCorrection ||
                 previous.oisEnabled != state.oisEnabled ||
                 previous.eisEnabled != state.eisEnabled ||
+                previous.torchEnabled != state.torchEnabled ||
+                previous.torchMode != state.torchMode ||
+                previous.torchAvailable != state.torchAvailable ||
                 previous.frameRate != state.frameRate ||
                 previous.previewWidth != state.previewWidth ||
                 previous.previewHeight != state.previewHeight ||
@@ -3306,6 +3313,9 @@ class SlateCamBridge private constructor(
         oisEnabled = oisEnabled,
         eisSupported = eisSupported,
         eisEnabled = eisEnabled,
+        torchAvailable = torchAvailable,
+        torchEnabled = torchEnabled,
+        torchMode = torchMode,
         stabilizationMode = stabilizationMode,
         stabilizationModes = stabilizationModes,
         exposureMode = exposureMode,

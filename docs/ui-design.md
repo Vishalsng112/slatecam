@@ -244,6 +244,7 @@ aliasing on phones in landscape.
 
 | Element | Current source | Status |
 |---|---|---|
+| Torch quick button | `torchAvailable`, `torchEnabled`, `torchMode` (`off`/`on`/`auto`), `setTorchMode`; Camera2 `FLASH_INFO_AVAILABLE` + `FLASH_MODE_TORCH` | Current |
 | Output summary pill | `previewWidth`, `previewHeight`, `frameRate`, `tenBit` | Current |
 | Recording timer | `recordingSeconds` | Current |
 | Error pill | `recordingError`, `error` | Current |
@@ -623,7 +624,7 @@ they are the preferred selector for widget tests and AI traversal.
 | `capture.top` / `capture.rail` | Top cluster / right control rail |
 | `capture.bottom` | Bottom action bar |
 | `capture.exposure-rail` | Studio-left exposure column |
-| `capture.quick.flash` | Flashlight placeholder (shows Not implemented) |
+| `capture.quick.flash` | Torch toggle (disabled when the camera has no flash) |
 | `capture.format` / `capture.readouts` | Format pill / readout stack |
 | `capture.rec` | Recording timer pill |
 | `capture.readout.iso` / `.shutter` / `.wb` | Exposure readouts |

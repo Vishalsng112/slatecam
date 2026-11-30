@@ -779,10 +779,29 @@ class _CaptureScreenState extends State<CaptureScreen>
               children: [
                 _mcTool(
                   key: UiKeys.quickFlash,
-                  icon: Icons.flashlight_on_outlined,
-                  label: 'Flashlight',
+                  icon: switch (state.torchMode) {
+                    'on' => Icons.flashlight_on,
+                    'auto' => Icons.flash_auto,
+                    _ => Icons.flashlight_off,
+                  },
+                  label: !state.torchAvailable
+                      ? 'Torch not available'
+                      : switch (state.torchMode) {
+                          'on' => 'Torch on',
+                          'auto' => 'Torch auto',
+                          _ => 'Torch off',
+                        },
                   size: tool,
-                  onTap: () => _showSnack('Not implemented', UiTokens.muted),
+                  selected: state.torchAvailable && state.torchMode != 'off',
+                  onTap: state.torchAvailable
+                      ? () => _host.setTorchMode(
+                          switch (state.torchMode) {
+                            'off' => 'on',
+                            'on' => 'auto',
+                            _ => 'off',
+                          },
+                        )
+                      : null,
                 ),
                 const SizedBox(width: 4),
                 _mcTool(
