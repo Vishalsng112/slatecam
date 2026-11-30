@@ -10,6 +10,27 @@ Real hardware is the source of truth. Emulators are only for CI smoke tests.
 This list is the Phase 1 test bench; every entry must run the prober before its
 capabilities are trusted.
 
+## First-run device scan — builds 10000 (debug) / 11000 (release 1.1.0), 2026-11-30
+
+Verified on the OnePlus Pad 3 (Android 17, `oneplus/op6190l1`). The debug APK
+(`versionCode 10000`) covered the interaction pass; the signed release APK
+(`versionName 1.1.0`, `versionCode 11000`) was installed fresh and re-verified
+the first-run dialog and viewfinder:
+
+- Fresh install shows the one-time **Prepare this device** dialog after the
+  viewfinder opens.
+- **Scan device** shows the opaque scanning overlay, closes the camera, writes
+  `files/probe.json` (72,888 bytes in this run) and reopens the viewfinder with
+  the lens circles populated (`25mm`, `26mm`).
+- **Skip for now** dismisses the dialog permanently for that install and leaves
+  a **Scan device** action in the viewfinder shoot card; tapping it runs the
+  same scan successfully.
+- Device card shows `ready · Nm ago`, the report path, **Scan again**,
+  **Export**, **Reload DB** and **Close camera** with no layout overflow.
+- **Export** opens the Android share sheet with `slatecam-probe-<timestamp>.json`;
+  the receiving app gets the JSON through the FileProvider content URI.
+- Swipe up on the viewfinder opens the Controls sheet; swipe down closes it.
+
 ## Reference devices
 
 | Device | SoC | Role | Why it matters |

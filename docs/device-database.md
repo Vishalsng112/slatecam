@@ -9,7 +9,7 @@ camera pipeline. It answers three questions without device-specific code:
 
 1. Does this build need a known workaround?
 2. Does this camera have a measured colour normalisation?
-3. Has the user opted in to storing a device report?
+3. Does the user want archived report history for export?
 
 Everything is data. A new device or calibration is a reviewed JSON change, not a
 new branch in `CameraController` or the shader.
@@ -23,6 +23,13 @@ new branch in `CameraController` or the shader.
 | `files/probe.json` | Latest probe report, kept for adb/run-as debugging |
 | `files/device-reports/<device_key>/<timestamp>.json` | Opt-in archived reports |
 | app-specific external `probe.json` | Convenience copy for local export |
+
+The newest `files/probe.json` is always written when the user runs the scan; it
+is the capability source for lens sets, shoot profiles and 10-bit gates. The
+opt-in switch only controls the timestamped `device-reports/` archive and is not
+required to run a local scan. Export copies the newest report into a temporary
+share directory and opens the system share sheet; nothing is uploaded by the
+app.
 
 The user database is **merged over** the bundled database:
 

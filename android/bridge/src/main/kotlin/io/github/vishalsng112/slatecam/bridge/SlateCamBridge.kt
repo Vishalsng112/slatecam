@@ -3,6 +3,7 @@ package io.github.vishalsng112.slatecam.bridge
 import android.Manifest
 import android.content.ContentValues
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
@@ -196,7 +197,11 @@ class SlateCamBridge private constructor(
     private val pendingRefineSamples = mutableListOf<SceneColor>()
     private var appliedQuirkIds: Set<String> = emptySet()
     private var deviceReportRunning = false
-    private var deviceReportPath: String? = deviceSnapshot.lastReportPath
+    private var deviceReportPath: String? =
+        File(context.filesDir, DeviceDatabaseRepository.LATEST_REPORT_NAME)
+            .takeIf { it.isFile }
+            ?.absolutePath
+            ?: deviceSnapshot.lastReportPath
     private var deviceReportError: String? = null
 
     /** Selected recording mode id; resolved to a default when null or stale. */
@@ -883,14 +888,11 @@ class SlateCamBridge private constructor(
 
     override fun runDeviceReport() {
         if (deviceReportRunning) return
-        if (!deviceSnapshot.reportOptIn) {
-            deviceReportError = "device reports are opt-in"
-            pushState()
-            return
-        }
 
         deviceReportRunning = true
         deviceReportError = null
+        // Running the scan answers the first-run prompt either way.
+        deviceDatabase.dismissReportPrompt()
         val reopen = pipelineActive
         if (recorder.isRecording) stopRecording()
         stopAudioMonitor()
@@ -899,7 +901,10 @@ class SlateCamBridge private constructor(
         pushState()
 
         Thread({
-            val outcome = runCatching { deviceDatabase.runReport(requireOptIn = true) }
+            // Local capability data is setup, not telemetry: the newest report
+            // is always written on device. Opt-in only controls the archived
+            // history that the share sheet can export later.
+            val outcome = runCatching { deviceDatabase.runReport(requireOptIn = false) }
             mainHandler.post {
                 outcome.onSuccess { result ->
                     deviceReportPath = result.archived?.absolutePath ?: result.latest.absolutePath
@@ -915,12 +920,45 @@ class SlateCamBridge private constructor(
         }, "slatecam-device-report").start()
     }
 
+    override fun dismissDeviceReportPrompt() {
+        deviceDatabase.dismissReportPrompt()
+        deviceSnapshot = snapshotFor(lastCameraId)
+        pushState()
+    }
+
+    override fun shareDeviceReport(): Boolean {
+        val source = File(context.filesDir, DeviceDatabaseRepository.LATEST_REPORT_NAME)
+        if (!source.isFile) return false
+        return runCatching {
+            val directory = File(context.cacheDir, "report-share").apply { mkdirs() }
+            val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+            val target = File(directory, "slatecam-probe-$stamp.json")
+            source.copyTo(target, overwrite = true)
+            val uri = androidx.core.content.FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                target,
+            )
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "application/json"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_SUBJECT, "SlateCam device report")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(
+                Intent.createChooser(send, "Share device report")
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+            true
+        }.getOrDefault(false)
+    }
+
     override fun reloadDeviceDatabase() {
         if (recorder.isRecording) stopRecording()
         modesCacheKey = null
         deviceDatabase.reload()
         deviceSnapshot = snapshotFor(lastCameraId)
-        deviceReportPath = deviceSnapshot.lastReportPath
+        deviceReportPath = latestReportPath()
         applyDeviceSnapshot(deviceSnapshot)
         if (pipelineActive) reopenCamera()
         pushState()
@@ -1438,9 +1476,16 @@ class SlateCamBridge private constructor(
 
     private fun refreshDeviceSnapshot(cameraId: String?) {
         deviceSnapshot = snapshotFor(cameraId)
-        deviceReportPath = deviceSnapshot.lastReportPath
+        deviceReportPath = latestReportPath()
         applyDeviceSnapshot(deviceSnapshot)
     }
+
+    /** Newest local report wins over any older opt-in archive path. */
+    private fun latestReportPath(): String? =
+        File(context.filesDir, DeviceDatabaseRepository.LATEST_REPORT_NAME)
+            .takeIf { it.isFile }
+            ?.absolutePath
+            ?: deviceSnapshot.lastReportPath
 
     /**
      * Calibration lookup prefers the probe-stable lens key over the Camera2 ID,
@@ -3133,6 +3178,9 @@ class SlateCamBridge private constructor(
         deviceDatabaseVersion = deviceSnapshot.databaseVersion.toLong(),
         deviceReportOptIn = deviceSnapshot.reportOptIn,
         deviceReportRunning = deviceReportRunning,
+        deviceReportReady = deviceSnapshot.probeReport != null,
+        deviceReportAtMs = deviceSnapshot.latestReportAtMs?.takeIf { it > 0L },
+        deviceReportPromptDismissed = deviceSnapshot.reportPromptDismissed,
         deviceReportPath = deviceReportPath,
         deviceReportError = deviceReportError,
         audioInputs = audioInputOptions,

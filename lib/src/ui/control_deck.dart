@@ -106,6 +106,13 @@ class _ControlDeckState extends State<ControlDeck> {
   double? _peakingStrengthDraft;
   double? _audioGainDraft;
 
+  int? _closePointer;
+  Offset? _closeStart;
+  double _closeDx = 0;
+  double _closeDy = 0;
+  bool _closeMulti = false;
+  bool _closeEligible = false;
+
   CameraState get state => widget.state;
 
   @override
@@ -165,117 +172,189 @@ class _ControlDeckState extends State<ControlDeck> {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      // The sheet is deliberately transparent. Make the whole surface absorb
-      // pointers so a swipe on an empty card area scrolls the sheet instead of
-      // reaching the viewfinder behind it.
-      behavior: HitTestBehavior.opaque,
-      onTap: () {},
-      child: Semantics(
-        container: true,
-        label: 'Camera controls',
-        child: GlassSurface(
-          key: UiKeys.sheet,
-          borderRadius: const BorderRadius.vertical(
-            top: Radius.circular(UiTokens.barRadius),
-          ),
-          // Fully transparent so the viewfinder can be judged while tuning a
-          // custom picture profile. Legibility comes from text shadows, hairlines
-          // and the controls' own fills, not from a dark sheet.
-          tint: Colors.transparent,
-          blurred: false,
-          child: Column(
-            children: [
-              _sheetHandle(),
-              _fixedHeader(context),
-              const Divider(height: 1, color: UiTokens.border),
-              Expanded(
-                child: SingleChildScrollView(
-                  key: UiKeys.sheetScroll,
-                  controller: _scrollController,
-                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 20),
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final primary = <Widget>[
-                        _modeCard(context),
-                        ValueListenableBuilder<CameraTelemetry?>(
-                          valueListenable: widget.telemetry,
-                          builder: (context, _, _) => _exposureCard(context),
-                        ),
-                        _audioCard(context),
-                        _focusCard(context),
-                      ];
-                      final secondary = <Widget>[
-                        _shootSetCard(context),
-                        _colourCard(context),
-                      ];
-                      final tertiary = <Widget>[
-                        _monitorCard(context),
-                        _processingCard(context),
-                        _clipCard(context),
-                      ];
-                      Widget columns;
-                      if (constraints.maxWidth < 520) {
-                        columns = Column(
-                          children: [...primary, ...secondary, ...tertiary],
-                        );
-                      } else if (constraints.maxWidth >= 720) {
-                        final width = (constraints.maxWidth - 16) / 3;
-                        columns = Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            SizedBox(
-                              width: width,
-                              child: Column(children: primary),
-                            ),
-                            const SizedBox(width: 8),
-                            SizedBox(
-                              width: width,
-                              child: Column(children: secondary),
-                            ),
-                            const SizedBox(width: 8),
-                            SizedBox(
-                              width: width,
-                              child: Column(children: tertiary),
-                            ),
-                          ],
-                        );
-                      } else {
-                        final width = (constraints.maxWidth - 8) / 2;
-                        columns = Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            SizedBox(
-                              width: width,
-                              child: Column(children: [...primary]),
-                            ),
-                            const SizedBox(width: 8),
-                            SizedBox(
-                              width: width,
-                              child: Column(
-                                children: [
-                                  ...secondary,
-                                  _monitorCard(context),
-                                  _clipCard(context),
-                                  _processingCard(context),
-                                ],
-                              ),
-                            ),
-                          ],
-                        );
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: _onClosePointerDown,
+      onPointerMove: _onClosePointerMove,
+      onPointerUp: _onClosePointerEnd,
+      onPointerCancel: _onClosePointerEnd,
+      child: GestureDetector(
+        // The sheet is deliberately transparent. Make the whole surface absorb
+        // pointers so a swipe on an empty card area scrolls the sheet instead of
+        // reaching the viewfinder behind it.
+        behavior: HitTestBehavior.opaque,
+        onTap: () {},
+        // A downward swipe on the sheet chrome (handle, header, footer or empty
+        // card area) closes the sheet, matching the viewfinder's swipe-up open.
+        onVerticalDragEnd: (details) {
+          if ((details.primaryVelocity ?? 0) > 180) widget.onClose();
+        },
+        child: Semantics(
+          container: true,
+          label: 'Camera controls',
+          child: GlassSurface(
+            key: UiKeys.sheet,
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(UiTokens.barRadius),
+            ),
+            // Fully transparent so the viewfinder can be judged while tuning a
+            // custom picture profile. Legibility comes from text shadows, hairlines
+            // and the controls' own fills, not from a dark sheet.
+            tint: Colors.transparent,
+            blurred: false,
+            child: Column(
+              children: [
+                _sheetHandle(),
+                _fixedHeader(context),
+                const Divider(height: 1, color: UiTokens.border),
+                Expanded(
+                  child: NotificationListener<ScrollNotification>(
+                    onNotification: (notification) {
+                      // Pulling down at the top of the card list is the same
+                      // gesture as dragging the handle: close the sheet.
+                      if (notification is OverscrollNotification &&
+                          notification.overscroll < -24 &&
+                          notification.metrics.pixels <=
+                              notification.metrics.minScrollExtent) {
+                        widget.onClose();
                       }
-                      // Device is diagnostics, not a shooting control: always last.
-                      return Column(children: [columns, _deviceCard(context)]);
+                      return false;
                     },
+                    child: SingleChildScrollView(
+                      key: UiKeys.sheetScroll,
+                      controller: _scrollController,
+                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 20),
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final primary = <Widget>[
+                            _modeCard(context),
+                            ValueListenableBuilder<CameraTelemetry?>(
+                              valueListenable: widget.telemetry,
+                              builder: (context, _, _) =>
+                                  _exposureCard(context),
+                            ),
+                            _audioCard(context),
+                            _focusCard(context),
+                          ];
+                          final secondary = <Widget>[
+                            _shootSetCard(context),
+                            _colourCard(context),
+                          ];
+                          final tertiary = <Widget>[
+                            _monitorCard(context),
+                            _processingCard(context),
+                            _clipCard(context),
+                          ];
+                          Widget columns;
+                          if (constraints.maxWidth < 520) {
+                            columns = Column(
+                              children: [...primary, ...secondary, ...tertiary],
+                            );
+                          } else if (constraints.maxWidth >= 720) {
+                            final width = (constraints.maxWidth - 16) / 3;
+                            columns = Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                SizedBox(
+                                  width: width,
+                                  child: Column(children: primary),
+                                ),
+                                const SizedBox(width: 8),
+                                SizedBox(
+                                  width: width,
+                                  child: Column(children: secondary),
+                                ),
+                                const SizedBox(width: 8),
+                                SizedBox(
+                                  width: width,
+                                  child: Column(children: tertiary),
+                                ),
+                              ],
+                            );
+                          } else {
+                            final width = (constraints.maxWidth - 8) / 2;
+                            columns = Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                SizedBox(
+                                  width: width,
+                                  child: Column(children: [...primary]),
+                                ),
+                                const SizedBox(width: 8),
+                                SizedBox(
+                                  width: width,
+                                  child: Column(
+                                    children: [
+                                      ...secondary,
+                                      _monitorCard(context),
+                                      _clipCard(context),
+                                      _processingCard(context),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            );
+                          }
+                          // Device is diagnostics, not a shooting control: always last.
+                          return Column(
+                            children: [columns, _deviceCard(context)],
+                          );
+                        },
+                      ),
+                    ),
                   ),
                 ),
-              ),
-              SafeArea(top: false, child: _footer(context)),
-            ],
+                SafeArea(top: false, child: _footer(context)),
+              ],
+            ),
           ),
         ),
       ),
     );
+  }
+
+  void _onClosePointerDown(PointerDownEvent event) {
+    if (_closePointer != null) {
+      _closeMulti = true;
+      return;
+    }
+    // Closing is allowed from the handle/header at any scroll offset, and from
+    // the card list only while it is at the top. A downward drag inside a
+    // scrolled list keeps scrolling instead of dismissing the sheet.
+    final atTop =
+        !_scrollController.hasClients || _scrollController.offset <= 0.5;
+    final inHeader = event.localPosition.dy < 130;
+    _closePointer = event.pointer;
+    _closeStart = event.position;
+    _closeDx = 0;
+    _closeDy = 0;
+    _closeMulti = false;
+    _closeEligible = atTop || inHeader;
+  }
+
+  void _onClosePointerMove(PointerMoveEvent event) {
+    if (event.pointer != _closePointer) return;
+    final start = _closeStart;
+    if (start == null) return;
+    _closeDx = event.position.dx - start.dx;
+    _closeDy = event.position.dy - start.dy;
+  }
+
+  void _onClosePointerEnd(PointerEvent event) {
+    if (event.pointer != _closePointer) return;
+    final dy = _closeDy;
+    final dx = _closeDx;
+    final eligible = _closeEligible;
+    final multi = _closeMulti;
+    _closePointer = null;
+    _closeStart = null;
+    _closeEligible = false;
+    _closeMulti = false;
+    _closeDx = 0;
+    _closeDy = 0;
+    if (!multi && eligible && dy > 60 && dy.abs() > dx.abs() * 1.2) {
+      widget.onClose();
+    }
   }
 
   Widget _sheetHandle() {
@@ -1150,57 +1229,19 @@ class _ControlDeckState extends State<ControlDeck> {
     // membership. The amber highlight follows whichever action is active.
     final single = state.lensSetMode == 'single';
     final highlighted = single ? lens.id == state.cameraId : lens.selected;
-    return Semantics(
-      button: true,
-      selected: highlighted,
-      label: single
+    return ShootLensCircle(
+      label: label,
+      tooltip: lens.label,
+      semanticLabel: single
           ? 'switch to lens ${lens.label}'
           : 'shoot lens ${lens.label}',
-      child: Tooltip(
-        message: lens.label,
-        child: Material(
-          color: Colors.transparent,
-          shape: const CircleBorder(),
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: editable
-                ? () => single
-                      ? widget.host.selectLens(lens.id)
-                      : widget.host.setLensInSet(lens.id, !lens.selected)
-                : null,
-            child: SizedBox(
-              width: 50,
-              height: 50,
-              child: Center(
-                child: Container(
-                  width: 42,
-                  height: 42,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: highlighted
-                        ? UiTokens.accent
-                        : UiTokens.surfaceRaised,
-                    border: Border.all(
-                      color: highlighted ? UiTokens.accent : UiTokens.border,
-                    ),
-                  ),
-                  child: Text(
-                    label,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 10,
-                      height: 1.05,
-                      fontWeight: FontWeight.w800,
-                      color: highlighted ? UiTokens.background : UiTokens.text,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
+      selected: highlighted,
+      enabled: editable,
+      onTap: editable
+          ? () => single
+                ? widget.host.selectLens(lens.id)
+                : widget.host.setLensInSet(lens.id, !lens.selected)
+          : null,
     );
   }
 
@@ -2514,23 +2555,44 @@ class _ControlDeckState extends State<ControlDeck> {
             'Quirks',
             state.deviceQuirks.isEmpty ? 'none' : state.deviceQuirks.join(', '),
           ),
+          _infoRow(
+            'Report',
+            state.deviceReportReady
+                ? _reportStatus(state.deviceReportAtMs)
+                : 'not scanned',
+          ),
+          if (state.deviceReportPath != null)
+            _infoRow('Report file', state.deviceReportPath!),
+          if (state.deviceReportError != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              state.deviceReportError!,
+              style: const TextStyle(fontSize: 11, color: UiTokens.danger),
+            ),
+          ],
           const Divider(height: 16, color: UiTokens.border),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             dense: true,
-            title: const Text('Opt-in device reports'),
-            subtitle: const Text('Local only; never uploaded automatically.'),
+            title: const Text('Keep report history'),
+            subtitle: const Text(
+              'The scan always works locally. This keeps timestamped archive '
+              'copies; nothing is uploaded automatically.',
+            ),
             value: state.deviceReportOptIn,
             onChanged: (value) => widget.host.setDeviceReportOptIn(value),
           ),
           Row(
             children: [
               Expanded(
-                child: OutlinedButton.icon(
-                  onPressed:
-                      state.deviceReportOptIn && !state.deviceReportRunning
-                      ? () => widget.host.runDeviceReport()
-                      : null,
+                child: FilledButton.tonalIcon(
+                  key: UiKeys.reportRun,
+                  onPressed: state.deviceReportRunning
+                      ? null
+                      : () {
+                          widget.onClose();
+                          widget.host.runDeviceReport();
+                        },
                   icon: state.deviceReportRunning
                       ? const SizedBox(
                           width: 14,
@@ -2539,31 +2601,73 @@ class _ControlDeckState extends State<ControlDeck> {
                         )
                       : const Icon(Icons.analytics_outlined, size: 16),
                   label: Text(
-                    state.deviceReportRunning ? 'Probing…' : 'Run report',
+                    state.deviceReportRunning
+                        ? 'Scanning…'
+                        : state.deviceReportReady
+                        ? 'Scan again'
+                        : 'Scan device',
                   ),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: OutlinedButton(
-                  onPressed: () => widget.host.reloadDeviceDatabase(),
-                  child: const Text('Reload DB'),
+                child: OutlinedButton.icon(
+                  key: UiKeys.reportExport,
+                  onPressed:
+                      state.deviceReportReady && !state.deviceReportRunning
+                      ? () => widget.host.shareDeviceReport()
+                      : null,
+                  icon: const Icon(Icons.ios_share, size: 16),
+                  label: const Text('Export'),
                 ),
               ),
             ],
           ),
+          const SizedBox(height: 6),
+          Text(
+            state.deviceReportReady
+                ? 'Export opens the system share sheet with probe.json. '
+                      'Attach it to a bug report for camera or encoder analysis.'
+                : 'The scan unlocks lens sets, shoot profiles and verified '
+                      '10-bit. Export becomes available when it finishes.',
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(fontSize: 10),
+          ),
           const SizedBox(height: 8),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: widget.onCloseCamera,
-              icon: const Icon(Icons.videocam_off_outlined, size: 16),
-              label: const Text('Close camera'),
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  key: UiKeys.reportReload,
+                  onPressed: () => widget.host.reloadDeviceDatabase(),
+                  child: const Text('Reload DB'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: widget.onCloseCamera,
+                  icon: const Icon(Icons.videocam_off_outlined, size: 16),
+                  label: const Text('Close camera'),
+                ),
+              ),
+            ],
           ),
         ],
       ),
     );
+  }
+
+  String _reportStatus(int? atMs) {
+    if (atMs == null || atMs <= 0) return 'ready';
+    final at = DateTime.fromMillisecondsSinceEpoch(atMs);
+    final elapsed = DateTime.now().difference(at);
+    if (elapsed.inMinutes < 1) return 'ready · just now';
+    if (elapsed.inHours < 1) return 'ready · ${elapsed.inMinutes}m ago';
+    if (elapsed.inDays < 1) return 'ready · ${elapsed.inHours}h ago';
+    if (elapsed.inDays < 30) return 'ready · ${elapsed.inDays}d ago';
+    return 'ready · ${at.year}-${at.month.toString().padLeft(2, '0')}-'
+        '${at.day.toString().padLeft(2, '0')}';
   }
 
   Widget _clipCard(BuildContext context) {

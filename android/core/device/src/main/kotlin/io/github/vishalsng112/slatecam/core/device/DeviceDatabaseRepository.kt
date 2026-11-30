@@ -25,9 +25,10 @@ data class DeviceReportResult(
  *
  * The bundled database lives in this module's assets. A user database at
  * `files/device-database.json` is merged over it, so a new model or calibration
- * can be dropped in without shipping an app update. Reports are opt-in by
- * default; the debug probe launch bypasses the preference but still writes only
- * on-device files.
+ * can be dropped in without shipping an app update. The newest report is always
+ * written when a scan runs because it drives local capability gating; the
+ * opt-in preference only controls the timestamped archive/export history. The
+ * debug probe launch writes the same on-device files.
  */
 class DeviceDatabaseRepository(
     context: Context,
@@ -87,8 +88,10 @@ class DeviceDatabaseRepository(
             quirks = database.quirksFor(identity, cameraId),
             calibration = database.calibrationFor(identity, cameraId, lensKey),
             reportOptIn = reportOptIn(),
+            reportPromptDismissed = reportPromptDismissed(),
             lastReportPath = lastReportPath(),
             lastReportAtMs = lastReportAtMs(),
+            latestReportAtMs = latestReportAtMs(),
             probeReport = latestReport(),
         )
     }
@@ -98,6 +101,20 @@ class DeviceDatabaseRepository(
     fun setReportOptIn(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_REPORT_OPT_IN, enabled).apply()
     }
+
+    /** True when the one-time first-run scan prompt was skipped. */
+    fun reportPromptDismissed(): Boolean =
+        prefs.getBoolean(KEY_REPORT_PROMPT_DISMISSED, false)
+
+    fun dismissReportPrompt() {
+        prefs.edit().putBoolean(KEY_REPORT_PROMPT_DISMISSED, true).apply()
+    }
+
+    /** Probe file timestamp, independent of opt-in archiving. */
+    fun latestReportAtMs(): Long? = File(appContext.filesDir, LATEST_REPORT_NAME)
+        .takeIf { it.isFile }
+        ?.lastModified()
+        ?.takeIf { it > 0L }
 
     fun lastReportPath(): String? = prefs.getString(KEY_LAST_REPORT_PATH, null)
 
@@ -207,6 +224,7 @@ class DeviceDatabaseRepository(
 
         private const val PREFS_NAME = "device-database"
         private const val KEY_REPORT_OPT_IN = "report_opt_in"
+        private const val KEY_REPORT_PROMPT_DISMISSED = "report_prompt_dismissed"
         private const val KEY_LAST_REPORT_PATH = "last_report_path"
         private const val KEY_LAST_REPORT_AT_MS = "last_report_at_ms"
 

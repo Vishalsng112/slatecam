@@ -4,10 +4,39 @@ All notable changes to SlateCam are recorded here. Shipped work belongs in this
 file; forward-looking work belongs in [`docs/backlog.md`](docs/backlog.md), and
 phase order/status belongs in [`docs/roadmap.md`](docs/roadmap.md).
 
-Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The app is
-pre-1.0; build numbers are the debug APK `versionCode` used during device tests.
+Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Build numbers
+are the APK `versionCode` used during device tests.
 
-## [Unreleased]
+## [1.1.0] - 2026-11-30
+
+### Added — first-run device scan and report export
+- A device with no probe report now gets a one-time **Prepare this device**
+  dialog after the viewfinder opens: **Scan device** or **Skip for now**. The
+  skip choice is persisted.
+- The scan shows a full-screen progress view while the camera is briefly
+  closed, then reports the discovered lens count.
+- The shoot card offers **Scan device** directly when no lenses are known.
+- The Device card shows report status (`ready · 2d ago` / `not scanned`), the
+  report path/error, **Scan again**, **Export**, and **Reload DB**.
+- **Export** opens the Android share sheet with `probe.json` for bug reports.
+- Running the local scan no longer requires the report-history opt-in; the
+  switch now only controls archived report copies. Contract additions:
+  `deviceReportReady`, `deviceReportAtMs`, `deviceReportPromptDismissed`,
+  `dismissDeviceReportPrompt` and `shareDeviceReport`.
+
+### Added — viewfinder shoot card and slide-up controls
+- The viewfinder now carries a Lens set & profiles card above the capture bar:
+  Single / Lens set switch, the active shoot profile, and focal-length lens
+  circles. Tap a lens to switch cameras in Single lens mode or include/exclude
+  it in Lens set mode; tap the profile label to expand the profile chips.
+- The standalone lens row and the shoot-mode row are folded into this card, so
+  there is one lens control surface in the viewfinder instead of two.
+- Slide up on the viewfinder, the shoot card or the capture bar to open the
+  Controls sheet; slide down on the sheet header, handle, the exposed
+  viewfinder above it or the card list at its top to close it. The Controls pill
+  and chevron remain as one-tap alternatives.
+- New automation keys: `capture.shoot.card`, `capture.shoot.card.toggle` and
+  `capture.shoot.profile.<id>`.
 
 ## [1.0.0] - 2026-11-30
 

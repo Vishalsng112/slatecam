@@ -46,10 +46,16 @@ class _CaptureScreenState extends State<CaptureScreen>
 
   String? _lastClipPath;
   String? _lastError;
+  bool _wasReportRunning = false;
+  bool _reportPromptScheduled = false;
+  bool _reportPromptOpen = false;
+  bool _reportPromptHandled = false;
+  String? _lastReportError;
 
   Offset? _focusReticle;
   Timer? _focusReticleTimer;
   double _scaleStartZoom = 1;
+  bool _shootCardExpanded = false;
 
   @override
   void initState() {
@@ -113,9 +119,13 @@ class _CaptureScreenState extends State<CaptureScreen>
 
   void _onState(CameraState state) {
     if (!mounted) return;
+    final wasReportRunning = _wasReportRunning;
+    _wasReportRunning = state.deviceReportRunning;
     setState(() => _state = state);
     _stateNotifier.publish(state);
     _notifyClipAndError(state);
+    _notifyReportState(state, wasReportRunning);
+    _maybePromptForDeviceReport(state);
   }
 
   /// Merges the high-frequency readouts into the last full state. This keeps
@@ -183,6 +193,85 @@ class _CaptureScreenState extends State<CaptureScreen>
     }
   }
 
+  void _notifyReportState(CameraState state, bool wasRunning) {
+    if (state.deviceReportRunning) return;
+    if (wasRunning) {
+      if (state.deviceReportReady) {
+        _showSnack(
+          'Device scan complete · ${state.lensSetLenses.length} lenses found',
+          UiTokens.success,
+        );
+      }
+    }
+    final error = state.deviceReportError;
+    if (error != null && error != _lastReportError) {
+      _lastReportError = error;
+      _showSnack('Device scan failed: $error', UiTokens.danger);
+    } else if (error == null) {
+      _lastReportError = null;
+    }
+  }
+
+  /// First-run setup: a device that has never been probed gets one explicit
+  /// Scan/Skip prompt. Skipping is remembered so the prompt never nags.
+  void _maybePromptForDeviceReport(CameraState state) {
+    if (!mounted || _reportPromptScheduled || _reportPromptOpen) return;
+    if (_reportPromptHandled || _sheetOpen) return;
+    if (_textureId == null || !state.isOpen) return;
+    if (state.deviceReportReady ||
+        state.deviceReportPromptDismissed ||
+        state.deviceReportRunning ||
+        state.isRecording) {
+      return;
+    }
+    _reportPromptScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _reportPromptScheduled = false;
+      _showDeviceReportPrompt();
+    });
+  }
+
+  Future<void> _showDeviceReportPrompt() async {
+    if (!mounted || _reportPromptOpen) return;
+    _reportPromptOpen = true;
+    final scan = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        key: UiKeys.reportPrompt,
+        icon: const Icon(Icons.analytics_outlined, color: UiTokens.info),
+        title: const Text('Prepare this device'),
+        content: const Text(
+          'SlateCam scans this device once to unlock lens sets, shoot profiles '
+          'and verified 10-bit recording.\n\nThe scan runs locally and takes '
+          'about a minute. The camera is briefly unavailable. Nothing is '
+          'uploaded.',
+        ),
+        actions: [
+          TextButton(
+            key: UiKeys.reportPromptSkip,
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Skip for now'),
+          ),
+          FilledButton.icon(
+            key: UiKeys.reportPromptScan,
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            icon: const Icon(Icons.analytics_outlined, size: 16),
+            label: const Text('Scan device'),
+          ),
+        ],
+      ),
+    );
+    _reportPromptOpen = false;
+    _reportPromptHandled = true;
+    if (!mounted) return;
+    if (scan == true) {
+      await _host.runDeviceReport();
+    } else {
+      await _host.dismissDeviceReportPrompt();
+    }
+  }
+
   void _showSnack(String message, Color color) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -210,6 +299,8 @@ class _CaptureScreenState extends State<CaptureScreen>
         _textureId = id;
         _permissionMissing = false;
       });
+      final snapshot = _state;
+      if (snapshot != null) _maybePromptForDeviceReport(snapshot);
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -248,46 +339,69 @@ class _CaptureScreenState extends State<CaptureScreen>
       backgroundColor: Colors.transparent,
       barrierColor: Colors.transparent,
       builder: (sheetContext) {
-        return FractionallySizedBox(
-          heightFactor: portrait ? 0.68 : 0.74,
-          child: ValueListenableBuilder<CameraState?>(
-            valueListenable: _stateNotifier,
-            builder: (context, liveState, _) {
-              final snapshot = liveState ?? _state;
-              if (snapshot == null) return const SizedBox.shrink();
-              return ControlDeck(
-                state: snapshot,
-                host: _host,
-                onClose: () => Navigator.of(sheetContext).maybePop(),
-                onCloseCamera: () {
-                  Navigator.of(sheetContext).maybePop();
-                  _closeCamera();
+        final height =
+            MediaQuery.sizeOf(sheetContext).height * (portrait ? 0.68 : 0.74);
+        return Column(
+          children: [
+            // The exposed viewfinder above the sheet closes the sheet on a
+            // downward swipe or a tap, so the same slide works everywhere.
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => Navigator.of(sheetContext).maybePop(),
+                onVerticalDragEnd: (details) {
+                  if ((details.primaryVelocity ?? 0) > 180) {
+                    Navigator.of(sheetContext).maybePop();
+                  }
                 },
-                onOpenClips: () {
-                  Navigator.of(sheetContext).maybePop();
-                  _openClips();
+                child: const SizedBox.expand(),
+              ),
+            ),
+            SizedBox(
+              height: height,
+              child: ValueListenableBuilder<CameraState?>(
+                valueListenable: _stateNotifier,
+                builder: (context, liveState, _) {
+                  final snapshot = liveState ?? _state;
+                  if (snapshot == null) return const SizedBox.shrink();
+                  return ControlDeck(
+                    state: snapshot,
+                    host: _host,
+                    onClose: () => Navigator.of(sheetContext).maybePop(),
+                    onCloseCamera: () {
+                      Navigator.of(sheetContext).maybePop();
+                      _closeCamera();
+                    },
+                    onOpenClips: () {
+                      Navigator.of(sheetContext).maybePop();
+                      _openClips();
+                    },
+                    showGuides: _showGuides,
+                    onGuidesChanged: (value) =>
+                        setState(() => _showGuides = value),
+                    showHistogram: _showHistogram,
+                    onHistogramChanged: (value) {
+                      setState(() => _showHistogram = value);
+                      _host.setAnalysisOverlayVisible(value || _showWaveform);
+                    },
+                    showWaveform: _showWaveform,
+                    onWaveformChanged: (value) {
+                      setState(() => _showWaveform = value);
+                      _host.setAnalysisOverlayVisible(value || _showHistogram);
+                    },
+                    telemetry: _telemetry,
+                    audio: _audio,
+                  );
                 },
-                showGuides: _showGuides,
-                onGuidesChanged: (value) => setState(() => _showGuides = value),
-                showHistogram: _showHistogram,
-                onHistogramChanged: (value) {
-                  setState(() => _showHistogram = value);
-                  _host.setAnalysisOverlayVisible(value || _showWaveform);
-                },
-                showWaveform: _showWaveform,
-                onWaveformChanged: (value) {
-                  setState(() => _showWaveform = value);
-                  _host.setAnalysisOverlayVisible(value || _showHistogram);
-                },
-                telemetry: _telemetry,
-                audio: _audio,
-              );
-            },
-          ),
+              ),
+            ),
+          ],
         );
       },
     );
     if (mounted) setState(() => _sheetOpen = false);
+    final snapshot = _state;
+    if (snapshot != null) _maybePromptForDeviceReport(snapshot);
   }
 
   Future<void> _openClips() async {
@@ -320,7 +434,7 @@ class _CaptureScreenState extends State<CaptureScreen>
       preview = Padding(
         padding: EdgeInsets.only(
           top: MediaQuery.paddingOf(context).top,
-          bottom: 132,
+          bottom: 196,
         ),
         child: preview,
       );
@@ -363,7 +477,47 @@ class _CaptureScreenState extends State<CaptureScreen>
                   ),
                 ),
             ],
+            if ((state?.deviceReportRunning ?? false)) _reportScanOverlay(),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _reportScanOverlay() {
+    return Positioned.fill(
+      key: UiKeys.reportScan,
+      child: ColoredBox(
+        color: UiTokens.background,
+        child: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 360),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(
+                    width: 42,
+                    height: 42,
+                    child: CircularProgressIndicator(strokeWidth: 3),
+                  ),
+                  const SizedBox(height: 20),
+                  Text(
+                    'Scanning this device',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Checking cameras, lenses and encoders. The camera is '
+                    'briefly unavailable.\n\nThis stays on your device.',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(height: 1.4),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -650,42 +804,269 @@ class _CaptureScreenState extends State<CaptureScreen>
   Widget _bottomChrome(CameraState state) {
     final compact = MediaQuery.sizeOf(context).height < 520;
     final portrait = MediaQuery.orientationOf(context) == Orientation.portrait;
-    return Column(
-      key: UiKeys.bottomBar,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Expanded(child: _lensSwitcher(state)),
-            const SizedBox(width: 8),
-            _controlsPill(),
-          ],
-        ),
-        const SizedBox(height: 4),
-        GlassSurface(
-          radius: UiTokens.barRadius,
-          blurSigma: 24,
-          padding: EdgeInsets.fromLTRB(
-            12,
-            compact || portrait ? 6 : 10,
-            12,
-            compact || portrait ? 6 : 10,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+    return SwipeUpDetector(
+      onSwipeUp: _openControls,
+      minDistance: 30,
+      child: Column(
+        key: UiKeys.bottomBar,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (!compact && !portrait) ...[
-                _shootModeRow(state),
-                const SizedBox(height: 8),
-              ],
-              _modeCarousel(state),
-              SizedBox(height: compact || portrait ? 4 : 10),
-              _shutterRow(state, compact: compact, portrait: portrait),
+              Expanded(child: _shootCard(state)),
+              const SizedBox(width: 6),
+              _controlsPill(),
             ],
           ),
+          const SizedBox(height: 4),
+          GlassSurface(
+            radius: UiTokens.barRadius,
+            blurSigma: 24,
+            padding: EdgeInsets.fromLTRB(
+              12,
+              compact || portrait ? 6 : 10,
+              12,
+              compact || portrait ? 6 : 10,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _modeCarousel(state),
+                SizedBox(height: compact || portrait ? 4 : 10),
+                _shutterRow(state, compact: compact, portrait: portrait),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Viewfinder Lens set & profiles card.
+  ///
+  /// This is the same data as the sheet's shoot card, kept one tap away in the
+  /// viewfinder: mode switch, active profile and the lens circles. It replaces
+  /// the old standalone lens row and shoot-mode row instead of duplicating them.
+  Widget _shootCard(CameraState state) {
+    final lenses = state.lensSetLenses;
+    final profiles = state.shootProfiles;
+    final setMode = state.lensSetMode == 'set';
+    final editable = !state.isRecording;
+    // Switching the active lens stays available while recording in Lens set
+    // mode; membership edits and profile changes wait for the take to end.
+    final lensSwitchEnabled = editable || setMode;
+    final active = profiles.firstWhere(
+      (profile) => profile.id == state.activeShootProfile,
+      orElse: () => ShootProfile(id: '', name: 'Default', lensCount: 0),
+    );
+    final focalCounts = <String, int>{};
+    for (final lens in lenses) {
+      final focal = _lensShortLabel(lens);
+      focalCounts[focal] = (focalCounts[focal] ?? 0) + 1;
+    }
+    return GlassSurface(
+      key: UiKeys.shootCard,
+      radius: 18,
+      blurSigma: 18,
+      blurred: true,
+      padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+      child: Material(
+        color: Colors.transparent,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              key: UiKeys.shootMode,
+              children: [
+                _shootModeChip(
+                  key: UiKeys.shootSingle,
+                  label: 'Single',
+                  selected: !setMode,
+                  onTap: () => _host.setLensSetMode('single'),
+                ),
+                const SizedBox(width: 4),
+                _shootModeChip(
+                  key: UiKeys.shootSet,
+                  label: 'Lens set',
+                  selected: setMode,
+                  onTap: () => _host.setLensSetMode('set'),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    label:
+                        'shoot profile ${active.name}, ${active.lensCount} lenses',
+                    child: InkWell(
+                      key: UiKeys.shootCardToggle,
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: () => setState(
+                        () => _shootCardExpanded = !_shootCardExpanded,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 4,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.movie_filter_outlined,
+                              size: 13,
+                              color: UiTokens.cardShoot,
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                '${active.name} · ${active.lensCount}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: UiTokens.text,
+                                ),
+                              ),
+                            ),
+                            Icon(
+                              _shootCardExpanded
+                                  ? Icons.expand_less
+                                  : Icons.expand_more,
+                              size: 15,
+                              color: UiTokens.muted,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 2),
+            if (lenses.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Scan this device to discover lenses and 10-bit.',
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(fontSize: 10),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    TextButton(
+                      key: UiKeys.shootScan,
+                      onPressed: state.deviceReportRunning
+                          ? null
+                          : () => _host.runDeviceReport(),
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        minimumSize: const Size(0, 30),
+                      ),
+                      child: Text(
+                        state.deviceReportRunning ? 'Scanning…' : 'Scan device',
+                        style: const TextStyle(fontSize: 10),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else
+              SizedBox(
+                height: 38,
+                child: ListView.separated(
+                  key: UiKeys.lenses,
+                  scrollDirection: Axis.horizontal,
+                  itemCount: lenses.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 2),
+                  itemBuilder: (context, index) {
+                    final lens = lenses[index];
+                    final focal = _lensShortLabel(lens);
+                    final withFacing = (focalCounts[focal] ?? 0) > 1;
+                    final facing = switch (lens.facing) {
+                      'front' => 'F',
+                      'back' => 'B',
+                      _ => 'C',
+                    };
+                    final label = withFacing ? '$facing$focal' : focal;
+                    // While recording in Lens set mode, tapping switches the
+                    // active lens; outside a take it toggles membership.
+                    final switchLens = !setMode || state.isRecording;
+                    final highlighted = switchLens
+                        ? lens.id == state.cameraId
+                        : lens.selected;
+                    return ShootLensCircle(
+                      key: UiKeys.lens(lens.id),
+                      label: label,
+                      tooltip: lens.label,
+                      semanticLabel: switchLens
+                          ? 'switch to lens ${lens.label}'
+                          : 'shoot lens ${lens.label}',
+                      selected: highlighted,
+                      enabled: lensSwitchEnabled,
+                      size: 38,
+                      circleSize: 32,
+                      onTap: lensSwitchEnabled
+                          ? () => switchLens
+                                ? _host.selectLens(lens.id)
+                                : _host.setLensInSet(lens.id, !lens.selected)
+                          : null,
+                    );
+                  },
+                ),
+              ),
+            if (_shootCardExpanded) ...[
+              const SizedBox(height: 4),
+              Text(
+                setMode
+                    ? 'Lens set: tap a lens to include or exclude it. The shared '
+                          'recording mode follows the selected lenses.'
+                    : 'Single lens: tap a lens to switch the active camera.',
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(fontSize: 10),
+              ),
+              if (profiles.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (final profile in profiles)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: ChoiceChip(
+                            key: UiKeys.shootProfile(profile.id),
+                            visualDensity: VisualDensity.compact,
+                            materialTapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
+                            label: Text(
+                              '${profile.name} · ${profile.lensCount}',
+                              style: const TextStyle(fontSize: 10),
+                            ),
+                            selected: profile.id == state.activeShootProfile,
+                            onSelected: editable
+                                ? (_) => _host.applyShootProfile(profile.id)
+                                : null,
+                            selectedColor: UiTokens.accent.withValues(
+                              alpha: 0.25,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ],
         ),
-      ],
+      ),
     );
   }
 
@@ -714,37 +1095,6 @@ class _CaptureScreenState extends State<CaptureScreen>
     );
   }
 
-  Widget _shootModeRow(CameraState state) {
-    return Row(
-      key: UiKeys.shootMode,
-      children: [
-        _shootModeChip(
-          key: UiKeys.shootSingle,
-          label: 'Single lens',
-          selected: state.lensSetMode != 'set',
-          onTap: () => _host.setLensSetMode('single'),
-        ),
-        const SizedBox(width: 6),
-        _shootModeChip(
-          key: UiKeys.shootSet,
-          label: 'Lens set',
-          selected: state.lensSetMode == 'set',
-          onTap: () => _host.setLensSetMode('set'),
-        ),
-        const Spacer(),
-        Text(
-          state.isRecording ? 'RECORDING' : 'READY',
-          style: TextStyle(
-            fontSize: 9,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.8,
-            color: state.isRecording ? UiTokens.danger : UiTokens.muted,
-          ),
-        ),
-      ],
-    );
-  }
-
   Widget _shootModeChip({
     required Key key,
     required String label,
@@ -761,7 +1111,7 @@ class _CaptureScreenState extends State<CaptureScreen>
         tint: selected
             ? UiTokens.accent.withValues(alpha: 0.92)
             : UiTokens.glassTint,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         child: Text(
           label,
           style: TextStyle(
@@ -1020,145 +1370,6 @@ class _CaptureScreenState extends State<CaptureScreen>
     );
   }
 
-  /// Centered lens switcher for the viewfinder.
-  ///
-  /// Back lenses are one row; front lenses are a separate row above with a
-  /// different accent so the facing is obvious. Every chip is a direct
-  /// `selectLens` call, including probe-openable hidden lenses.
-  Widget _lensSwitcher(CameraState state) {
-    // Eligibility (including the macro policy) belongs to the bridge/probe.
-    final all = state.lensSetLenses;
-    final back = all.where((lens) => lens.facing == 'back').toList()
-      ..sort((a, b) => _lensFocalMm(a).compareTo(_lensFocalMm(b)));
-    final front = all.where((lens) => lens.facing == 'front').toList()
-      ..sort((a, b) => _lensFocalMm(a).compareTo(_lensFocalMm(b)));
-    if (back.length + front.length < 2 ||
-        (back.length <= 1 && front.length <= 1)) {
-      return const SizedBox.shrink();
-    }
-
-    var activeId = state.cameraId;
-    if (!all.any((lens) => lens.id == activeId) &&
-        state.activePhysicalCameraId != null) {
-      activeId = state.activePhysicalCameraId!;
-    }
-    if (!all.any((lens) => lens.id == activeId)) {
-      LensSetLens? fallback;
-      for (final lens in [...back, ...front]) {
-        if (lens.role == 'default') {
-          fallback = lens;
-          break;
-        }
-      }
-      fallback ??= back.isNotEmpty
-          ? back.first
-          : front.isNotEmpty
-          ? front.first
-          : null;
-      if (fallback != null) activeId = fallback.id;
-    }
-    final enabled = !state.isRecording || state.lensSetMode == 'set';
-    final portrait = MediaQuery.orientationOf(context) == Orientation.portrait;
-    final ordered = [...front, ...back];
-    if (portrait) {
-      // One horizontal strip keeps the portrait chrome short enough for a
-      // full-width 16:9 frame above it.
-      return SizedBox(
-        key: UiKeys.lenses,
-        height: 30,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          itemCount: ordered.length,
-          separatorBuilder: (_, _) => const SizedBox(width: 4),
-          itemBuilder: (context, index) {
-            final lens = ordered[index];
-            return _lensChip(
-              lens,
-              active: lens.id == activeId,
-              front: lens.facing == 'front',
-              enabled: enabled,
-            );
-          },
-        ),
-      );
-    }
-
-    return Column(
-      key: UiKeys.lenses,
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (front.isNotEmpty)
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 4,
-            runSpacing: 4,
-            children: [
-              for (final lens in front)
-                _lensChip(
-                  lens,
-                  active: lens.id == activeId,
-                  front: true,
-                  enabled: enabled,
-                ),
-            ],
-          ),
-        if (front.isNotEmpty && back.isNotEmpty) const SizedBox(height: 4),
-        if (back.isNotEmpty)
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 4,
-            runSpacing: 4,
-            children: [
-              for (final lens in back)
-                _lensChip(
-                  lens,
-                  active: lens.id == activeId,
-                  front: false,
-                  enabled: enabled,
-                ),
-            ],
-          ),
-      ],
-    );
-  }
-
-  Widget _lensChip(
-    LensSetLens lens, {
-    required bool active,
-    required bool front,
-    required bool enabled,
-  }) {
-    final accent = front ? UiTokens.info : UiTokens.accent;
-    final label = '${front ? 'F ' : ''}${_lensShortLabel(lens)}';
-    final tooltip = front
-        ? 'Front camera ${_lensShortLabel(lens)}'
-        : 'Back lens ${_lensShortLabel(lens)}';
-    final foreground = active ? UiTokens.onAccent : UiTokens.muted;
-    return Semantics(
-      button: true,
-      selected: active,
-      enabled: enabled,
-      label: tooltip,
-      child: GlassPill(
-        key: UiKeys.lens(lens.id),
-        onTap: enabled ? () => _host.selectLens(lens.id) : null,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        tint: active ? accent.withValues(alpha: 0.95) : UiTokens.glassTint,
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 10,
-            fontWeight: FontWeight.w700,
-            color: enabled
-                ? (active ? foreground : UiTokens.text)
-                : UiTokens.muted.withValues(alpha: 0.5),
-          ),
-        ),
-      ),
-    );
-  }
-
   String _lensShortLabel(LensSetLens lens) {
     final match = RegExp(r'(\d+)mm').firstMatch(lens.label);
     if (match != null) return '${match.group(1)}mm';
@@ -1169,11 +1380,6 @@ class _CaptureScreenState extends State<CaptureScreen>
       MediaQuery.orientationOf(context) == Orientation.portrait
       ? Alignment.topCenter
       : Alignment.centerLeft;
-
-  int _lensFocalMm(LensSetLens lens) {
-    final match = RegExp(r'(\d+)mm').firstMatch(lens.label);
-    return int.tryParse(match?.group(1) ?? '') ?? 999;
-  }
 
   String? _otherFacingCamera(CameraState state) {
     final current = _facingOf(state, state.cameraId);
@@ -1304,46 +1510,52 @@ class _CaptureScreenState extends State<CaptureScreen>
     required (double, double) Function(Offset) normalize,
     required Widget texture,
   }) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapUp: (details) {
-        final (x, y) = normalize(details.localPosition);
-        _focusAt(x, y, turns, details.localPosition);
-      },
-      onScaleStart: (_) => _scaleStartZoom = state.zoomRatio,
-      onScaleUpdate: (details) {
-        if (details.pointerCount < 2) return;
-        final zoom = (_scaleStartZoom * details.scale)
-            .clamp(state.zoomMin, state.zoomMax)
-            .toDouble();
-        _host.setZoom(zoom);
-      },
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          FittedBox(
-            fit: BoxFit.contain,
-            clipBehavior: Clip.hardEdge,
-            child: texture,
-          ),
-          if (_showGuides)
-            IgnorePointer(child: CustomPaint(painter: GuidesPainter())),
-          if (_focusReticle != null)
-            Positioned(
-              left: _focusReticle!.dx - 16,
-              top: _focusReticle!.dy - 16,
-              child: IgnorePointer(
-                child: Container(
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: UiTokens.accent, width: 1.5),
+    // Raw pointer tracking is deliberate: the scale recognizer owns one- and
+    // two-finger drags for zoom, so a swipe-up shortcut cannot rely on winning
+    // the gesture arena. [SwipeUpDetector] sees every pointer regardless.
+    return SwipeUpDetector(
+      onSwipeUp: _openControls,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapUp: (details) {
+          final (x, y) = normalize(details.localPosition);
+          _focusAt(x, y, turns, details.localPosition);
+        },
+        onScaleStart: (_) => _scaleStartZoom = state.zoomRatio,
+        onScaleUpdate: (details) {
+          if (details.pointerCount < 2) return;
+          final zoom = (_scaleStartZoom * details.scale)
+              .clamp(state.zoomMin, state.zoomMax)
+              .toDouble();
+          _host.setZoom(zoom);
+        },
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            FittedBox(
+              fit: BoxFit.contain,
+              clipBehavior: Clip.hardEdge,
+              child: texture,
+            ),
+            if (_showGuides)
+              IgnorePointer(child: CustomPaint(painter: GuidesPainter())),
+            if (_focusReticle != null)
+              Positioned(
+                left: _focusReticle!.dx - 16,
+                top: _focusReticle!.dy - 16,
+                child: IgnorePointer(
+                  child: Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: UiTokens.accent, width: 1.5),
+                    ),
                   ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

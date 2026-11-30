@@ -18,8 +18,8 @@ class DeviceReportService(private val context: Context) {
     /** Debug path used by the `run_probe` launch extra; bypasses opt-in. */
     fun runAndPersist(): File = repository.runReport(requireOptIn = false).latest
 
-    /** User path: requires the opt-in preference and archives the summary. */
-    fun runOptedInReport(): DeviceReportResult = repository.runReport(requireOptIn = true)
+    /** User path: writes the newest report and archives when opt-in is on. */
+    fun runOptedInReport(): DeviceReportResult = repository.runReport(requireOptIn = false)
 
     companion object {
         const val FILE_NAME = DeviceDatabaseRepository.LATEST_REPORT_NAME

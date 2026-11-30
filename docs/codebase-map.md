@@ -167,6 +167,10 @@ on camera change`
   regenerating, and strip trailing whitespace in the Kotlin callbacks.
 - **Audio API:** `listAudioInputs`, `setAudioInput`, `setAudioGain`,
   `refreshAudioInputs`; meter snapshots arrive via `onAudio` (ADR 0028).
+- **Device report API:** `runDeviceReport`, `dismissDeviceReportPrompt`,
+  `shareDeviceReport`; state carries `deviceReportReady`, `deviceReportAtMs`
+  and `deviceReportPromptDismissed`. The newest report is local setup; opt-in
+  only controls archived history.
 - **Probe JSON:** schema 1.12.0, `docs/probe-schema.md`.
 - **Media API:** `listMediaClips`, `mediaStorageInfo`, `mediaClipThumbnail`,
   `deleteMediaClip`, `shareMediaClip` in `pigeon/slatecam.dart`; MediaStore

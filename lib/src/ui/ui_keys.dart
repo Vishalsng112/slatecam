@@ -32,10 +32,18 @@ abstract final class UiKeys {
   static const lenses = Key('capture.lenses');
   static const shootSingle = Key('capture.shoot.single');
   static const shootSet = Key('capture.shoot.set');
+  static const shootCard = Key('capture.shoot.card');
+  static const shootCardToggle = Key('capture.shoot.card.toggle');
+  static const shootScan = Key('capture.shoot.scan');
+  static const reportPrompt = Key('capture.report.prompt');
+  static const reportPromptScan = Key('capture.report.prompt.scan');
+  static const reportPromptSkip = Key('capture.report.prompt.skip');
+  static const reportScan = Key('capture.report.scan');
 
   static Key lens(String id) => ValueKey('capture.lens.$id');
   static Key recordingMode(String id) => ValueKey('capture.mode.$id');
   static Key readout(String id) => ValueKey('capture.readout.$id');
+  static Key shootProfile(String id) => ValueKey('capture.shoot.profile.$id');
 
   // Control sheet.
   static const sheet = Key('deck');
@@ -49,4 +57,7 @@ abstract final class UiKeys {
   static Key lensCircle(String id) => ValueKey('deck.lens.$id');
   static const modePrevious = Key('deck.mode.previous');
   static const modeNext = Key('deck.mode.next');
+  static const reportRun = Key('deck.report.run');
+  static const reportExport = Key('deck.report.export');
+  static const reportReload = Key('deck.report.reload');
 }

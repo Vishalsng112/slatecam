@@ -140,8 +140,9 @@ If a control is missing or disabled, the app shows the reason on screen.
 
 - The app has no account, ads, analytics or tracking SDKs.
 - The camera and recordings work fully offline.
-- Device reports are opt-in, generated on the device, and shown as JSON before
-  you decide to share them.
+- Device scans run locally so the app can verify camera capabilities. Report
+  history is opt-in, and exporting `probe.json` only happens when you tap
+  **Export** and choose an app in the system share sheet.
 - Clips live in the system gallery under `Movies/SlateCam`; nothing is uploaded.
 - The project website uses a cookieless aggregate counter for visits and
   download clicks (no cookies, no fingerprints, no personal data); see
@@ -153,8 +154,8 @@ If a control is missing or disabled, the app shows the reason on screen.
 - **Bugs:** [open an issue](https://github.com/Vishalsng112/slatecam/issues) and
   include your device model, Android version and what the app reported. For
   camera problems, a device report helps a lot.
-- **Device reports:** use the in-app **Device report** screen, or attach
-  `probe.json` to an issue.
+- **Device reports:** run the in-app device scan, then use **Export** in the
+  Device card to attach `probe.json` to an issue.
 
 ## Licence and credits
 

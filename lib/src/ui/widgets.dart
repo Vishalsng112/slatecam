@@ -55,10 +55,7 @@ class GlassSurface extends StatelessWidget {
                 colors: [
                   Color.alphaBlend(UiTokens.glassHighlight, tint),
                   tint,
-                  Color.alphaBlend(
-                    Colors.black.withValues(alpha: 0.12),
-                    tint,
-                  ),
+                  Color.alphaBlend(Colors.black.withValues(alpha: 0.12), tint),
                 ],
                 stops: const [0, 0.55, 1],
               ),
@@ -222,40 +219,207 @@ class DeckCard extends StatelessWidget {
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(UiTokens.radius),
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Container(width: 3, color: accent.withValues(alpha: 0.75)),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+          // A positioned stripe avoids IntrinsicHeight, which mis-measures
+          // Material buttons/switch tiles and produced a 5 lp overflow in the
+          // Device card while the card was already inside an unbounded list.
+          child: Stack(
+            children: [
+              Positioned(
+                left: 0,
+                top: 0,
+                bottom: 0,
+                width: 3,
+                child: ColoredBox(color: accent.withValues(alpha: 0.75)),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(13, 10, 10, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
                       children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                title.toUpperCase(),
-                                style: titleStyle,
-                              ),
-                            ),
-                            ?trailing,
-                          ],
+                        Expanded(
+                          child: Text(title.toUpperCase(), style: titleStyle),
                         ),
-                        const SizedBox(height: 8),
-                        child,
+                        ?trailing,
                       ],
+                    ),
+                    const SizedBox(height: 8),
+                    child,
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Focal-length lens circle shared by the Controls sheet shoot card and the
+/// viewfinder shoot card. A single implementation keeps the tap, selection and
+/// accessibility behaviour identical in both places.
+class ShootLensCircle extends StatelessWidget {
+  const ShootLensCircle({
+    super.key,
+    required this.label,
+    required this.tooltip,
+    required this.selected,
+    this.semanticLabel,
+    this.enabled = true,
+    this.onTap,
+    this.size = 50,
+    this.circleSize = 42,
+    this.accent = UiTokens.accent,
+  });
+
+  final String label;
+  final String tooltip;
+  final bool selected;
+  final String? semanticLabel;
+  final bool enabled;
+  final VoidCallback? onTap;
+  final double size;
+  final double circleSize;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      enabled: enabled,
+      label: semanticLabel ?? tooltip,
+      child: Tooltip(
+        message: tooltip,
+        child: Material(
+          color: Colors.transparent,
+          shape: const CircleBorder(),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: enabled ? onTap : null,
+            child: SizedBox(
+              width: size,
+              height: size,
+              child: Center(
+                child: Container(
+                  width: circleSize,
+                  height: circleSize,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: selected ? accent : UiTokens.surfaceRaised,
+                    border: Border.all(
+                      color: selected ? accent : UiTokens.border,
+                    ),
+                  ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 10,
+                        height: 1.05,
+                        fontWeight: FontWeight.w800,
+                        color: selected
+                            ? UiTokens.background
+                            : enabled
+                            ? UiTokens.text
+                            : UiTokens.muted.withValues(alpha: 0.5),
+                      ),
                     ),
                   ),
                 ),
-              ],
+              ),
             ),
           ),
         ),
       ),
     );
+  }
+}
+
+/// Detects a one-finger upward swipe without entering the gesture arena.
+///
+/// The viewfinder already uses a scale recognizer for pinch zoom, and the shoot
+/// card contains horizontal lists; both can win a vertical drag before a plain
+/// `GestureDetector` sees it. A raw pointer listener receives the swipe anyway,
+/// so the Controls sheet opens reliably from either surface.
+class SwipeUpDetector extends StatefulWidget {
+  const SwipeUpDetector({
+    super.key,
+    required this.child,
+    required this.onSwipeUp,
+    this.minDistance = 60,
+    this.enabled = true,
+  });
+
+  final Widget child;
+  final VoidCallback onSwipeUp;
+
+  /// Vertical distance in logical pixels before the swipe counts.
+  final double minDistance;
+  final bool enabled;
+
+  @override
+  State<SwipeUpDetector> createState() => _SwipeUpDetectorState();
+}
+
+class _SwipeUpDetectorState extends State<SwipeUpDetector> {
+  int? _pointer;
+  Offset? _start;
+  double _dx = 0;
+  double _dy = 0;
+  bool _multi = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: _down,
+      onPointerMove: _move,
+      onPointerUp: _end,
+      onPointerCancel: _end,
+      child: widget.child,
+    );
+  }
+
+  void _down(PointerDownEvent event) {
+    if (_pointer != null) {
+      _multi = true;
+      return;
+    }
+    _pointer = event.pointer;
+    _start = event.position;
+    _dx = 0;
+    _dy = 0;
+    _multi = false;
+  }
+
+  void _move(PointerMoveEvent event) {
+    if (event.pointer != _pointer) return;
+    final start = _start;
+    if (start == null) return;
+    _dx = event.position.dx - start.dx;
+    _dy = event.position.dy - start.dy;
+  }
+
+  void _end(PointerEvent event) {
+    if (event.pointer != _pointer) return;
+    final dy = _dy;
+    final dx = _dx;
+    final multi = _multi;
+    _pointer = null;
+    _start = null;
+    _multi = false;
+    _dx = 0;
+    _dy = 0;
+    if (!widget.enabled || multi) return;
+    if (dy < -widget.minDistance && dy.abs() > dx.abs() * 1.2) {
+      widget.onSwipeUp();
+    }
   }
 }
 

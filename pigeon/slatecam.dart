@@ -357,6 +357,9 @@ class CameraState {
     required this.deviceDatabaseVersion,
     required this.deviceReportOptIn,
     required this.deviceReportRunning,
+    required this.deviceReportReady,
+    this.deviceReportAtMs,
+    required this.deviceReportPromptDismissed,
     required this.deviceReportPath,
     required this.deviceReportError,
     required this.audioInputs,
@@ -523,6 +526,15 @@ class CameraState {
   int deviceDatabaseVersion;
   bool deviceReportOptIn;
   bool deviceReportRunning;
+
+  /// True when a local probe report exists for this device.
+  bool deviceReportReady;
+
+  /// Latest probe report time on disk, or null when the device was never probed.
+  int? deviceReportAtMs;
+
+  /// True after the one-time first-run scan prompt was skipped.
+  bool deviceReportPromptDismissed;
   String? deviceReportPath;
   String? deviceReportError;
   /// Selectable inputs, including a synthetic `default` entry.
@@ -756,11 +768,20 @@ abstract class SlateCamHostApi {
   /// Selects one stabilisation mode: off | ois | eis | gyro.
   void setStabilizationMode(String mode);
 
-  /// Opt-in for persisted device reports. Off by default.
+  /// Opt-in for persisted/exported device report history. Off by default.
+  /// Running the local probe does not require it; the newest report is always
+  /// kept on device for capability gating.
   void setDeviceReportOptIn(bool enabled);
 
-  /// Runs the prober on a background thread, closing preview first.
+  /// Runs the prober on a background thread, closing preview first. Allowed
+  /// without opt-in; opt-in only controls archived report history.
   void runDeviceReport();
+
+  /// Marks the one-time first-run scan prompt as skipped.
+  void dismissDeviceReportPrompt();
+
+  /// Opens the system share sheet for the latest probe report.
+  bool shareDeviceReport();
 
   /// Reloads the bundled + user device database and reapplies calibration/quirks.
   void reloadDeviceDatabase();

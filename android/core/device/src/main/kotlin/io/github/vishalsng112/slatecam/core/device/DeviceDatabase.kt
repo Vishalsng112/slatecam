@@ -272,8 +272,12 @@ data class DeviceDatabaseSnapshot(
     val quirks: List<QuirkEntry>,
     val calibration: CalibrationEntry?,
     val reportOptIn: Boolean,
+    /** True after the first-run scan prompt was skipped. */
+    val reportPromptDismissed: Boolean = false,
     val lastReportPath: String?,
     val lastReportAtMs: Long?,
+    /** Probe file timestamp, independent of opt-in archiving. */
+    val latestReportAtMs: Long? = null,
     /** Latest probe summary on disk, or null when the device was never probed. */
     val probeReport: ProbeReport? = null,
 ) {

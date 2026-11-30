@@ -66,10 +66,11 @@ bottom capture bar; the full control surface is a translucent bottom sheet.
 │                                 │
 │                                 │
 │                         ┃ zoom  │
-│ [F 24mm]                ┃ rail  │
-│ [16mm][25mm]          [Controls]│
+│ ┌──────────────────────┐┃ rail  │
+│ │[Single][Lens set]  ▲ │┃       │  shoot card
+│ │ (16mm)(25mm)(F24mm)  │[Controls]
+│ └──────────────────────┘        │
 │ ┌─────────────────────────────┐ │
-│ │ [Single lens][Lens set]  READY│ │
 │ │ [4K 16:9·24][4K 4:3·24] ... │ │
 │ │  (gallery)   (record)  (flip)│ │
 │ └─────────────────────────────┘ │
@@ -79,9 +80,9 @@ bottom capture bar; the full control surface is a translucent bottom sheet.
 ### Landscape
 
 Same widgets, one row shorter. The capture bar is centred (`maxWidth: 640`) so
-it stays thumb-reachable on tablets. The shoot-mode row moves into the sheet
-header when the viewport height is under 520 lp; the mode carousel and shutter
-row remain visible.
+it stays thumb-reachable on tablets. The shoot card sits above it with the same
+mode switch, profile and lens circles; the mode carousel and shutter row remain
+visible.
 
 ### Regions
 
@@ -94,18 +95,24 @@ row remain visible.
    Guides and the focus reticle render here.
 4. **Monitor cards** — histogram and waveform appear at the top-left below the
    readouts while enabled. They are translucent, no blur.
-5. **Lens row** — one chip per exposed lens, front facing first. The active lens
-   is a solid accent chip. Disabled while recording unless the shoot mode is
-   Lens set.
-6. **Controls pill** — opens the translucent Controls sheet.
+5. **Shoot card** — one translucent card above the capture bar with the
+   Single / Lens set switch, the active profile name and the lens circles. It
+   replaces the old standalone lens row and shoot-mode row, so lens choice stays
+   one tap away without opening the sheet. Tap the profile label to expand the
+   profile chips and the lens-set hint. The facing letter is prefixed when two
+   lenses share a focal length.
+6. **Controls pill** — opens the translucent Controls sheet. Swiping up on the
+   viewfinder, the shoot card or the capture bar does the same; swiping down on
+   the sheet, its header, the exposed viewfinder above it, or the card list at
+   its top closes it.
 7. **Capture bar** — translucent Material surface with:
-   - Single lens / Lens set segmented chips (hidden on short landscape).
    - Recording-mode carousel. One chip per enabled resolution/aspect/rate
      family; the active variant (SDR/HLG, codec, depth) is preserved when the
      family is chosen.
    - Gallery, record/stop and camera-flip actions. Record is 74 lp (64 lp on
      short screens) with a white ring and a red core; recording swaps the core
-     for a rounded stop square.
+     for a rounded stop square. Shoot mode and profile live in the shoot card
+     above, not in the bar.
 8. **Zoom rail** — a compact vertical glass pill on the right edge: maximum at
    the top, minimum at the bottom, lens-switch ticks, and the current ratio in
    the thumb. It clears the top cluster and the capture bar.
@@ -116,7 +123,7 @@ row remain visible.
     to close), compact header with record, shoot mode, lens circles, gallery and
     close, then the scrollable cards. The sheet has no tint, no backdrop blur
     and no barrier dim: the live image is visible through every card. The
-    capture bar, lens row, zoom rail and bottom scrim are hidden while it is
+    capture bar, shoot card, zoom rail and bottom scrim are hidden while it is
     open so only one control surface is visible. Cards use hairlines, text
     shadows and dark slider tracks for legibility instead of a panel fill.
 
@@ -124,8 +131,8 @@ row remain visible.
 
 | Constraint | Behaviour |
 |---|---|
-| Portrait phone | Viewfinder is anchored to the top just below the status bar, with the top readouts floating over it and a 132 lp compact bottom band (single-line lens row and capture bar, shoot mode in the sheet header); full-width 16:9 and 4:3; sheet at 68 % |
-| Landscape phone (`height < 520 lp`) | Viewfinder is anchored to the left edge; the right letterbox carries the zoom rail and top-right tools; capture bar centred at 640 lp; shoot-mode row hidden; record 64 lp |
+| Portrait phone | Viewfinder is anchored to the top just below the status bar, with the top readouts floating over it and a 196 lp bottom band (shoot card and capture bar); full-width 16:9 and 4:3; sheet at 68 % |
+| Landscape phone (`height < 520 lp`) | Viewfinder is anchored to the left edge; the right letterbox carries the zoom rail and top-right tools; capture bar centred at 640 lp; shoot card above it; record 64 lp |
 | Tablet / wide (`width >= 720 lp`) | Sheet cards in three columns; capture bar stays 640 lp |
 | Narrow sheet (`width < 520 lp`) | Cards stack in one column |
 
@@ -134,8 +141,10 @@ the remaining rectangle with `BoxFit.contain`, so a 16:9 recording shown as the
 9:16 portrait frame is a centred strip and a 4:3 frame is full width. The red
 recording border is drawn inside the same rectangle, not around the full screen.
 
-The capture bar never hides the record button. The sheet can always be closed
-with the chevron, the system back gesture, or a downward flick on the handle.
+The capture bar never hides the record button. The sheet opens with a swipe up
+from the viewfinder, the shoot card or the capture bar, and can always be closed
+with the chevron, the system back gesture, a downward flick on the handle or a
+downward pull on the header/card list.
 
 ### Controls sheet header (fixed)
 
@@ -226,6 +235,20 @@ section-colour stripe.
 - Inputs are live-enumerated and hotplug-aware; only real capture routes are
   offered. The source line names `unprocessed`, `camcorder` or `mic`.
 
+### 4.7 First-run device scan
+
+- After camera permission succeeds and the viewfinder opens on a device with no
+  report, a one-time **Prepare this device** dialog explains the local scan,
+  the approximate duration and the brief camera interruption.
+- **Scan device** runs the prober with a full-screen progress view; **Skip for
+  now** is remembered so the dialog does not return on every launch.
+- The scan stores the newest report locally without opt-in. The opt-in switch
+  only keeps archived report history for export.
+- The viewfinder shoot card shows **Scan device** directly while no lenses are
+  known, so the setup remains reachable after Skip.
+- Completion shows a toast with the discovered lens count; errors stay visible
+  in the Device card and as a dismissible snackbar.
+
 ## 5. Element inventory
 
 ### 5.1 Top cluster
@@ -246,17 +269,19 @@ section-colour stripe.
 | Audio meters | Audio card: post-gain, post-limiter peak/RMS, peak hold, clip latch | Current |
 | GPS/timecode | not implemented | Future |
 
-### 5.2 Capture bar
+### 5.2 Capture bar and shoot card
 
 | Element | Behaviour | Status |
 |---|---|---|
 | Record / stop | `startRecording` / `stopRecording` | Current |
 | Gallery | opens the MediaStore clip library | Current |
 | Camera flip | switches to the opposite facing | Current |
-| Lens chips | `selectLens` per exposed lens | Current |
-| Single / Lens set | `setLensSetMode` (sheet header on short screens) | Current |
+| Shoot card | viewfinder card above the capture bar: mode, profile and lens circles | **Current** |
+| Lens chips | `selectLens` per exposed lens (switch) or `setLensInSet` (lens set membership) | Current |
+| Single / Lens set | `setLensSetMode` in the shoot card and the sheet header | Current |
+| Shoot profiles | `applyShootProfile` from the expanded shoot card / sheet card | Current |
 | Mode carousel | `selectRecordingMode` per enabled family | Current |
-| Controls pill | opens the Controls sheet | Current |
+| Controls pill | opens the Controls sheet; swipe up also opens | Current |
 | ISO / shutter / WB readouts | open the Controls sheet | Current |
 | Photo shutter | not in native API | Future |
 | Zoom / lens selector | vertical log-scale zoom rail: min/max labels, lens-switch ticks, thumb readout; tap or drag anywhere | **Current** (`ZoomPlugin`) |
@@ -301,10 +326,12 @@ the encoder's default rate control because setting an explicit mode forces an
 8-bit Main stream on tested MediaTek encoders.
 
 The lens set lists lenses as focal-length circles (`16mm`, `25mm`, `26mm`).
+The same circles appear in the viewfinder shoot card and in the Controls sheet.
 In **Single lens** mode, tapping a circle switches the active lens (including a
 probe-openable hidden lens); the active circle is amber. In **Lens set** mode,
 tapping a circle includes or excludes that lens from the set; the facing letter
-is prefixed only when two lenses share a focal length.
+is prefixed only when two lenses share a focal length. While recording in Lens
+set mode the card switches the active lens instead of editing membership.
 
 ### 5.3.1 Viewfinder gestures
 
@@ -312,7 +339,9 @@ is prefixed only when two lenses share a focal length.
 |---|---|
 | Tap on the image | Focus at that point; shows a 32 lp reticle for ~900 ms |
 | Pinch with two fingers | Zoom between the camera's `zoomMin` and `zoomMax` |
-| Drag with one finger | No camera action |
+| Swipe up on the image | Opens the Controls sheet |
+| Swipe up on the shoot card or capture bar | Opens the Controls sheet |
+| Swipe down on the sheet or the exposed viewfinder above it | Closes the Controls sheet |
 
 The gesture area is the active image (the AspectRatio box), not the black bars,
 HUD or console. In hardware AF modes the tap sets `CONTROL_AF_REGIONS` and sends a
@@ -389,13 +418,14 @@ The same widgets serve both orientations; nothing is duplicated per layout.
   from the bottom at 74 % height.
 - **Portrait:** the viewfinder is anchored to the top, just below the status
   bar, so the image starts at the top of the screen. The top readouts float over
-  it and a 132 lp compact bottom band holds the lens row and capture bar; the
-  shoot-mode chips live in the sheet header. The capture bar is full-width and
-  the Controls sheet opens at 68 %. The viewfinder never crops: 16:9 fills the
-  full width as a 9:16 frame and 4:3 fills the width as a 3:4 frame; each is
-  fitted to the available height, with 4:3 leaving a lower black gap. The
-  bottom chrome uses a single-line lens row, a 30 lp mode carousel and a 58 lp
-  record button to keep the 16:9 frame full-width. The red recording border wraps that
+  it and a 196 lp bottom band holds the shoot card and capture bar; the
+  Single / Lens set switch is in the card and the sheet header. The capture bar
+  is full-width and the Controls sheet opens at 68 %. The viewfinder never
+  crops: 16:9 fills the full width as a 9:16 frame and 4:3 fills the width as a
+  3:4 frame; each is fitted to the available height, with 4:3 leaving a lower
+  black gap. The bottom chrome uses a single-line lens row inside the shoot
+  card, a 30 lp mode carousel and a 58 lp record button to keep the 16:9 frame
+  full-width. The red recording border wraps that
   exact frame (all four corners). Portrait offers
   `9:16` (vertical video, effective `1080×1920`) and `4:3` (sensor open gate,
   stays `1440×1080` and is letterboxed). Landscape offers `16:9` and `4:3`.
@@ -538,7 +568,7 @@ letterboxed.
 | RAW / DNG burst | Camera2 still capture not implemented | Future |
 | Photo mode | not implemented | Future |
 
-### 5.9 Device tab
+### 5.9 Device card
 
 | Element | Native source | Status |
 |---|---|---|
@@ -546,12 +576,24 @@ letterboxed.
 | Database version | `deviceDatabaseVersion` | Current |
 | Calibration status/source | `deviceCalibrationActive`, `deviceCalibrationSource` | Current |
 | Applied quirks | `deviceQuirks` | Current |
-| Opt-in reports | `setDeviceReportOptIn` | Current |
-| Run device report | `runDeviceReport` | Current |
+| Report status (`ready · 2d ago` / `not scanned`) | `deviceReportReady`, `deviceReportAtMs` | Current |
+| First-run scan prompt (Scan / Skip, remembered) | `runDeviceReport`, `dismissDeviceReportPrompt` | Current |
+| Run / scan again | `runDeviceReport` (no opt-in needed) | Current |
+| Export report | `shareDeviceReport` → Android share sheet | Current |
+| Keep report history (archive only) | `setDeviceReportOptIn` | Current |
 | Reload database | `reloadDeviceDatabase` | Current |
 | Last report path / error | `deviceReportPath`, `deviceReportError` | Current |
-| Report upload / share | no network client | Future |
+| Report upload / share | system share sheet only; no network client | Current |
 | Quirk editor | database is reviewed JSON | Future |
+
+A device with no report shows a one-time **Prepare this device** dialog after the
+camera opens: Scan device or Skip for now. The choice is persisted natively.
+The scan runs locally with the camera briefly closed and always stores the
+newest `probe.json`; the **Keep report history** switch only controls archived
+copies and is not required to scan. Export copies the latest report to a
+temporary share directory and opens the system share sheet. Skipping leaves the
+shoot card with a direct **Scan device** action and the 10-bit lens gating
+reason.
 
 ### 5.10 Future AI tab
 
@@ -599,7 +641,13 @@ they are the preferred selector for widget tests and AI traversal.
 | `capture.rotate` / `capture.vf-quality` | Orientation / viewfinder-quality menu |
 | `capture.lens.<cameraId>` | Lens chip |
 | `capture.lens` | Lens chip row |
-| `capture.shoot` / `.shoot.single` / `.shoot.set` | Shoot-mode row and chips |
+| `capture.shoot` / `.shoot.single` / `.shoot.set` | Shoot-mode row and chips in the card |
+| `capture.shoot.card` | Viewfinder shoot card |
+| `capture.shoot.card.toggle` | Expand/collapse the profile chips |
+| `capture.shoot.profile.<id>` | Shoot profile chip inside the expanded card |
+| `capture.shoot.scan` | Scan-device action in an unscanned shoot card |
+| `capture.report.prompt` / `.prompt.scan` / `.prompt.skip` | First-run scan dialog |
+| `capture.report.scan` | Full-screen scan progress overlay |
 | `capture.mode.<resolution>-<aspect>-<fps>` | Mode-carousel family chip |
 | `capture.record` / `capture.gallery` / `capture.flip` | Shutter row |
 | `capture.controls` | Open Controls sheet |
@@ -611,6 +659,7 @@ they are the preferred selector for widget tests and AI traversal.
 | `deck.chip.<group>.<value>` | Choice chip inside a card |
 | `deck.lens.<cameraId>` | Header lens circle |
 | `deck.mode.previous` / `.next` | Mode stepper |
+| `deck.report.run` / `.export` / `.reload` | Device report scan, export and DB reload |
 
 Every button also carries a `Semantics(button: true, label: …)` label; selected
 chips expose `selected: true`.
@@ -618,9 +667,14 @@ chips expose `selected: true`.
 ## 6. Interaction rules
 
 - Tapping a top readout opens the Controls sheet.
-- Tapping the Controls pill or swiping up from the capture bar opens the sheet;
-  the record button never moves. Drag the grip down, use the chevron or the
-  system back gesture to close it.
+- Swiping up on the viewfinder, the shoot card or the capture bar opens the
+  sheet; swiping down on the sheet, its handle, the exposed viewfinder above it,
+  or the card list at its top closes it. Tapping the exposed viewfinder also
+  closes it. The record button never moves.
+- The shoot card shows the Single / Lens set mode, the active shoot profile and
+  every exposed lens. Tap the profile label to expand the profile chips and the
+  lens-set hint. In Single lens mode a lens tap switches the active camera; in
+  Lens set mode it includes or excludes the lens.
 - The sheet stays live while recording; its header record button and the bottom
   capture bar are the same command.
 - Sliders preview their value immediately and send the native command on release.
@@ -689,8 +743,8 @@ The final implementation is:
 
 - a full-bleed preview in portrait and landscape;
 - a compact top cluster (format, readouts, rotation, viewfinder quality);
-- a translucent bottom capture bar with lens row, shoot mode, mode carousel,
-  gallery, record and camera flip;
+- a translucent bottom capture bar with the shoot card (lens set & profiles,
+  lens circles), mode carousel, gallery, record and camera flip;
 - one translucent Controls sheet holding the recording-mode, lens-set,
   exposure, audio, picture-profile, monitoring, focus, processing, last-clip and
   device cards;
