@@ -5,8 +5,16 @@ the owner of each concern and the contracts between modules.
 
 ## Documentation roles (avoid duplicates)
 
+Every Markdown file is classified in [`registry/docs.json`](registry/docs.json)
+as **state** (describes the present, edit in place), **log** (chronological,
+append-only, never authoritative) or **other** (templates). ADRs are decisions:
+immutable once accepted. `docs/generated/` is rendered output.
+
 | File | Owns | Do not put here |
 |---|---|---|
+| [`README.md`](README.md) | Front door: task → document, doc kinds, reading paths | Content owned elsewhere |
+| [`glossary.md`](glossary.md) | One canonical name per concept | Definitions of behaviour |
+| [`dropped.md`](dropped.md) | Approaches already rejected, with authority | Postponed work (that is `backlog.md`) |
 | [`../CHANGELOG.md`](../CHANGELOG.md) | What shipped, by date/build | Future plans |
 | [`roadmap.md`](roadmap.md) | Phase order, scope, status, exit criteria | Detailed task lists |
 | [`backlog.md`](backlog.md) | Not-yet-shipped work and rejected ideas | History of shipped work |
@@ -15,14 +23,16 @@ the owner of each concern and the contracts between modules.
 | [`device-database.md`](device-database.md) | Database schema, quirk actions, calibration workflow | Per-device evidence |
 | [`probe-schema.md`](probe-schema.md) | Probe JSON contract | Implementation history |
 | [`probe-coverage.md`](probe-coverage.md) | What the prober does/does not collect | Probe schema detail |
-| [`test-devices.md`](test-devices.md) | Chronological device evidence | Current status |
+| [`evidence/test-devices.md`](evidence/test-devices.md) | Chronological device evidence (log) | Current status; see [`generated/device-matrix.md`](generated/device-matrix.md) |
 | [`quality-checklist.md`](quality-checklist.md) | Release-candidate regression, stress and lifecycle checks | Phase plans |
 | [`fdroid.md`](fdroid.md) | F-Droid recipe, submission and signing rules | Store listing copy |
 | [`analytics.md`](analytics.md) | Site counter, download stats and privacy rules | App telemetry (there is none) |
 | [`../PRIVACY.md`](../PRIVACY.md) | User-facing privacy statement | Implementation detail |
 | [`ui-design.md`](ui-design.md) | UI layout, controls, responsive rules | Native behaviour |
 | [`../mcpro_ui.md`](../mcpro_ui.md) | On-device mcpro24fps UI study (layout, palette, panels) | SlateCam implementation detail |
-| [`adr/`](adr/) | Accepted architecture decisions | Open questions |
+| [`adr/`](adr/) | Accepted architecture decisions; lifecycle in [`adr/README.md`](adr/README.md) | Open questions |
+| [`registry/`](registry/) | Hand-edited facts: concerns, change guides, verdict wiring | Rendered output |
+| [`generated/`](generated/) | Rendered map, index, ADR index, Pigeon contract, verdict matrix | Hand edits (CI rejects) |
 | [`../AGENTS.md`](../AGENTS.md) | Rules for future coding sessions, doc update policy | Product docs |
 
 ## Repository layout
@@ -52,117 +62,53 @@ android/feature/playback/    declared, no Kotlin source
 Dependency allowlist: `android/build.gradle.kts` (`checkModuleGraph`). The Gradle
 root is `android/`, not the repository root.
 
-## Runtime ownership
+## Locate anything
 
-| Concern | Owner | Key files |
-|---|---|---|
-| Camera state, session, repeating request | `:core:camera` | `CameraController.kt` |
-| Zoom target and smooth ramp | `:core:camera` | `SmoothZoom.kt`, `CameraController.setZoomRatio` |
-| Per-camera capabilities | `:core:camera` | `CameraCapabilities.kt` |
-| Recording modes / common mode | `:core:camera` | `RecordingModeCatalog.kt`, `RecordingMode` (resolution/aspect/fps/bitrate/bitDepth/codec/transfer), `RecordingBitrate` (`BitrateControl`, CBR presets) |
-| Video codec/depth/transfer | `:core:common`, `:core:camera`, `:core:codec`, `:core:probe` | `VideoCodec`/`VideoTransfer`, `VideoEncoderCapabilities.kt`, `ClipRecorder.kt` |
-| Automatic lens matching | `:core:common`, `:core:camera`, `:bridge`, `:core:probe` | `LensMatch.kt`, `CameraController.latestLensSample`, `SceneColor` from `FrameAnalysis`, `SlateCamBridge.applyPendingLensMatch`/`onSceneAnalysis`, `LensMatchVerifier.kt` |
-| Lens set rules | `:core:camera` | `LensSet.kt` (`LensSetMode`, `LensSet`, `LensSetModes`) |
-| Lens target routing | `:core:camera`, `:bridge` | `LensPipeline.kt` (`LensTarget`, `LensCandidate`, `LensRoute`), `SlateCamBridge.applyLensRoute` |
-| Lens switch readiness | `:bridge`, `:core:gpu` | `LensSwitchReadiness.kt`, `SwitchFramePump.kt`, `GlPreviewRenderer.holdCameraFrames` |
-| Take orientation lock | `:core:camera` | `TakeOrientation.kt`, `CameraController.lockTakeOrientation` |
-| Exposure AE/P/S/M, AE hold and 1/50 floor | `:core:camera` | `ExposureEngine.kt`, `AeHoldController.kt`, `CameraController.setExposureMode/setIso/setShutterNs/setShutterAngle`, `submitMetering` |
-| Processing modes (edge/NR/hot pixel/aberration/distortion) | `:core:camera`, `:bridge`, Flutter | `CameraController.set*Mode/applyControls`, Capture card |
-| Manual white balance | `:core:camera`, `:core:gpu` | `ManualWhiteBalance.kt`, `CameraController.applyControls`, `GlPreviewRenderer.setManualWhiteBalance` |
-| Luma grid for histogram/focus | `:core:gpu` | `FrameAnalysis.kt`, `GlPreviewRenderer.runAnalysis` |
-| Lens-shading / vignette correction | `:core:camera` | `ShadingCorrection.kt`, `CameraController.applyControls` |
-| Focus mode policy | `:core:camera` | `FocusMode.kt` |
-| Focus interface, modes, CAF default | `:core:camera` | `FocusController.kt`, `FocusMode.kt` |
-| Software focus engine / scenarios | `:core:camera` | `SoftwareFocus.kt`, `FocusController.onSharpness` |
-| Focus sharpness score | `:core:gpu` | `FrameAnalysis.focusScore`, `GlPreviewRenderer.focusScore` |
-| FP16 encoder intermediate | `:core:gpu` | `GlPreviewRenderer.renderEncoder`, `ensureIntermediate` |
-| Scene-linear shader / output routing | `:core:gpu` | `GlPreviewRenderer.ShaderSource.FRAGMENT` |
-| Flicker-safe exposure grid | `:core:common` | `FlickerGrid`, `CameraController.setShutterNs` |
-| Viewfinder tap-to-focus / pinch | `lib/src/ui/capture_screen.dart`, `:core:gpu` transform, `:core:camera` AF region | `GlPreviewRenderer.viewfinderToBuffer`, `CameraController.setFocusPoint` |
-| Orientation / portrait recording | `MainActivity`, `:bridge`, `:core:camera`, `:core:gpu`, `lib/src/ui/capture_screen.dart` | `onDisplayRotationChanged`, `recordingOrientationHint`, `RotatedBox` preview |
-| Picture profiles / look pipeline | `:core:profile` | `PictureProfile.kt`, `PictureProfileLibrary.kt`, `SlateCamBridge.applyProfile` |
-| Custom profile persistence | `:bridge` | `setProfileSettings`, `encodeSettings`/`decodeSettings` |
-| Per-lens calibration / WB / shadow | `:core:device` | `CalibrationEntry`, `DeviceDatabase.calibrationFor`, `InputProfile` |
-| Independent viewfinder resolution | `:core:gpu`, `:bridge`, Flutter | `GlPreviewRenderer` capture/preview sizes, `SlateCamBridge.previewOutputFor` |
-| Stabilisation mode (OIS/EIS, gyro reserved) | `:core:common`, `:core:camera`, `:bridge` | `StabilizationMode`, `CameraController.setStabilization/applyControls` |
-| Torch (off/on/auto) | `:core:camera` | `CameraController.setTorchMode/evaluateTorchAuto`, `FLASH_INFO_AVAILABLE`, `FLASH_MODE_TORCH` |
-| Frame rendering, shader, overlays | `:core:gpu` | `GlPreviewRenderer.kt` |
-| Live telemetry vs configuration state | `:bridge`, Flutter | `SlateCamBridge.pushTelemetry/pushState`, `CameraTelemetry`, `capture_screen.dart` builders |
-| Recording/mux/audio | `:core:codec` | `ClipRecorder.kt`, `GyroRecorder.kt`, `AudioInputs.kt`, `AudioMonitor.kt`, `AudioMeter.kt`, `AudioLimiter.kt` |
-| Clip library / playback | `:core:storage`, Flutter | `MediaLibrary.kt`, `playback_screen.dart` |
-| HEVC SPS verification | `:core:common` | `HevcSps.kt` |
-| Look, LUT | `:core:profile` | `PictureProfile.kt`, `Lut3D.kt` |
-| Device quirks/calibration | `:core:device` | `DeviceDatabase.kt`, `DeviceDatabaseRepository.kt`, `CapabilityGates.kt` |
-| Probe | `:core:probe` | `ProbeRunner.kt`, `source/`, `verify/`, `eval/`, `eval/LogicalZoom.kt` |
-| Flutter state/commands | `:bridge` | `SlateCamBridge.kt`, generated Pigeon |
-| Control surface | `lib/src/ui` | `capture_screen.dart` preview/chrome, `control_deck.dart` Controls sheet, `ui_keys.dart` selectors |
-| Lens-switch encoder continuity | `:bridge` | `SwitchFramePump.kt`, `GlPreviewRenderer.repeatLastFrame` |
-| Colour calibration math | `:core:profile` | `ColorCalibration.kt` |
-| UI | `lib/src/ui` | `capture_screen.dart`, `control_deck.dart`, `shoot_mode_screen.dart`, `widgets.dart`, `ui_tokens.dart`, `ui_keys.dart`, `zoom_plugin.dart` |
+Do not read the tree to find something. Query the generated index:
+
+```sh
+scripts/where torch                  # free text: concern, file, symbol, ADR, API
+scripts/where --file CameraController.kt
+scripts/where --symbol LensTrim
+scripts/where --adr 0030
+scripts/where --verdict logicalZoom
+scripts/where --module :core:codec
+scripts/where --json <query>         # for agents
+```
+
+- Ownership table: [`generated/concerns.md`](generated/concerns.md) (one row per
+  concern, one owner per symbol).
+- Every source file and its declarations:
+  [`generated/code-index.md`](generated/code-index.md).
+- Decision status: [`generated/adr-index.md`](generated/adr-index.md).
+- Flutter/Kotlin methods: [`generated/pigeon-contract.md`](generated/pigeon-contract.md).
+- Probe verdict wiring: [`generated/verdict-matrix.md`](generated/verdict-matrix.md).
+- Current answer per bench device: [`generated/device-matrix.md`](generated/device-matrix.md).
+
+All of them are rendered from [`registry/`](registry/) and the source tree by
+`scripts/docs_gen.py`. Edit the registry, never the output.
 
 ## Flows
 
-### Control
-`Flutter → Pigeon HostApi → SlateCamBridge → CameraController/codec/gpu/device`
+Cross-module paths are listed in [`generated/flows.md`](generated/flows.md).
+The short version:
 
-### Frame
-`Camera2 → renderer.cameraSurface (SurfaceTexture) → GlPreviewRenderer.drawFrame
-→ preview EGL surface (overlays) + encoder EGL surface (clean) + analysis FBO`
-
-### State
-`CameraController / renderer analysis → SlateCamBridge
-→ onState (configuration) + onTelemetry (live readouts)
-→ CaptureScreen ValueNotifier → status/dock/zoom/monitor/console-exposure builders`
-
-`onTelemetry` deliberately does **not** rebuild the preview Texture or the whole
-Control Console; see ADR 0024.
-
-### Recording
-`SlateCamBridge.startRecording → ClipRecorder.start (encoder surface)
-→ renderer draws each frame twice → MediaMuxer → MediaStore`
-
-### Media
-`MediaStore (Movies/SlateCam) → :core:storage MediaLibrary
-→ Pigeon media API → Flutter playback_screen → video_player (ExoPlayer)`
-
-The camera closes while the clips screen is open and reopens when it is popped.
-
-### Audio
-`AudioManager inputs → :core:codec AudioInputs → AudioMonitor (pre-roll)
-→ 10 Hz AudioTelemetry → Flutter audio card`
-`AudioInputs → ClipRecorder audio thread (gain + limiter + meter) → AAC
-→ MediaMuxer`
-
-The monitor and recorder are mutually exclusive: the monitor stops before the
-recorder opens its own `AudioRecord` and restarts after finalize. Metering runs
-on its own channel so it never rebuilds camera state. See ADR 0028.
-
-### Probe
-`DeviceReport UI or --ez run_probe → ProbeRunner → sources + verifiers
-→ files/probe.json (+ opt-in archive) → DeviceDatabaseRepository snapshot
-→ CapabilityGates / mode catalog`
-
-### Device database
-`assets/device-database.json + files/device-database.json → merged DB →
-quirks (force_8bit/antibanding/NR) + per-camera calibration → bridge applies
-on camera change`
+- Control: `Flutter → Pigeon HostApi → SlateCamBridge → module`
+- Frame: `Camera2 → GlPreviewRenderer → preview surface + encoder surface + analysis FBO`
+- State: `bridge onState/onTelemetry → CaptureScreen builders`
+- Recording: `ClipRecorder → MediaMuxer → MediaStore`
 
 ## Where to change what
 
-| Change | Start here | Then |
-|---|---|---|
-| Add a recording mode | `RecordingModeCatalog.kt` canonical list | Probe preset/verifier mapping in `SlateCamBridge.tenBitVerifier`; probe schema if new size needs verification |
-| Add a camera capability | `CameraCapabilities.kt` | Probe source/model if it must be reported; UI state only if shown |
-| Fix a lens/role/AUX issue | `core/probe/source/CameraSource.kt`, `eval/CameraRoles.kt`, `eval/LensEligibility.kt` | Probe schema, device docs |
-| Change preview/recording orientation | `GlPreviewRenderer` shader/`setGlRotation` | `CameraController.glRotationDegrees`, ADR 0006 |
-| Add colour transform/log/LUT | `:core:profile` + `ShaderSource.FRAGMENT` | `GlPreviewRenderer.drawQuad` uniforms; ADR 0005 |
-| Add an AI feature | `:core:ai/AiEngine.kt` | Renderer offscreen pass + `AiFrameGate`, bridge config/UI |
-| Add a UI control | `pigeon/slatecam.dart` | Regenerate Pigeon; bridge; `control_deck.dart`/`capture_screen.dart`; add a key in `ui_keys.dart` and document it in `ui-design.md` §5.12 |
-| Add/change audio routing or metering | `:core:codec/AudioInputs.kt`, `AudioMonitor.kt`, `AudioMeter.kt` | `ClipRecorder` audio loop, `SlateCamBridge` ticker, `AudioTelemetry`, audio card |
-| Add a device quirk | `assets/device-database.json` | `QuirkActions` consumer; report evidence |
-| Change grading/HLG policy | `CapabilityGates.kt`, `ClipRecorder.kt` | Probe verification, ADR 0004 |
+[`generated/changes.md`](generated/changes.md) holds the single path for each
+common change (recording mode, capability, lens/role, orientation, colour,
+AI, UI control, audio, quirk, grading, probe verdict, rename). Follow the row;
+do not add a parallel path.
 
 ## Contracts
+
+Generated list of every Pigeon method: [`generated/pigeon-contract.md`](generated/pigeon-contract.md).
+The source of truth stays `pigeon/slatecam.dart`.
 
 - **Pigeon:** `pigeon/slatecam.dart` is the source of truth. Regenerate both
   clients after edits:
@@ -211,13 +157,26 @@ on camera change`
 - Phase order/status: `docs/roadmap.md`.
 - Unfinished work: `docs/backlog.md` (not a history).
 - Contract/architecture change: owning doc + ADR.
-- Device evidence: `docs/test-devices.md` with build number and outputs.
+- Ownership, change guides, flows, verdict wiring: `docs/registry/*.json`
+  (then `python3 scripts/docs_gen.py`).
+- Device evidence: `docs/evidence/test-devices.md` with build number and outputs;
+  current status per device is [`generated/device-matrix.md`](generated/device-matrix.md).
 
-`AGENTS.md` repeats these rules for coding sessions.
+`scripts/verify --strict` fails when a link, ADR status, registry claim, doc
+classification, generated file or historical wording in a state doc is out of
+date. `scripts/docs_impact.py --base <ref>` fails when a change touches code a
+state doc claims without touching that doc (CI: `docs: none` label);
+`--stale` fails when a claimed state doc is already behind the code it
+describes. `python3 scripts/docs_gen.py` also writes
+`build/reports/docs-suspect.md`. That list is the standing documentation debt
+queue.
 
 ## Build, test, run
 
 ```sh
+scripts/verify                      # documentation checks (advisory)
+scripts/verify --strict             # documentation checks, fail on WARN/ERROR
+scripts/verify --full               # docs, flutter analyze, unit tests, module graph
 flutter pub get
 flutter analyze
 flutter build apk --debug
@@ -227,7 +186,7 @@ cd android && ./gradlew checkModuleGraph :core:common:testDebugUnitTest \
 scripts/probe.sh <serial> [out.json]     # PROBE_WAIT=160 for Main10-failing devices
 ```
 
-Debug install on the Pad 3 uses push + `pm install -r -t -d -g` because streamed
+Debug install on the current tablet uses push + `pm install -r -t -d -g` because streamed
 installs can drop adbd. `-g` pre-grants runtime permissions, so it does **not**
 exercise the first-run prompt: drop `-g` (or uninstall and reinstall without it)
 when testing camera access. Probe launch:

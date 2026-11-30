@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# One deterministic entry point for SlateCam checks.
+#
+#   scripts/verify            documentation checks (ERROR fails, WARN advises)
+#   scripts/verify --strict   documentation checks, fail on WARN/ERROR
+#   scripts/verify --full     documentation checks, then build and unit tests
+#
+# The documentation checks are stdlib-only Python (scripts/docs_check.py), so
+# they run identically on a laptop, in CI and in an agent session.
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$root"
+
+full=0
+json=0
+passthrough=()
+for arg in "$@"; do
+  case "$arg" in
+    --full) full=1 ;;
+    --json) json=1; passthrough+=("$arg") ;;
+    *) passthrough+=("$arg") ;;
+  esac
+done
+
+python3 scripts/docs_check.py "${passthrough[@]}"
+
+if [[ "$json" -eq 1 ]]; then
+  python3 scripts/docs_gen.py --check >/dev/null
+else
+  python3 scripts/docs_gen.py --check
+fi
+
+# The ratchet: a claimed state document that is already stale is a failure,
+# not a warning. Debugging runs with an explicit --check selector skip it.
+run_stale=1
+for arg in "${passthrough[@]:-}"; do
+  [[ "$arg" == "--check" ]] && run_stale=0
+done
+if [[ "$run_stale" -eq 1 ]]; then
+  if [[ "$json" -eq 1 ]]; then
+    python3 scripts/docs_impact.py --stale >/dev/null
+  else
+    python3 scripts/docs_impact.py --stale
+  fi
+fi
+
+if [[ "$full" -eq 1 ]]; then
+  echo "== flutter analyze"
+  flutter analyze
+  echo "== unit tests and module graph"
+  ( cd android && ./gradlew checkModuleGraph \
+      :core:common:testDebugUnitTest :core:probe:testDebugUnitTest \
+      :core:device:testDebugUnitTest :core:camera:testDebugUnitTest \
+      :core:codec:testDebugUnitTest :core:profile:test \
+      :bridge:testDebugUnitTest )
+fi

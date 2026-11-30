@@ -16,7 +16,7 @@ detailed remaining work lives in [`backlog.md`](backlog.md).
 | 3 | Recording | Done on Pad 3 and POCO X6 Pro; audio input selection, pre-roll metering and gain ship (ADR 0028) |
 | 4 | GPU + profiles | Done; scene-linear shader, picture profiles, FP16 encoder intermediate and dither shipped |
 | 5 | Advanced capture | Mostly done: shutter angle, gyro, focus shift, concurrent verification, metering patterns, AE response speed, software focus with scenarios and manual white balance. Phase-detect/hybrid AF has no Camera2 control |
-| **5.5** | **Shoot profiles / Lens set** | **Complete: exposure-only lens trim; each lens keeps independent AWB (ADR 0037 superseded)** |
+| **5.5** | **Shoot profiles / Lens set** | **Complete: exposure-only lens trim; each lens keeps independent AWB (ADR 0037)** |
 | 6 | AI (optional) | Contract only |
 | 7 | Device database | Done |
 | 8 | Quality | In progress — automated POCO pass done; 1.0 UI redesign and the mcpro24fps studio rebuild landed (ADR 0039, ADR 0041) |
@@ -25,7 +25,7 @@ detailed remaining work lives in [`backlog.md`](backlog.md).
 
 **Current test bench:** Xiaomi Pad 6 + POCO X6 Pro. The Phase 3/5.5 evidence
 originally captured on the OnePlus Pad 3 is retained in
-[`test-devices.md`](test-devices.md) as historical evidence; the Xiaomi Pad 6 is
+[`evidence/test-devices.md`](evidence/test-devices.md) as historical evidence; the Xiaomi Pad 6 is
 8-bit-only and re-verifies the tablet layout and honest degradation path.
 
 ## Phase table
@@ -85,9 +85,11 @@ Phase 5.5 ──────► Phase 8 quality (cross-device stress)
   direct chips for all primary choices; no tab or menu needed to switch a lens.
 - Seamless switch: the encoder keeps receiving repeated frames while the new
   session starts; Pad back→front measured 5,969 frames with one 122 ms pause.
-- Colour: automatic lens matching derives a clamped exposure/WB trim from the
+- Colour: automatic lens matching derives a clamped exposure trim from the
   two same-facing lenses' converged HAL 3A metadata on switch, then a same-facing
-  central scene pass refines the residual with a bounded ramp (ADR 0037).
+  central scene pass refines the exposure residual with a bounded ramp
+  (ADR 0037). White balance is never matched across sensors: each lens's own
+  AWB is the only colour authority.
   Front/back switches are excluded. Measured ColorChecker matrices remain
   optional maintainer data for the device database; there is no user calibration
   workflow. The probe's `LensMatchVerifier` measures exposed same-facing pairs.

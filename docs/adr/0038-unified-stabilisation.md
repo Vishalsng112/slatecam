@@ -1,6 +1,9 @@
 # ADR 0038 — Unified stabilisation interface
 
-Status: Accepted — 2026-11-29
+- **Status:** Accepted
+- **Date:** 2026-11-29
+- **Phase:** 5
+- **Depends on:** ADR 0010 (stabilisation and focus)
 
 ## Context
 

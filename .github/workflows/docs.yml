@@ -1,0 +1,49 @@
+name: Docs
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out history
+        uses: actions/checkout@v4
+        with:
+          # The suspect report compares git timestamps, so history is required.
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Generated documentation is current
+        run: python3 scripts/docs_gen.py --check
+
+      - name: Documentation checks
+        run: python3 scripts/docs_check.py --strict
+
+      - name: Documentation impact of this change
+        if: github.event_name == 'pull_request'
+        env:
+          DOCS_ACK: "${{ contains(github.event.pull_request.labels.*.name, 'docs: none') }}"
+          BASE: "${{ github.event.pull_request.base.sha }}"
+        run: python3 scripts/docs_impact.py --base "$BASE"
+
+      - name: No stale state document
+        run: python3 scripts/docs_impact.py --stale
+
+      - name: Upload the stale-document report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: docs-suspect
+          path: build/reports/docs-suspect.md
+          if-no-files-found: ignore

@@ -61,7 +61,7 @@ quirks without reinstalling the app.
       "action": "force_8bit",
       "value": null,
       "reason": "Encoder reports Main10 but writes an 8-bit Main stream.",
-      "report": "docs/test-devices.md#10-bit-hlg-attempt--rejected-by-evidence-2026-11-23"
+      "report": "docs/evidence/test-devices.md#10-bit-hlg-attempt--rejected-by-evidence-2026-11-23"
     }
   ],
   "calibrations": [

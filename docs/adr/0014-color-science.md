@@ -1,6 +1,6 @@
 # ADR 0014 — Live colour-science trim
 
-- **Status:** Superseded by ADR 0020
+- **Status:** Superseded
 - **Date:** 2026-11-24
 - **Phase:** 4/5 (colour pipeline)
 - **Superseded by:** ADR 0020 (picture profiles)

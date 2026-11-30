@@ -1,6 +1,9 @@
 # ADR 0039 — Camera UI redesign for 1.0
 
-Status: Accepted — 2026-11-30
+- **Status:** Accepted
+- **Date:** 2026-11-30
+- **Phase:** 8
+- **Depends on:** ADR 0008 (Control Console)
 
 ## Context
 

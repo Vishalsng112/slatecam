@@ -35,13 +35,14 @@ recorded in [`adr/`](adr/) and summarised in [`codebase-map.md`](codebase-map.md
 | Control-panel touch pass | Dropdowns did not respond to synthetic taps |
 | Analysis-overlay payload | Histogram/waveform still cross Pigeon as int lists at 2 Hz; move to a compact binary payload or decode off the UI thread to remove the residual ~50 ms holds while the cards are visible |
 | Peaking temporal decay | Needs a ping-pong mask buffer |
+| GPU/EGL capability collection | `probe-schema.md` reserves `system.gles`, `gpu_capabilities` and `egl_capabilities`; the prober emits none of them because they need a live EGL context. Collect them from the renderer (or a headless context) so a 10-bit/HLG surface decision can cite a verdict instead of relying only on the encoder check |
 
 ## Phase 5 — remaining
 
 | Item | Notes |
 |---|---|
 | Phase-detect/hybrid AF | Software contrast AF ships; Camera2 exposes no PDAF controls for a hybrid pass |
-
+| Metering removal has no decision record | ADR 0011 is `Superseded in part`: the 2026-11-29 removal of the pattern selector and response-speed control is recorded only in `CHANGELOG.md` (build 2216). Write the ADR that supersedes that decision |
 | True 10-bit encoder input | FP16 intermediate + dither ships; the encoder surface is still RGBA8888. A 10-bit/P010 surface or buffer-input path is still required for true 10-bit source |
 | Recordable log / S-Log / S-Gamut | Picture profiles ship look gammas only; a custom log or gamut cannot be tagged honestly in an HLG/Rec.709 container until a recordable-log delivery exists |
 | Picture-profile Detail controls | Level only is planned; V/H balance, B/W balance, limit, crispening and highlight detail need a spatial detail pass |
@@ -114,7 +115,7 @@ Stress tests, profiling, startup stability, signed releases, F-Droid, API
 tracking. Automated POCO pass 2 covers 10-bit-adjacent codecs, flicker, focus,
 audio and a 10-minute stress take; see
 [`quality-checklist.md`](quality-checklist.md) and
-[`test-devices.md`](test-devices.md). Still outstanding:
+[`evidence/test-devices.md`](evidence/test-devices.md). Still outstanding:
 
 | Item | Notes |
 |---|---|
@@ -124,6 +125,7 @@ audio and a 10-minute stress take; see
 | 10-bit SDR/HLG on a verified device | POCO withholds it by Main10 verdict |
 | 60 fps mode | Not offered by camera 0 in the tested configuration |
 | Visual colour/focus/stabilization review | Needs human eyes |
+| Surface gate reasons in the UI | `FeatureGate.reason` reaches state as `hlgReason`/`recordingError`; a disabled control does not yet explain itself. Show the reason next to the refused control instead of a silent omission |
 | Untested third device | Probe + short recording matrix |
 
 ## Media workflow

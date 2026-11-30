@@ -1,11 +1,9 @@
 # Agent guide
 
-Read these first, in order:
-
-1. [`docs/codebase-map.md`](docs/codebase-map.md) — modules, flows, where to change what.
-2. [`docs/roadmap.md`](docs/roadmap.md) — current phase/status and exit criteria.
-3. [`CHANGELOG.md`](CHANGELOG.md) — what already shipped.
-4. [`docs/backlog.md`](docs/backlog.md) — forward-looking work only.
+Start at [`docs/README.md`](docs/README.md). It routes to the right document and
+[`docs/registry/docs.json`](docs/registry/docs.json) decides what is state and
+what is history. Read [`docs/codebase-map.md`](docs/codebase-map.md) for
+structure, and [`docs/dropped.md`](docs/dropped.md) before proposing an approach.
 
 ## Rules
 
@@ -23,6 +21,20 @@ Read these first, in order:
   one-off branch to patch a bug. A bug fix belongs in the shared component so
   one code inspection covers every caller.
 - **Kotlin owns state.** Flutter renders Pigeon snapshots and sends commands.
+- **State or log.** A state doc describes only the present; history goes to
+  `CHANGELOG.md`, an ADR or `docs/evidence/`. `docs/registry/docs.json`
+  classifies every file and decides which docs are checked for stale wording.
+- **Locate, don't search.** `scripts/where <term>` returns the owning concern,
+  files, symbols and ADRs. Use it before opening files.
+- **Edit the registry, not the output.** Ownership, change guides, flows and
+  verdict wiring live in `docs/registry/*.json`; `docs/generated/` is rendered
+  by `python3 scripts/docs_gen.py` and rejected by `scripts/verify` when stale.
+- **Check dropped before you build.** [`docs/dropped.md`](docs/dropped.md) lists
+  approaches that were already rejected. Reviving one starts with an ADR.
+- **Touch the document that owns the code.** A change under a path claimed in
+  `docs/registry/docs.json` updates that state document in the same change;
+  `scripts/docs_impact.py` fails otherwise. A claimed doc may not be left stale.
+  Acknowledging is a last resort.
 
 ## Release actions
 
@@ -37,6 +49,8 @@ Read these first, in order:
 ## After a change
 
 - Shipped behaviour: add an entry to `CHANGELOG.md`.
+- New or renamed concern, flow or verdict wiring: edit `docs/registry/*.json`
+  and run `python3 scripts/docs_gen.py`.
 - Phase status/order changed: update `docs/roadmap.md`.
 - New unfinished work: add it to `docs/backlog.md` under the owning phase; do
   not duplicate shipped history there.
@@ -46,16 +60,13 @@ Read these first, in order:
 
 ## Verify before claiming done
 
-```sh
-flutter analyze
-flutter build apk --debug
-cd android && ./gradlew checkModuleGraph :core:common:testDebugUnitTest \
-  :core:probe:testDebugUnitTest :core:device:testDebugUnitTest \
-  :core:camera:testDebugUnitTest :core:codec:testDebugUnitTest \
-  :core:profile:test :bridge:testDebugUnitTest
-```
+`scripts/verify --full` runs the documentation checks, `flutter analyze`, the
+module graph and the unit tests. Errors always fail; `--strict` also fails on
+warnings. Build the debug APK when app code changed:
+`flutter build apk --debug`.
 
-Real-device tests and evidence go in `docs/test-devices.md` with the build
-number and measured outputs. The current test bench is the Xiaomi Pad 6 and
+Real-device tests and evidence go in `docs/evidence/test-devices.md` with the build
+number and measured outputs; the current answer per device is
+`docs/generated/device-matrix.md`. The current test bench is the Xiaomi Pad 6 and
 POCO X6 Pro. The Xiaomi Pad 6 is 8-bit-only; historical Phase 3/5.5 evidence
-from the previous OnePlus Pad 3 bench is retained in `docs/test-devices.md`.
+from the previous OnePlus Pad 3 bench is retained in `docs/evidence/test-devices.md`.

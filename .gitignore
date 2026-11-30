@@ -59,3 +59,5 @@ android/.kotlin/
 # --- Website analytics admin keys: never commit --------------------------
 analytics.env
 .slatecam-analytics*
+__pycache__/
+*.pyc

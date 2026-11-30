@@ -1,7 +1,7 @@
 # Quality checklist (Phase 8)
 
 Run this before a release candidate. Record results in
-[`test-devices.md`](test-devices.md) with the build number, device, mode and
+[`evidence/test-devices.md`](evidence/test-devices.md) with the build number, device, mode and
 measured output. A tick without evidence is not a pass.
 
 ## 1. Build gates
@@ -129,7 +129,7 @@ and final file size.
 - [ ] F-Droid metadata, licence and privacy text
 - [ ] user docs for profiles, exposure, focus and stabilization
 - [ ] no new crash/ANR in the session log
-- [ ] `CHANGELOG.md`, `roadmap.md` and `test-devices.md` updated
+- [ ] `CHANGELOG.md`, `roadmap.md` and `evidence/test-devices.md` updated
 
 ## Failure rule
 

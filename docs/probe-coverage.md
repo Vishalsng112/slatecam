@@ -2,7 +2,9 @@
 
 The prober answers **"what can this device do?"**. Building and running the
 camera also needs **"how do I operate it?"** — and that second set is only
-partly covered. This document is the gap list that drives Phases 2, 3 and 5.
+partly covered. The sections below are the coverage map per phase; a ✅ row
+means the prober reports the fact, ⬜ means nobody collects it, 🕒 means it is
+only knowable while a session is open.
 
 Status legend: ✅ covered · ⬜ missing · 🕒 only knowable at session time.
 
@@ -26,8 +28,9 @@ Status legend: ✅ covered · ⬜ missing · 🕒 only knowable at session time.
 | Audio (output path) | 48/44.1 kHz, stereo, 24-bit PCM acceptance, low-latency hint |
 | Audio (input path) | input device classes, per-device sample rates and channel counts, unprocessed-source support |
 | Tier | `cinema` / `cinema_claimed` / `standard` / `basic` / `unsupported` with reasons |
+| Verdicts | `hevc_main10_encode`, `camera_hlg10_session`, `concurrent_camera_session`, `dualSessionSwitch_cA_cB`, `logicalZoomHandoff_cX`, `lensMatch_cA_cB`; wiring in [`generated/verdict-matrix.md`](generated/verdict-matrix.md) |
 
-## Missing for Phase 2 — camera session and controls
+## Phase 2 — session and controls
 
 | Requirement | Camera2 source | Why it matters |
 |---|---|---|
@@ -48,7 +51,7 @@ Status legend: ✅ covered · ⬜ missing · 🕒 only knowable at session time.
 | 🕒 Concurrent session combos | `isConcurrentSessionConfigurationSupported` | Dual-camera feasibility per stream set |
 | ⬜ Physical camera stream maps | per-physical `SCALER_STREAM_CONFIGURATION_MAP` | Lens switching changes available sizes |
 
-## Missing for Phase 3 — recording
+## Phase 3 — recording
 
 | Requirement | Source | Why it matters |
 |---|---|---|
@@ -61,7 +64,7 @@ Status legend: ✅ covered · ⬜ missing · 🕒 only knowable at session time.
 | ⬜ Sustained performance mode | `Window` | Requires the app, not the prober |
 | 🕒 Thermal throttling curve | timed encode run | A snapshot says nothing about a 20-minute take |
 
-## Missing for Phase 5 — advanced
+## Phase 5 — advanced capture
 
 | Requirement | Source |
 |---|---|
@@ -88,8 +91,8 @@ Status legend: ✅ covered · ⬜ missing · 🕒 only knowable at session time.
   proven per size by the `camera_hlg10_session` checks. Concurrent stream
   combinations and long-take thermal behaviour still are not.
 
-Phases 2 and 3 each add their section above to the probe, and the
-`verification` block is where session-time results belong.
+Each phase adds its section above to the probe, and the `verification` block is
+where session-time results belong.
 
 ## Why unknown device data cannot break the schema
 

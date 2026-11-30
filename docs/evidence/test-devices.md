@@ -1,6 +1,6 @@
-<!-- historical: current status lives in docs/roadmap.md; shipped work in CHANGELOG.md -->
+<!-- historical: current status lives in ../roadmap.md; shipped work in ../../CHANGELOG.md -->
 > **Historical evidence log.** Current phase status is in
-> [`roadmap.md`](roadmap.md); shipped changes are in [`../CHANGELOG.md`](../CHANGELOG.md).
+> [`../roadmap.md`](../roadmap.md); shipped changes are in [`../../CHANGELOG.md`](../../CHANGELOG.md).
 > Older sections may describe superseded states (for example HLG being gated off
 > before the 2026-11-23 fix).
 
@@ -1815,7 +1815,7 @@ warnings: auxiliary allowlist excludes this package; hidden 4/5 are openable
 The probe completed and wrote `files/probe.json` (112,918 bytes) with no crash
 or ANR. The 10-bit path remains withheld on this device by the existing Main10
 verdict/quirk. This is the starting point for the Phase 8 regression matrix in
-[`quality-checklist.md`](quality-checklist.md); recording, thermal, lifecycle
+[`../quality-checklist.md`](../quality-checklist.md); recording, thermal, lifecycle
 and untested-device runs are still outstanding.
 
 ## POCO X6 Pro — Phase 8 automated smoke (build 2226, 2026-11-29)

@@ -41,6 +41,10 @@ F-Droid packaging and the metadata recipe live in [`docs/fdroid.md`](docs/fdroid
 
 - Open an issue before starting substantial work. Someone may already be on it,
   and we would rather argue about design in text than in a review.
+- Read [`docs/dropped.md`](docs/dropped.md) first: it lists approaches that were
+  already rejected, so you do not rebuild one.
+- Find the owner of what you are changing with `scripts/where <term>` instead of
+  searching the tree.
 - Small, focused pull requests. One concern per PR.
 - Fixes that require a physical device must say which device you tested on.
 - Do not submit generated or undocumented code you cannot explain.
@@ -91,8 +95,8 @@ Device support is data, not code:
 
 ## Code style
 
-- Kotlin: official Kotlin style, 4-space indent. `ktlint` and `detekt` gate CI
-  once Phase 2 lands.
+- Kotlin: official Kotlin style, 4-space indent. No formatter or linter is
+  wired into the build yet; match the surrounding file.
 - Dart: `dart format`, 2-space indent.
 - Commits: Conventional Commits (`feat:`, `fix:`, `docs:`, `core:`, `build:`).
 - No commented-out code, no debug logging left enabled.
@@ -112,6 +116,18 @@ Never hand-edit the generated files. A contract change updates the Dart and
 Kotlin sides together, in the same commit.
 
 ## Testing expectations
+
+`scripts/verify --full` runs the documentation checks, `flutter analyze`, the
+module graph and the unit tests. The `Docs` workflow runs the same documentation
+checks on every pull request, so a broken link, an unclassified document or a
+stale generated file fails before review.
+
+If a change touches code that a state document describes, that document must be
+updated in the same pull request: `scripts/docs_impact.py --base origin/main`
+lists what the change is expected to touch, and CI enforces it. A claimed
+document that is already stale also fails CI (`scripts/docs_impact.py --stale`).
+The `docs: none` label acknowledges a case where the document genuinely did not
+need a change.
 
 | Change area | Required evidence |
 |---|---|

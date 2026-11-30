@@ -1,6 +1,6 @@
 # ADR 0030 — Dual-session lens switching
 
-- **Status:** Accepted and implemented for exposed concurrent pairs
+- **Status:** Accepted
 - **Date:** 2026-11-26
 - **Phase:** 5.5 (Movie-Vlog)
 - **Depends on:** ADR 0006 (single pixel path), ADR 0022 (presentation),

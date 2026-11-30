@@ -45,13 +45,13 @@ field — do not work around it by shipping `full` dumps.
 ```json
 {
   "schema": "slatecam.probe",
-  "schema_version": "1.0.0",
+  "schema_version": "1.12.0",
   "kind": "summary",
   "report": {
     "id": "0f3c9a52-7d1e-4b2a-9c55-2f6a1d8e4b11",
     "created_at": "2026-11-23T09:41:00Z",
-    "prober_version": "1.0.0",
-    "app_version": "0.1.0",
+    "prober_version": "1.13.0",
+    "app_version": "1.0.0",
     "duration_ms": 4820,
     "locale": "en-IN"
   },
@@ -111,44 +111,9 @@ public build metadata, not personal data.
 
 ## 5. System, display, GPU
 
-```json
-"system": {
-  "thermal_status": "none",
-  "sustained_performance_supported": true,
-  "total_ram_mb": 12288,
-  "free_storage_mb": 41200,
-  "native_page_size_kb": 16,
-  "gles": {
-    "version": "3.2",
-    "vendor": "Qualcomm",
-    "renderer": "Adreno (TM) 740"
-  },
-  "gpu_capabilities": {
-    "color_buffer_float": true,
-    "color_buffer_half_float": true,
-    "compute_shader": true,
-    "rgba1010102_renderable": true,
-    "max_texture_size": 16384
-  },
-  "egl_capabilities": {
-    "version": "1.5",
-    "bt2020_hlg_colorspace": true,
-    "bt2020_pq_colorspace": true,
-    "hdr_gl_colorspace": true,
-    "ten_bit_config": true
-  }
-}
-```
-
-The `egl_capabilities` block is the distilled form of ~200 extension strings.
-Only booleans the pipeline actually branches on are recorded. `full` reports
-may include the raw extension arrays.
-
-**Not yet collected in 1.2.0.** The prober does not emit `gles`,
-`gpu_capabilities`, or `egl_capabilities`; they arrive with the GPU pipeline in
-Phase 2, which needs a live EGL context. Absent means "not collected", never
-"unsupported". The verification encode already proves 10-bit EGL surface
-creation works, but that is not the same as a full capability report.
+`system` carries thermal state, memory, storage, page size and the gyro facts.
+`displays[]` carries per-display capabilities. GPU and EGL facts are not
+collected yet; see the end of this section.
 
 `sustained_performance_supported` is populated by the app, not the prober: it
 requires a `Window`, which a background probe does not have.
@@ -180,6 +145,18 @@ when idle, and monitoring features need the panel maximum, not the current mode.
 
 `max_rate_hz` is derived from the sensor's minimum delay, so it is the fastest
 rate the platform will deliver, not the rate the app chooses.
+
+### GPU and EGL blocks are not collected
+
+The schema reserves `system.gles`, `system.gpu_capabilities` and
+`system.egl_capabilities` (renderer string, float render targets, BT.2020/HLG
+colour spaces, 10-bit config). The prober does **not** emit them: they need a
+live EGL context, which belongs to the renderer, not a capability sweep. Absent
+means "not collected", never "unsupported".
+
+No feature may read these fields today. A GPU-dependent gate must either use a
+verified verdict (the encoder check proves a 10-bit EGL surface works) or wait
+for the collection item in [`backlog.md`](backlog.md).
 
 ## 6. Cameras
 
@@ -328,6 +305,49 @@ openable on some builds, and that is reported per camera by `exposed` and
 camera does not expose RAW. `lens_pose_translation`, `lens_pose_rotation` and
 `lens_intrinsics` are present only when the device exposes calibrated lens data;
 absence means "not reported", never "zero".
+
+### 6.5 Physical cameras
+
+`physical_cameras[]` is present on a logical multi-camera and describes the
+sensors behind it. It is what makes an "ultrawide" claim checkable without
+opening the logical camera.
+
+```json
+"physical_cameras": [
+  {
+    "id": "2",
+    "facing": "back",
+    "hardware_level": "full",
+    "focal_lengths_mm": [2.2],
+    "sensor_size_mm": [3.6, 2.7],
+    "pixel_array": [3264, 2448],
+    "horizontal_fov_deg": 118.0,
+    "focal_length_35mm_equiv": 13.1,
+    "role": "ultrawide",
+    "role_basis": "fov_ratio",
+    "role_confidence": "high",
+    "intrinsic_zoom_ratio": 0.621,
+    "lens_role": "ultrawide"
+  }
+]
+```
+
+| Field | Meaning |
+|---|---|
+| `id` | Physical camera ID as reported by `getPhysicalCameraIds()` |
+| `facing` | `back`, `front`, `external`; absent when unreadable |
+| `hardware_level` | The physical sensor's own level, which can differ from the logical camera's |
+| `focal_lengths_mm` | Reported focal lengths; a list because one physical camera can expose several |
+| `sensor_size_mm` | Physical sensor width/height in millimetres |
+| `pixel_array` | Pixel array size as `[width, height]` |
+| `horizontal_fov_deg` | Horizontal field of view derived from the pixel array and focal length |
+| `focal_length_35mm_equiv` | Full-frame equivalent, same formula as section 6.3 |
+| `role`, `role_basis`, `role_confidence`, `intrinsic_zoom_ratio` | The section 6.3 policy, evaluated within the logical camera's physical set |
+| `lens_role` | `ultrawide`, `wide` or `tele` relative to the other physical cameras |
+
+The list is empty when the camera is not a logical multi-camera. A hidden or
+unlisted physical sensor may still appear here even though it is not exposed as
+a selectable camera; `exposed` in section 6.3 is the authority for that.
 
 ### 6.0 Control-surface fields (1.3.0)
 

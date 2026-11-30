@@ -1,0 +1,209 @@
+{
+  "schema": 1,
+  "note": "Classifies every Markdown file and declares what makes a state doc stale. docs/adr/NNNN-*.md is classified automatically as `decision` and docs/generated/* as `generated`, so they are not listed here. `claims` are the paths whose change invalidates the doc; the suspect report compares git timestamps.",
+  "docs": [
+    {
+      "path": ".github/ISSUE_TEMPLATE/device-report.md",
+      "kind": "other",
+      "claims": [],
+      "owner": "devices"
+    },
+    {
+      "path": ".github/PULL_REQUEST_TEMPLATE.md",
+      "kind": "other",
+      "claims": [],
+      "owner": "contributors"
+    },
+    {
+      "path": "AGENTS.md",
+      "kind": "state",
+      "claims": [],
+      "owner": "contributors and coding agents"
+    },
+    {
+      "path": "CHANGELOG.md",
+      "kind": "log",
+      "claims": [],
+      "owner": "release"
+    },
+    {
+      "path": "CODE_OF_CONDUCT.md",
+      "kind": "state",
+      "claims": [],
+      "owner": "community"
+    },
+    {
+      "path": "CONTRIBUTING.md",
+      "kind": "state",
+      "claims": [],
+      "owner": "contributors"
+    },
+    {
+      "path": "PRIVACY.md",
+      "kind": "state",
+      "claims": [],
+      "owner": "release"
+    },
+    {
+      "path": "README.md",
+      "kind": "state",
+      "claims": [],
+      "owner": "product"
+    },
+    {
+      "path": "SECURITY.md",
+      "kind": "state",
+      "claims": [],
+      "owner": "release"
+    },
+    {
+      "path": "TRADEMARK.md",
+      "kind": "state",
+      "claims": [],
+      "owner": "release"
+    },
+    {
+      "path": "docs/README.md",
+      "kind": "state",
+      "claims": [],
+      "owner": "navigation"
+    },
+    {
+      "path": "docs/adr/README.md",
+      "kind": "state",
+      "claims": [],
+      "owner": "documentation"
+    },
+    {
+      "path": "docs/analytics.md",
+      "kind": "state",
+      "claims": [
+        "scripts/analytics.sh",
+        ".github/workflows/analytics.yml"
+      ],
+      "owner": "site"
+    },
+    {
+      "path": "docs/backlog.md",
+      "kind": "state",
+      "claims": [],
+      "owner": "plan"
+    },
+    {
+      "path": "docs/branding/README.md",
+      "kind": "state",
+      "claims": [],
+      "owner": "branding"
+    },
+    {
+      "path": "docs/codebase-map.md",
+      "kind": "state",
+      "claims": [],
+      "owner": "navigation"
+    },
+    {
+      "path": "docs/compatibility.md",
+      "kind": "state",
+      "claims": [
+        "android/core/device/src/main/kotlin/"
+      ],
+      "owner": ":core:device"
+    },
+    {
+      "path": "docs/device-database.md",
+      "kind": "state",
+      "claims": [
+        "android/core/device/src/main/kotlin/",
+        "android/core/device/src/main/assets/device-database.json"
+      ],
+      "owner": ":core:device"
+    },
+    {
+      "path": "docs/dropped.md",
+      "kind": "state",
+      "claims": [],
+      "owner": "plan"
+    },
+    {
+      "path": "docs/evidence/README.md",
+      "kind": "state",
+      "claims": [],
+      "owner": "documentation"
+    },
+    {
+      "path": "docs/evidence/test-devices.md",
+      "kind": "log",
+      "claims": [],
+      "owner": "devices"
+    },
+    {
+      "path": "docs/fdroid.md",
+      "kind": "state",
+      "claims": [
+        "fastlane/",
+        "android/app/build.gradle.kts"
+      ],
+      "owner": "release"
+    },
+    {
+      "path": "docs/fdroid/mr-description.md",
+      "kind": "state",
+      "claims": [],
+      "owner": "release"
+    },
+    {
+      "path": "docs/glossary.md",
+      "kind": "state",
+      "claims": [],
+      "owner": "vocabulary"
+    },
+    {
+      "path": "docs/probe-coverage.md",
+      "kind": "state",
+      "claims": [
+        "android/core/probe/src/main/kotlin/"
+      ],
+      "owner": ":core:probe"
+    },
+    {
+      "path": "docs/probe-schema.md",
+      "kind": "state",
+      "claims": [
+        "android/core/probe/src/main/kotlin/"
+      ],
+      "owner": ":core:probe"
+    },
+    {
+      "path": "docs/quality-checklist.md",
+      "kind": "state",
+      "claims": [],
+      "owner": "release"
+    },
+    {
+      "path": "docs/registry/README.md",
+      "kind": "state",
+      "claims": [],
+      "owner": "documentation"
+    },
+    {
+      "path": "docs/roadmap.md",
+      "kind": "state",
+      "claims": [],
+      "owner": "plan"
+    },
+    {
+      "path": "docs/ui-design.md",
+      "kind": "state",
+      "claims": [
+        "lib/src/ui/"
+      ],
+      "owner": "flutter ui"
+    },
+    {
+      "path": "mcpro_ui.md",
+      "kind": "state",
+      "claims": [],
+      "owner": "ui reference study (external product)"
+    }
+  ]
+}

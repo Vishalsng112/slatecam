@@ -178,8 +178,9 @@ flutter build apk --release
 cd android && ./gradlew checkModuleGraph
 ```
 
-The module map is in [`docs/codebase-map.md`](docs/codebase-map.md), device
-evidence in [`docs/test-devices.md`](docs/test-devices.md), and F-Droid
+The module map is in [`docs/codebase-map.md`](docs/codebase-map.md); start at
+[`docs/README.md`](docs/README.md) for everything else. Device evidence is in
+[`docs/evidence/test-devices.md`](docs/evidence/test-devices.md), and F-Droid
 packaging notes in [`docs/fdroid.md`](docs/fdroid.md).
 
 </details>

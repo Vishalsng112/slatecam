@@ -1,7 +1,8 @@
 # ADR 0041 — mcpro24fps-inspired studio layout
 
-- **Status:** Accepted; extended 2026-11-30 by the full mcpro24fps rebuild
+- **Status:** Accepted
 - **Date:** 2026-11-30
+- **Amended:** 2026-11-30 — full mcpro24fps rebuild
 - **Phase:** 8
 - **Reference:** <https://mcpro24fps.com/> (UI inspiration only; no assets or
   code copied). On-device study: [`../../mcpro_ui.md`](../../mcpro_ui.md).

@@ -1,7 +1,8 @@
 # ADR 0005 — Colour pipeline and picture profiles
 
-- **Status:** Accepted (SlateLog removed by ADR 0020)
+- **Status:** Accepted
 - **Date:** 2026-11-23
+- **Updated by:** ADR 0020 (SlateLog removed)
 - **Phase:** 4 (in progress)
 - **Depends on:** ADR 0003 (modules)
 

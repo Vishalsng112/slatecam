@@ -9,13 +9,18 @@ them. It is the contract that the prober (Phase 1) and the device database
 
 | Tier | Requirements | What the user gets |
 |---|---|---|
-| **Cinema** | Hardware level `FULL` or `LEVEL_3`; `MANUAL_SENSOR`; `MANUAL_POST_PROCESSING`; `DYNAMIC_RANGE_TEN_BIT`; hardware HEVC Main10; verified HLG clip | 10-bit HLG recording, full manual control, GPU profiles and monitoring tools |
+| **Cinema** | Hardware level `FULL` or `LEVEL_3`; `MANUAL_SENSOR`; `MANUAL_POST_PROCESSING`; `DYNAMIC_RANGE_TEN_BIT`; HEVC Main10 (advertised, or proven by a passing encode); **and** passing `hevc_main10_encode` and `camera_hlg10_session` verdicts | 10-bit HLG recording, full manual control, GPU profiles and monitoring tools |
+| **Cinema claimed** | Every cinema requirement present, but one or both verdicts are `not_run` or `fail` | 8-bit until the device report proves the 10-bit path |
 | **Standard** | Hardware level `LIMITED` or better; `MANUAL_SENSOR`; hardware HEVC (8-bit) | 8-bit manual recording, profiles and monitoring in 8-bit |
 | **Basic** | Camera2 API works, auto or limited manual control | 8-bit recording, auto exposure, no cinema features |
 | **Unsupported** | No usable Camera2 surface path | Not shipped a feature set |
 
-A device is placed in a tier from **claimed** capabilities first, then demoted
-if **verification** fails.
+A device reaches **Cinema** only through verification. Claimed capability gets
+it to **Cinema claimed**; the report's encode and session verdicts move it up or
+keep it in 8-bit. A device may encode Main10 without advertising it (MediaTek
+HALs commonly do), so a passing encode counts in place of the advertised
+profile. `TierEvaluator` in `:core:probe` is the implementation; the table above
+and that function must agree.
 
 ## Claimed vs verified
 
@@ -25,8 +30,14 @@ if **verification** fails.
   the codec produced output at the expected profile, the clip carries the
   expected color metadata, and the decoder reads it back.
 
-The UI shows claimed capability and marks verified ones with a check. Users
-can request verification from the device report screen.
+The capture UI offers only what the gates allow. Every refusal carries a
+plain-language reason in state (`FeatureGate.reason`, surfaced as `hlgReason`
+and `recordingError`). Showing that reason beside each disabled control is
+tracked in [`backlog.md`](backlog.md); until then the capture chrome must not
+imply a capability the gate refused.
+
+The device report screen runs the scan. Its verdicts are what the gates read;
+claimed capability alone enables nothing.
 
 ## How a device becomes supported
 
@@ -50,19 +61,30 @@ Quirks are narrow, evidence-backed overrides. Each entry records:
 - The workaround
 - A link to the report that demonstrated the bug
 
-Example shape (final schema defined in Phase 1):
+Example entry (the full schema and matching rules are in
+[device-database.md](device-database.md)):
 
 ```json
 {
-  "device": "manufacturer/model",
-  "fingerprint_prefix": "BRAND/PRODUCT/DEVICE:13/",
-  "min_sdk": 33,
-  "issue": "ten_bit_stream_rejected_by_encoder",
+  "id": "poco-duchamp-force-8bit",
+  "match": {
+    "device_key": "xiaomi/duchamp",
+    "camera_id": null,
+    "fingerprint_prefix": "POCO/duchamp_in/duchamp:",
+    "min_sdk": 33,
+    "max_sdk": null
+  },
+  "issue": "ten_bit_encode_claim_unverified",
   "action": "force_8bit",
-  "reason": "Encoder advertises Main10 but rejects the input surface",
-  "report": "https://github.com/Vishalsng112/slatecam/issues/000"
+  "value": null,
+  "reason": "Encoder reports Main10 but writes an 8-bit Main stream.",
+  "report": "docs/evidence/test-devices.md#10-bit-hlg-attempt--rejected-by-evidence-2026-11-23"
 }
 ```
+
+The action must be one of the known actions in
+[device-database.md](device-database.md#known-quirk-actions); unknown actions are
+kept as data and ignored, so a newer database cannot crash an older app.
 
 Rules for accepting a quirk:
 
@@ -73,5 +95,6 @@ Rules for accepting a quirk:
 ## What we promise
 
 - No device is advertised as cinema-capable without a verified clip.
-- When a feature is unavailable, the UI says why, in plain language.
+- A feature is offered only when a gate allows it, and the refusal reason is
+  carried in state (see the note above on surfacing it in the UI).
 - A user can export their full capability report at any time.

@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "note": "One row per device that has been on the bench. `status` values: verified, withheld (probe or quirk refuses it), unavailable (hardware cannot), not_recorded (nobody measured it yet). Evidence stays chronological in docs/evidence/test-devices.md; this file records the current answer.",
+  "devices": [
+    {
+      "id": "xiaomi-pad-6",
+      "name": "Xiaomi Pad 6",
+      "soc": "Qualcomm Snapdragon 870",
+      "role": "Current second tablet; 8-bit only",
+      "current": true,
+      "capabilities": {
+        "ten_bit_hlg": "unavailable",
+        "ten_bit_note": "No DYNAMIC_RANGE_TEN_BIT and no 4K 4:3 stream; the probe offers no HDR mode",
+        "lens_switch": "not_recorded",
+        "dual_session": "not_recorded",
+        "logical_zoom": "not_recorded"
+      },
+      "evidence": "evidence/test-devices.md"
+    },
+    {
+      "id": "poco-x6-pro",
+      "name": "POCO X6 Pro 5G",
+      "soc": "MediaTek Dimensity 8300-Ultra",
+      "role": "Adversarial device; advertised capability that fails to encode",
+      "current": true,
+      "capabilities": {
+        "ten_bit_hlg": "withheld",
+        "ten_bit_note": "Withheld by quirk and the SPS Main/8-bit verdict",
+        "lens_switch": "verified",
+        "lens_switch_note": "Build 11002: one 16 s clip, 25mm to 16mm to 25mm to 24mm",
+        "dual_session": "verified",
+        "logical_zoom": "verified"
+      },
+      "evidence": "evidence/test-devices.md"
+    },
+    {
+      "id": "oneplus-pad-3",
+      "name": "OnePlus Pad 3",
+      "soc": "Qualcomm Snapdragon 8 Gen 3",
+      "role": "Historical bench; Phase 3 and 5.5 evidence",
+      "current": false,
+      "capabilities": {
+        "ten_bit_hlg": "verified",
+        "ten_bit_note": "HEVC Main10/HLG verified at 4K, FHD and 4:3 (historical)",
+        "lens_switch": "verified",
+        "dual_session": "verified",
+        "logical_zoom": "verified"
+      },
+      "evidence": "evidence/test-devices.md"
+    }
+  ]
+}

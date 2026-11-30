@@ -1,7 +1,6 @@
 # ADR 0029 — Logical-camera zoom handoff
 
-- **Status:** Accepted; discovery, controller and `logicalZoomHandoff`
-  verdict implemented
+- **Status:** Accepted
 - **Date:** 2026-11-25
 - **Phase:** 5.5 (shoot profiles / Movie-Vlog)
 - **Depends on:** ADR 0005 (colour pipeline), ADR 0023 (smooth zoom),

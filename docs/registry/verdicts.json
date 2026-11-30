@@ -1,0 +1,81 @@
+{
+  "schema": 1,
+  "note": "One row per probe verdict family. `evaluator` is the code that measures it; `consumer` is the gate that reads it. A verdict with no consumer is evidence nobody uses; a gate with no verdict would enable a feature on a claim. Rendered into docs/generated/verdict-matrix.md.",
+  "verdicts": [
+    {
+      "id": "hevc_main10_encode",
+      "meaning": "HEVC Main10 encode succeeds at a given size on this camera",
+      "evaluator": {
+        "file": "android/core/probe/src/main/kotlin/io/github/vishalsng112/slatecam/core/probe/verify/EncoderVerifier.kt",
+        "symbols": ["EncoderVerifier"]
+      },
+      "consumer": {
+        "file": "android/core/device/src/main/kotlin/io/github/vishalsng112/slatecam/core/device/CapabilityGates.kt",
+        "symbols": ["tenBitRecording"]
+      },
+      "adrs": ["0004"]
+    },
+    {
+      "id": "camera_hlg10_session",
+      "meaning": "HLG10 Camera2 session configures and delivers frames at a given size",
+      "evaluator": {
+        "file": "android/core/probe/src/main/kotlin/io/github/vishalsng112/slatecam/core/probe/verify/CameraSessionVerifier.kt",
+        "symbols": ["CameraSessionVerifier"]
+      },
+      "consumer": {
+        "file": "android/core/device/src/main/kotlin/io/github/vishalsng112/slatecam/core/device/CapabilityGates.kt",
+        "symbols": ["tenBitRecording"]
+      },
+      "adrs": ["0004"]
+    },
+    {
+      "id": "dualSessionSwitch_cA_cB",
+      "meaning": "Two cameras can be opened together and switched without a recorder teardown",
+      "evaluator": {
+        "file": "android/core/probe/src/main/kotlin/io/github/vishalsng112/slatecam/core/probe/verify/DualSessionSwitchVerifier.kt",
+        "symbols": ["DualSessionSwitchVerifier"]
+      },
+      "consumer": {
+        "file": "android/core/device/src/main/kotlin/io/github/vishalsng112/slatecam/core/device/CapabilityGates.kt",
+        "symbols": ["dualSessionSwitch"]
+      },
+      "adrs": ["0030"]
+    },
+    {
+      "id": "logicalZoomHandoff_cX",
+      "meaning": "CONTROL_ZOOM_RATIO handoff across a logical camera's zoom range is usable",
+      "evaluator": {
+        "file": "android/core/probe/src/main/kotlin/io/github/vishalsng112/slatecam/core/probe/verify/LogicalZoomHandoffVerifier.kt",
+        "symbols": ["LogicalZoomHandoffVerifier"]
+      },
+      "consumer": {
+        "file": "android/core/device/src/main/kotlin/io/github/vishalsng112/slatecam/core/device/CapabilityGates.kt",
+        "symbols": ["logicalZoomHandoff"]
+      },
+      "adrs": ["0029"]
+    },
+    {
+      "id": "concurrent_camera_session",
+      "meaning": "Two cameras configure concurrently (reported for lens-set policy)",
+      "evaluator": {
+        "file": "android/core/probe/src/main/kotlin/io/github/vishalsng112/slatecam/core/probe/verify/ConcurrentSessionVerifier.kt",
+        "symbols": ["ConcurrentSessionVerifier"]
+      },
+      "consumer": null,
+      "note": "Reported to the device database; the bridge reads concurrentWith from the report, not the check",
+      "adrs": ["0030"]
+    },
+    {
+      "id": "lensMatch_cA_cB",
+      "meaning": "Same-facing lens pair exposes converged 3A values usable for an exposure trim",
+      "evaluator": {
+        "file": "android/core/probe/src/main/kotlin/io/github/vishalsng112/slatecam/core/probe/verify/LensMatchVerifier.kt",
+        "symbols": ["LensMatchVerifier"]
+      },
+      "consumer": null,
+      "role": "evidence",
+      "note": "Measurement for the device database, not a runtime gate",
+      "adrs": ["0037"]
+    }
+  ]
+}

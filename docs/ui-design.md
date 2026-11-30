@@ -204,8 +204,8 @@ aliasing on phones in landscape.
 - Opened by tapping the `SHOOT` row in the left exposure column; the row's
   `‹` / `›` arrows switch between Single and Vlog without opening the screen.
 - Full-screen black surface with a `SHOOT MODE` header and two cards:
-  **SINGLE** (one active lens) and **VLOG** (the multi-lens set, formerly
-  “Lens set”).
+  **SINGLE** (one active lens) and **VLOG** (the multi-lens set; ADR 0035
+  names the view).
 - `LENSES` circles switch the active lens in Single and include/exclude in Vlog;
   the amber fill means active or included. A Vlog set needs at least two lenses.
 - `SHOOT PROFILES` applies a saved lens set; the footer closes the screen.

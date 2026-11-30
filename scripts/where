@@ -1,0 +1,208 @@
+#!/usr/bin/env python3
+"""Locate a concern, file, symbol, ADR or verdict in SlateCam.
+
+Answers "where is X" from the generated index in one step, instead of reading
+the docs tree or grepping several modules.
+
+  scripts/where torch                 free text across ids, titles, symbols
+                                      files, ADRs and Pigeon methods
+  scripts/where --file CameraController.kt
+  scripts/where --symbol LensTrim
+  scripts/where --adr 0030
+  scripts/where --verdict logicalZoom
+  scripts/where --module :core:codec
+  scripts/where --json torch          machine-readable, for agents
+
+Exit status is 1 when nothing matches, so a script can gate on it.
+Regenerate the index with `python3 scripts/docs_gen.py`.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+INDEX = os.path.join(ROOT, "docs", "generated", "index.json")
+
+
+def load() -> dict:
+    if not os.path.exists(INDEX):
+        sys.exit("missing docs/generated/index.json; run: python3 scripts/docs_gen.py")
+    with open(INDEX, encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+def owners_of_file(index: dict, path: str) -> list[dict]:
+    return [concern for concern in index["concerns"]
+            if any(owner["file"] == path for owner in concern.get("owners", []))]
+
+
+def file_suffix_match(index: dict, needle: str) -> list[str]:
+    needle = needle.lstrip("./")
+    exact = [path for path in index["files"] if path == needle or path.endswith("/" + needle)]
+    if exact:
+        return exact
+    return [path for path in index["files"] if needle in path]
+
+
+def score(text: str, query: str) -> int:
+    text = text.lower()
+    if text == query:
+        return 100
+    if text.startswith(query):
+        return 60
+    if query in text:
+        return 30
+    return 0
+
+
+def search(index: dict, words: list[str]) -> list[tuple[int, str, dict]]:
+    hits: list[tuple[int, str, dict]] = []
+    for concern in index["concerns"]:
+        owners = " ".join(
+            owner["file"] + " " + " ".join(owner.get("symbols", []))
+            for owner in concern.get("owners", [])
+        )
+        haystack = f"{concern['id']} {concern['title']} {owners}"
+        total = sum(score(haystack, word) for word in words)
+        if total:
+            hits.append((total, "concern", concern))
+    for path, meta in index["files"].items():
+        total = score(path, words[0]) if len(words) == 1 else \
+            sum(score(path, word) for word in words)
+        symbols = " ".join(meta["symbols"] + meta["members"]).lower()
+        total += sum(score(symbols, word) for word in words) // 2
+        if total:
+            hits.append((total, "file", {"path": path, **meta}))
+    for entry in index["adrs"]:
+        haystack = f"{entry['number']} {entry['title']} {entry['status']}"
+        total = sum(score(haystack, word) for word in words)
+        if total:
+            hits.append((total, "adr", entry))
+    for verdict in index["verdicts"]:
+        haystack = f"{verdict['id']} {verdict['meaning']}"
+        total = sum(score(haystack, word) for word in words)
+        if total:
+            hits.append((total, "verdict", verdict))
+    for direction, methods in index.get("pigeon", {}).items():
+        for method in methods:
+            haystack = f"{method['name']} {method['doc']}"
+            total = sum(score(haystack, word) for word in words)
+            if total:
+                hits.append((total, "api", {"direction": direction, **method}))
+    hits.sort(key=lambda item: (-item[0], item[1], json.dumps(item[2], sort_keys=True)))
+    return hits
+
+
+def print_hits(index: dict, hits: list[tuple[int, str, dict]], limit: int) -> None:
+    seen = set()
+    shown = 0
+    for _, kind, item in hits:
+        key = (kind, item.get("id") or item.get("path") or item.get("number") or
+               item.get("name") or item.get("title"))
+        if key in seen:
+            continue
+        seen.add(key)
+        shown += 1
+        if shown > limit:
+            break
+        if kind == "concern":
+            print(f"concern  {item['id']}  —  {item['title']}")
+            print(f"         module: {', '.join(item['modules'])}")
+            for owner in item.get("owners", []):
+                symbols = f"  ({', '.join(owner['symbols'])})" if owner.get("symbols") else ""
+                print(f"         code:   {owner['file']}{symbols}")
+            if item.get("adrs"):
+                print(f"         adr:    {', '.join(item['adrs'])}")
+            print(f"         docs:   docs/generated/concerns.md#{item['id']}")
+        elif kind == "file":
+            print(f"file     {item['path']}  [{item['module']}]")
+            if item["symbols"]:
+                print(f"         symbols: {', '.join(item['symbols'][:10])}")
+            owners = owners_of_file(index, item["path"])
+            if owners:
+                print("         owned by: " + ", ".join(c["id"] for c in owners))
+            else:
+                print("         owned by: (no registry entry — add one to docs/registry/concerns.json)")
+        elif kind == "adr":
+            print(f"adr      {item['number']}  —  {item['title']}")
+            print(f"         status: {item['status']}   date: {item['date']}")
+            print(f"         path:   {item['path']}")
+            citing = [c["id"] for c in index["concerns"] if item["number"] in c.get("adrs", [])]
+            if citing:
+                print(f"         cited by concerns: {', '.join(citing)}")
+        elif kind == "verdict":
+            evaluator = item["evaluator"]["file"]
+            consumer = (item.get("consumer") or {}).get("file")
+            print(f"verdict  {item['id']}  —  {item['meaning']}")
+            print(f"         produced by: {evaluator}")
+            print(f"         consumed by: {consumer or '—'}")
+        elif kind == "api":
+            print(f"api      {item['name']}  ({item['direction']})")
+            print(f"         returns: {item['returns']}")
+            print(f"         args:    {item['args'] or '—'}")
+        print()
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Locate something in SlateCam")
+    parser.add_argument("query", nargs="*", help="free text")
+    parser.add_argument("--file", help="path or basename")
+    parser.add_argument("--symbol", help="declaration name")
+    parser.add_argument("--adr", help="ADR number, e.g. 0030")
+    parser.add_argument("--verdict", help="verdict id")
+    parser.add_argument("--module", help="Gradle module, e.g. :core:codec")
+    parser.add_argument("--json", action="store_true", help="machine-readable output")
+    parser.add_argument("--limit", type=int, default=8)
+    args = parser.parse_args()
+
+    index = load()
+    hits: list[tuple[int, str, dict]] = []
+
+    if args.file:
+        for path in file_suffix_match(index, args.file):
+            hits.append((100, "file", {"path": path, **index["files"][path]}))
+    if args.symbol:
+        needle = args.symbol.lower()
+        for path, meta in index["files"].items():
+            names = meta["symbols"] + meta["members"]
+            if any(name.lower() == needle for name in names):
+                hits.append((100, "file", {"path": path, **meta}))
+    if args.adr:
+        number = args.adr.lstrip("0").zfill(4) if args.adr.isdigit() else args.adr
+        hits += [(100, "adr", entry) for entry in index["adrs"] if entry["number"] == number]
+    if args.verdict:
+        needle = args.verdict.lower()
+        hits += [(100, "verdict", v) for v in index["verdicts"] if needle in v["id"].lower()]
+    if args.module:
+        for path, meta in index["files"].items():
+            if meta["module"] == args.module:
+                hits.append((50, "file", {"path": path, **meta}))
+
+    words = [word.lower() for word in args.query]
+    if words:
+        hits += search(index, words)
+
+    if not args.query and not any([args.file, args.symbol, args.adr, args.verdict, args.module]):
+        parser.error("give a query or one of --file/--symbol/--adr/--verdict/--module")
+
+    if not hits:
+        target = (args.file or args.symbol or args.adr or args.verdict or
+                  args.module or " ".join(args.query))
+        print(f"no match for {target}")
+        return 1
+
+    if args.json:
+        payload = [{"kind": kind, **item} for _, kind, item in hits[: args.limit]]
+        print(json.dumps(payload, indent=2))
+        return 0
+
+    print_hits(index, hits, args.limit)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

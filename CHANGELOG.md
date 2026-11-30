@@ -1293,4 +1293,4 @@ gated hardware features.
   reports.
 - UI: cockpit layout, tablet two-column deck, monitor rail.
 
-Detailed historical evidence is in [`docs/test-devices.md`](docs/test-devices.md).
+Detailed historical evidence is in [`docs/evidence/test-devices.md`](docs/evidence/test-devices.md).

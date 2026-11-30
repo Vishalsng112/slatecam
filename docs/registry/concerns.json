@@ -1,0 +1,1392 @@
+{
+  "schema": 1,
+  "note": "Single source of truth for ownership, change guides and cross-module flows. Rendered by scripts/docs_gen.py into docs/generated/. Extend this file when you add a concern; never add a second owner for an existing symbol.",
+  "concerns": [
+    {
+      "id": "camera-session",
+      "title": "Camera state, session and repeating request",
+      "modules": [
+        ":core:camera"
+      ],
+      "owners": [
+        {
+          "file": "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/CameraController.kt",
+          "symbols": [
+            "CameraController"
+          ]
+        }
+      ],
+      "adrs": [
+        "0003"
+      ]
+    },
+    {
+      "id": "camera-capabilities",
+      "title": "Per-camera capabilities",
+      "modules": [
+        ":core:camera"
+      ],
+      "owners": [
+        {
+          "file": "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/CameraCapabilities.kt",
+          "symbols": [
+            "CameraCapabilities",
+            "CameraCapabilitiesReader"
+          ]
+        }
+      ],
+      "adrs": [
+        "0033"
+      ]
+    },
+    {
+      "id": "zoom",
+      "title": "Zoom target and smooth ramp",
+      "modules": [
+        ":core:camera",
+        ":core:probe"
+      ],
+      "owners": [
+        {
+          "file": "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/SmoothZoom.kt",
+          "symbols": [
+            "SmoothZoom"
+          ]
+        },
+        {
+          "file": "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/CameraController.kt",
+          "symbols": [
+            "setZoomRatio"
+          ]
+        },
+        {
+          "file": "android/core/probe/src/main/kotlin/io/github/vishalsng112/slatecam/core/probe/eval/LogicalZoomMetrics.kt",
+          "symbols": [
+            "LogicalZoomMetrics"
+          ]
+        },
+        {
+          "file": "android/core/probe/src/main/kotlin/io/github/vishalsng112/slatecam/core/probe/verify/LogicalZoomHandoffVerifier.kt",
+          "symbols": [
+            "LogicalZoomHandoffVerifier"
+          ]
+        }
+      ],
+      "adrs": [
+        "0023",
+        "0029"
+      ]
+    },
+    {
+      "id": "recording-modes",
+      "title": "Recording modes, bitrate and bit depth",
+      "modules": [
+        ":core:camera"
+      ],
+      "owners": [
+        {
+          "file": "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/RecordingModeCatalog.kt",
+          "symbols": [
+            "RecordingMode",
+            "RecordingModeCatalog",
+            "RecordingBitrate"
+          ]
+        }
+      ],
+      "adrs": [
+        "0033",
+        "0036"
+      ]
+    },
+    {
+      "id": "video-encoding",
+      "title": "Video codec, depth and transfer",
+      "modules": [
+        ":core:common",
+        ":core:camera",
+        ":core:codec",
+        ":core:probe"
+      ],
+      "owners": [
+        {
+          "file": "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/VideoEncoding.kt",
+          "symbols": [
+            "VideoCodec",
+            "VideoTransfer"
+          ]
+        },
+        {
+          "file": "android/core/codec/src/main/kotlin/io/github/vishalsng112/slatecam/core/codec/VideoEncoderCapabilities.kt",
+          "symbols": [
+            "VideoEncoderCapabilities"
+          ]
+        }
+      ],
+      "adrs": [
+        "0004",
+        "0036"
+      ]
+    },
+    {
+      "id": "lens-match",
+      "title": "Automatic lens matching on switch",
+      "modules": [
+        ":core:common",
+        ":core:camera",
+        ":bridge",
+        ":core:probe"
+      ],
+      "owners": [
+        {
+          "file": "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/LensMatch.kt",
+          "symbols": [
+            "LensMatch",
+            "LensTrim",
+            "SceneColor"
+          ]
+        },
+        {
+          "file": "android/bridge/src/main/kotlin/io/github/vishalsng112/slatecam/bridge/SlateCamBridge.kt",
+          "symbols": [
+            "applyPendingLensMatch"
+          ]
+        },
+        {
+          "file": "android/core/probe/src/main/kotlin/io/github/vishalsng112/slatecam/core/probe/verify/LensMatchVerifier.kt",
+          "symbols": [
+            "LensMatchVerifier"
+          ]
+        }
+      ],
+      "adrs": [
+        "0037"
+      ]
+    },
+    {
+      "id": "lens-set",
+      "title": "Lens set rules and common mode",
+      "modules": [
+        ":core:camera"
+      ],
+      "owners": [
+        {
+          "file": "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/LensSet.kt",
+          "symbols": [
+            "LensSet",
+            "LensSetMode",
+            "LensSetModes"
+          ]
+        }
+      ],
+      "adrs": [
+        "0035",
+        "0007"
+      ]
+    },
+    {
+      "id": "lens-routing",
+      "title": "Lens target routing",
+      "modules": [
+        ":core:camera",
+        ":bridge"
+      ],
+      "owners": [
+        {
+          "file": "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/LensPipeline.kt",
+          "symbols": [
+            "LensPipeline",
+            "LensTarget",
+            "LensRoute"
+          ]
+        },
+        {
+          "file": "android/bridge/src/main/kotlin/io/github/vishalsng112/slatecam/bridge/SlateCamBridge.kt",
+          "symbols": [
+            "applyLensRoute"
+          ]
+        }
+      ],
+      "adrs": [
+        "0040"
+      ]
+    },
+    {
+      "id": "lens-switch-continuity",
+      "title": "Lens switch readiness and frame pump",
+      "modules": [
+        ":bridge",
+        ":core:gpu"
+      ],
+      "owners": [
+        {
+          "file": "android/bridge/src/main/kotlin/io/github/vishalsng112/slatecam/bridge/LensSwitchReadiness.kt",
+          "symbols": [
+            "LensSwitchReadiness"
+          ]
+        },
+        {
+          "file": "android/bridge/src/main/kotlin/io/github/vishalsng112/slatecam/bridge/SwitchFramePump.kt",
+          "symbols": [
+            "SwitchFramePump"
+          ]
+        },
+        {
+          "file": "android/core/gpu/src/main/kotlin/io/github/vishalsng112/slatecam/core/gpu/GlPreviewRenderer.kt",
+          "symbols": [
+            "holdCameraFrames",
+            "repeatLastFrame"
+          ]
+        }
+      ],
+      "adrs": [
+        "0030"
+      ]
+    },
+    {
+      "id": "take-orientation",
+      "title": "Take orientation lock",
+      "modules": [
+        ":core:camera"
+      ],
+      "owners": [
+        {
+          "file": "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/TakeOrientation.kt",
+          "symbols": [
+            "TakeOrientation"
+          ]
+        }
+      ],
+      "adrs": [
+        "0040"
+      ]
+    },
+    {
+      "id": "exposure",
+      "title": "Exposure modes, AE hold and shutter floor",
+      "modules": [
+        ":core:camera",
+        ":core:common"
+      ],
+      "owners": [
+        {
+          "file": "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/ExposureEngine.kt",
+          "symbols": [
+            "ExposureMode",
+            "ExposureController",
+            "ExposureLimits"
+          ]
+        },
+        {
+          "file": "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/AeHoldController.kt",
+          "symbols": [
+            "AeHoldController"
+          ]
+        },
+        {
+          "file": "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/CameraController.kt",
+          "symbols": [
+            "setExposureMode",
+            "submitMetering"
+          ]
+        },
+        {
+          "file": "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/ShutterAngle.kt",
+          "symbols": [
+            "ShutterAngle"
+          ]
+        }
+      ],
+      "adrs": [
+        "0034",
+        "0019"
+      ]
+    },
+    {
+      "id": "metering",
+      "title": "Luma grid metering for program auto",
+      "modules": [
+        ":core:camera",
+        ":core:gpu"
+      ],
+      "owners": [
+        {
+          "file": "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/Metering.kt",
+          "symbols": [
+            "MeteringMode",
+            "ExposureMeter",
+            "MeterSample"
+          ]
+        }
+      ],
+      "adrs": [
+        "0011"
+      ]
+    },
+    {
+      "id": "manual-white-balance",
+      "title": "Manual white balance",
+      "modules": [
+        ":core:camera",
+        ":core:gpu"
+      ],
+      "owners": [
+        {
+          "file": "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/ManualWhiteBalance.kt",
+          "symbols": [
+            "ManualWhiteBalance",
+            "WhiteBalanceGains"
+          ]
+        },
+        {
+          "file": "android/core/gpu/src/main/kotlin/io/github/vishalsng112/slatecam/core/gpu/GlPreviewRenderer.kt",
+          "symbols": [
+            "setManualWhiteBalance"
+          ]
+        }
+      ],
+      "adrs": [
+        "0021"
+      ]
+    },
+    {
+      "id": "frame-analysis",
+      "title": "Luma grid, histogram and focus score",
+      "modules": [
+        ":core:gpu"
+      ],
+      "owners": [
+        {
+          "file": "android/core/gpu/src/main/kotlin/io/github/vishalsng112/slatecam/core/gpu/FrameAnalysis.kt",
+          "symbols": [
+            "FrameAnalysis"
+          ]
+        },
+        {
+          "file": "android/core/gpu/src/main/kotlin/io/github/vishalsng112/slatecam/core/gpu/GlPreviewRenderer.kt",
+          "symbols": [
+            "runAnalysis",
+            "focusScore"
+          ]
+        }
+      ],
+      "adrs": [
+        "0022"
+      ]
+    },
+    {
+      "id": "shading-correction",
+      "title": "Lens-shading (vignette) correction",
+      "modules": [
+        ":core:camera"
+      ],
+      "owners": [
+        {
+          "file": "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/ShadingCorrection.kt",
+          "symbols": [
+            "ShadingCorrection"
+          ]
+        }
+      ],
+      "adrs": [
+        "0009"
+      ]
+    },
+    {
+      "id": "focus",
+      "title": "Focus modes, interface and software focus",
+      "modules": [
+        ":core:camera"
+      ],
+      "owners": [
+        {
+          "file": "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/FocusMode.kt",
+          "symbols": [
+            "FocusMode"
+          ]
+        },
+        {
+          "file": "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/FocusController.kt",
+          "symbols": [
+            "FocusController"
+          ]
+        },
+        {
+          "file": "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/SoftwareFocus.kt",
+          "symbols": [
+            "SoftwareFocusEngine",
+            "SoftwareFocusSettings",
+            "FocusScenario"
+          ]
+        }
+      ],
+      "adrs": [
+        "0010",
+        "0012",
+        "0031"
+      ]
+    },
+    {
+      "id": "fp16-intermediate",
+      "title": "FP16 encoder intermediate",
+      "modules": [
+        ":core:gpu"
+      ],
+      "owners": [
+        {
+          "file": "android/core/gpu/src/main/kotlin/io/github/vishalsng112/slatecam/core/gpu/GlPreviewRenderer.kt",
+          "symbols": [
+            "renderEncoder",
+            "ensureIntermediate"
+          ]
+        }
+      ],
+      "adrs": [
+        "0017"
+      ]
+    },
+    {
+      "id": "colour-shader",
+      "title": "Scene-linear shader and output routing",
+      "modules": [
+        ":core:gpu"
+      ],
+      "owners": [
+        {
+          "file": "android/core/gpu/src/main/kotlin/io/github/vishalsng112/slatecam/core/gpu/GlPreviewRenderer.kt",
+          "symbols": [
+            "setGlRotation"
+          ]
+        }
+      ],
+      "adrs": [
+        "0018",
+        "0016",
+        "0005"
+      ]
+    },
+    {
+      "id": "flicker-safe-exposure",
+      "title": "Flicker-safe exposure grid",
+      "modules": [
+        ":core:common"
+      ],
+      "owners": [
+        {
+          "file": "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/FlickerGrid.kt",
+          "symbols": [
+            "FlickerGrid"
+          ]
+        }
+      ],
+      "adrs": [
+        "0019"
+      ]
+    },
+    {
+      "id": "viewfinder-gestures",
+      "title": "Tap-to-focus and pinch zoom",
+      "modules": [
+        "flutter",
+        ":core:gpu",
+        ":core:camera"
+      ],
+      "owners": [
+        {
+          "file": "lib/src/ui/capture_screen.dart",
+          "symbols": []
+        },
+        {
+          "file": "android/core/gpu/src/main/kotlin/io/github/vishalsng112/slatecam/core/gpu/GlPreviewRenderer.kt",
+          "symbols": [
+            "viewfinderToBuffer"
+          ]
+        },
+        {
+          "file": "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/CameraController.kt",
+          "symbols": [
+            "setFocusPoint"
+          ]
+        }
+      ],
+      "adrs": [
+        "0013"
+      ]
+    },
+    {
+      "id": "orientation",
+      "title": "Orientation and portrait recording",
+      "modules": [
+        ":app",
+        ":bridge",
+        ":core:camera",
+        ":core:gpu",
+        "flutter"
+      ],
+      "owners": [
+        {
+          "file": "android/app/src/main/kotlin/io/github/vishalsng112/slatecam/MainActivity.kt",
+          "symbols": [
+            "MainActivity"
+          ]
+        },
+        {
+          "file": "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/CameraController.kt",
+          "symbols": [
+            "recordingOrientationHint",
+            "glRotationDegrees"
+          ]
+        },
+        {
+          "file": "lib/src/ui/capture_screen.dart",
+          "symbols": []
+        }
+      ],
+      "adrs": [
+        "0006",
+        "0032"
+      ]
+    },
+    {
+      "id": "picture-profiles",
+      "title": "Picture profiles and look pipeline",
+      "modules": [
+        ":core:profile",
+        ":core:gpu"
+      ],
+      "owners": [
+        {
+          "file": "android/core/profile/src/main/kotlin/io/github/vishalsng112/slatecam/core/profile/PictureProfile.kt",
+          "symbols": [
+            "PictureProfile",
+            "ProfileSettings"
+          ]
+        },
+        {
+          "file": "android/core/profile/src/main/kotlin/io/github/vishalsng112/slatecam/core/profile/PictureProfileLibrary.kt",
+          "symbols": [
+            "PictureProfileLibrary",
+            "UserPictureProfile"
+          ]
+        },
+        {
+          "file": "android/core/profile/src/main/kotlin/io/github/vishalsng112/slatecam/core/profile/Lut3D.kt",
+          "symbols": [
+            "Lut3D"
+          ]
+        },
+        {
+          "file": "android/core/profile/src/main/kotlin/io/github/vishalsng112/slatecam/core/profile/LutLibrary.kt",
+          "symbols": [
+            "LutLibrary"
+          ]
+        }
+      ],
+      "adrs": [
+        "0020",
+        "0025"
+      ]
+    },
+    {
+      "id": "profile-persistence",
+      "title": "Custom profile persistence",
+      "modules": [
+        ":bridge"
+      ],
+      "owners": [
+        {
+          "file": "android/bridge/src/main/kotlin/io/github/vishalsng112/slatecam/bridge/SlateCamBridge.kt",
+          "symbols": [
+            "setProfileSettings",
+            "encodeSettings",
+            "decodeSettings"
+          ]
+        }
+      ],
+      "adrs": [
+        "0025"
+      ]
+    },
+    {
+      "id": "calibration",
+      "title": "Per-lens calibration and input profile",
+      "modules": [
+        ":core:device",
+        ":core:profile"
+      ],
+      "owners": [
+        {
+          "file": "android/core/device/src/main/kotlin/io/github/vishalsng112/slatecam/core/device/DeviceDatabase.kt",
+          "symbols": [
+            "CalibrationEntry"
+          ]
+        },
+        {
+          "file": "android/core/profile/src/main/kotlin/io/github/vishalsng112/slatecam/core/profile/InputProfile.kt",
+          "symbols": [
+            "InputProfile"
+          ]
+        }
+      ],
+      "adrs": [
+        "0037"
+      ]
+    },
+    {
+      "id": "viewfinder-resolution",
+      "title": "Independent viewfinder resolution",
+      "modules": [
+        ":core:gpu",
+        ":bridge",
+        "flutter"
+      ],
+      "owners": [
+        {
+          "file": "android/bridge/src/main/kotlin/io/github/vishalsng112/slatecam/bridge/SlateCamBridge.kt",
+          "symbols": [
+            "previewOutputFor"
+          ]
+        },
+        {
+          "file": "android/core/gpu/src/main/kotlin/io/github/vishalsng112/slatecam/core/gpu/GlPreviewRenderer.kt",
+          "symbols": []
+        }
+      ],
+      "adrs": [
+        "0015",
+        "0022"
+      ]
+    },
+    {
+      "id": "stabilisation",
+      "title": "Stabilisation mode (OIS/EIS, gyro reserved)",
+      "modules": [
+        ":core:common",
+        ":core:camera",
+        ":bridge"
+      ],
+      "owners": [
+        {
+          "file": "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/Stabilization.kt",
+          "symbols": [
+            "StabilizationMode"
+          ]
+        },
+        {
+          "file": "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/CameraController.kt",
+          "symbols": [
+            "setStabilization"
+          ]
+        }
+      ],
+      "adrs": [
+        "0038",
+        "0010"
+      ]
+    },
+    {
+      "id": "torch",
+      "title": "Torch (off/on/auto)",
+      "modules": [
+        ":core:camera"
+      ],
+      "owners": [
+        {
+          "file": "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/CameraController.kt",
+          "symbols": [
+            "setTorchMode",
+            "evaluateTorchAuto"
+          ]
+        }
+      ],
+      "adrs": []
+    },
+    {
+      "id": "rendering",
+      "title": "Frame rendering, shader and overlays",
+      "modules": [
+        ":core:gpu"
+      ],
+      "owners": [
+        {
+          "file": "android/core/gpu/src/main/kotlin/io/github/vishalsng112/slatecam/core/gpu/GlPreviewRenderer.kt",
+          "symbols": [
+            "GlPreviewRenderer"
+          ]
+        }
+      ],
+      "adrs": [
+        "0022",
+        "0018"
+      ]
+    },
+    {
+      "id": "telemetry",
+      "title": "Live telemetry versus configuration state",
+      "modules": [
+        ":bridge",
+        "flutter"
+      ],
+      "owners": [
+        {
+          "file": "android/bridge/src/main/kotlin/io/github/vishalsng112/slatecam/bridge/SlateCamBridge.kt",
+          "symbols": [
+            "pushTelemetry",
+            "pushState"
+          ]
+        },
+        {
+          "file": "lib/src/ui/capture_screen.dart",
+          "symbols": []
+        }
+      ],
+      "adrs": [
+        "0024"
+      ]
+    },
+    {
+      "id": "recording",
+      "title": "Recording, mux and audio",
+      "modules": [
+        ":core:codec",
+        ":core:common"
+      ],
+      "owners": [
+        {
+          "file": "android/core/codec/src/main/kotlin/io/github/vishalsng112/slatecam/core/codec/ClipRecorder.kt",
+          "symbols": [
+            "ClipRecorder"
+          ]
+        },
+        {
+          "file": "android/core/codec/src/main/kotlin/io/github/vishalsng112/slatecam/core/codec/GyroRecorder.kt",
+          "symbols": [
+            "GyroRecorder"
+          ]
+        },
+        {
+          "file": "android/core/codec/src/main/kotlin/io/github/vishalsng112/slatecam/core/codec/AudioInputs.kt",
+          "symbols": [
+            "AudioInputs",
+            "AudioCaptureFormat"
+          ]
+        },
+        {
+          "file": "android/core/codec/src/main/kotlin/io/github/vishalsng112/slatecam/core/codec/AudioMonitor.kt",
+          "symbols": [
+            "AudioMonitor"
+          ]
+        },
+        {
+          "file": "android/core/codec/src/main/kotlin/io/github/vishalsng112/slatecam/core/codec/AudioMeter.kt",
+          "symbols": [
+            "AudioMeter",
+            "AudioLevel"
+          ]
+        },
+        {
+          "file": "android/core/codec/src/main/kotlin/io/github/vishalsng112/slatecam/core/codec/AudioLimiter.kt",
+          "symbols": [
+            "AudioLimiter"
+          ]
+        },
+        {
+          "file": "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/GyroAligner.kt",
+          "symbols": [
+            "GyroAligner"
+          ]
+        }
+      ],
+      "adrs": [
+        "0004",
+        "0028"
+      ]
+    },
+    {
+      "id": "media-library",
+      "title": "Clip library and playback",
+      "modules": [
+        ":core:storage",
+        "flutter"
+      ],
+      "owners": [
+        {
+          "file": "android/core/storage/src/main/kotlin/io/github/vishalsng112/slatecam/core/storage/MediaLibrary.kt",
+          "symbols": [
+            "MediaLibrary",
+            "StoredClip"
+          ]
+        },
+        {
+          "file": "lib/src/ui/playback_screen.dart",
+          "symbols": []
+        }
+      ],
+      "adrs": [
+        "0026"
+      ]
+    },
+    {
+      "id": "hevc-sps",
+      "title": "HEVC SPS verification",
+      "modules": [
+        ":core:common"
+      ],
+      "owners": [
+        {
+          "file": "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/HevcSps.kt",
+          "symbols": [
+            "HevcSps"
+          ]
+        }
+      ],
+      "adrs": [
+        "0004"
+      ]
+    },
+    {
+      "id": "device-database",
+      "title": "Device database, quirks and gates",
+      "modules": [
+        ":core:device"
+      ],
+      "owners": [
+        {
+          "file": "android/core/device/src/main/kotlin/io/github/vishalsng112/slatecam/core/device/DeviceDatabase.kt",
+          "symbols": [
+            "DeviceDatabase",
+            "QuirkActions",
+            "DeviceDatabaseSnapshot"
+          ]
+        },
+        {
+          "file": "android/core/device/src/main/kotlin/io/github/vishalsng112/slatecam/core/device/DeviceDatabaseRepository.kt",
+          "symbols": [
+            "DeviceDatabaseRepository"
+          ]
+        },
+        {
+          "file": "android/core/device/src/main/kotlin/io/github/vishalsng112/slatecam/core/device/CapabilityGates.kt",
+          "symbols": [
+            "CapabilityGates",
+            "FeatureGate"
+          ]
+        }
+      ],
+      "adrs": [
+        "0007"
+      ]
+    },
+    {
+      "id": "probe",
+      "title": "Capability prober",
+      "modules": [
+        ":core:probe",
+        ":feature:devicereport"
+      ],
+      "owners": [
+        {
+          "file": "android/core/probe/src/main/kotlin/io/github/vishalsng112/slatecam/core/probe/ProbeRunner.kt",
+          "symbols": [
+            "ProbeRunner"
+          ]
+        },
+        {
+          "file": "android/core/probe/src/main/kotlin/io/github/vishalsng112/slatecam/core/probe/source/CameraSource.kt",
+          "symbols": [
+            "CameraSource"
+          ]
+        },
+        {
+          "file": "android/core/probe/src/main/kotlin/io/github/vishalsng112/slatecam/core/probe/eval/CameraRoles.kt",
+          "symbols": [
+            "CameraRoles"
+          ]
+        },
+        {
+          "file": "android/core/probe/src/main/kotlin/io/github/vishalsng112/slatecam/core/probe/eval/LensEligibility.kt",
+          "symbols": [
+            "LensEligibility"
+          ]
+        },
+        {
+          "file": "android/core/probe/src/main/kotlin/io/github/vishalsng112/slatecam/core/probe/eval/LogicalZoom.kt",
+          "symbols": [
+            "LogicalZoom"
+          ]
+        },
+        {
+          "file": "android/feature/devicereport/src/main/kotlin/io/github/vishalsng112/slatecam/feature/devicereport/DeviceReportService.kt",
+          "symbols": [
+            "DeviceReportService"
+          ]
+        },
+        {
+          "file": "android/core/probe/src/main/kotlin/io/github/vishalsng112/slatecam/core/probe/eval/Presets.kt",
+          "symbols": [
+            "PresetCatalog"
+          ]
+        },
+        {
+          "file": "android/core/probe/src/main/kotlin/io/github/vishalsng112/slatecam/core/probe/model/ProbeReport.kt",
+          "symbols": [
+            "ProbeReport"
+          ]
+        },
+        {
+          "file": "android/core/probe/src/main/kotlin/io/github/vishalsng112/slatecam/core/probe/source/EncoderSource.kt",
+          "symbols": [
+            "EncoderSource"
+          ]
+        },
+        {
+          "file": "android/core/probe/src/main/kotlin/io/github/vishalsng112/slatecam/core/probe/source/Sources.kt",
+          "symbols": [
+            "DeviceSource",
+            "SystemSource",
+            "DisplaySource",
+            "AudioSource"
+          ]
+        },
+        {
+          "file": "android/core/probe/src/main/kotlin/io/github/vishalsng112/slatecam/core/probe/verify/CameraSessionVerifier.kt",
+          "symbols": [
+            "CameraSessionVerifier"
+          ]
+        },
+        {
+          "file": "android/core/probe/src/main/kotlin/io/github/vishalsng112/slatecam/core/probe/verify/ConcurrentSessionVerifier.kt",
+          "symbols": [
+            "ConcurrentSessionVerifier"
+          ]
+        },
+        {
+          "file": "android/core/probe/src/main/kotlin/io/github/vishalsng112/slatecam/core/probe/verify/DualSessionSwitchVerifier.kt",
+          "symbols": [
+            "DualSessionSwitchVerifier"
+          ]
+        },
+        {
+          "file": "android/core/probe/src/main/kotlin/io/github/vishalsng112/slatecam/core/probe/verify/EncoderVerifier.kt",
+          "symbols": [
+            "EncoderVerifier"
+          ]
+        }
+      ],
+      "adrs": [
+        "0001"
+      ]
+    },
+    {
+      "id": "bridge",
+      "title": "Flutter state and commands",
+      "modules": [
+        ":bridge"
+      ],
+      "owners": [
+        {
+          "file": "android/bridge/src/main/kotlin/io/github/vishalsng112/slatecam/bridge/SlateCamBridge.kt",
+          "symbols": [
+            "SlateCamBridge"
+          ]
+        },
+        {
+          "file": "pigeon/slatecam.dart",
+          "symbols": []
+        },
+        {
+          "file": "android/bridge/src/main/kotlin/io/github/vishalsng112/slatecam/bridge/pigeon/SlateCamPigeon.kt",
+          "symbols": []
+        },
+        {
+          "file": "lib/src/pigeon/slatecam.g.dart",
+          "symbols": []
+        }
+      ],
+      "adrs": [
+        "0024"
+      ]
+    },
+    {
+      "id": "ui-control-surface",
+      "title": "Control surface and UI shell",
+      "modules": [
+        "flutter"
+      ],
+      "owners": [
+        {
+          "file": "lib/src/ui/capture_screen.dart",
+          "symbols": []
+        },
+        {
+          "file": "lib/src/ui/control_deck.dart",
+          "symbols": []
+        },
+        {
+          "file": "lib/src/ui/ui_keys.dart",
+          "symbols": []
+        },
+        {
+          "file": "lib/main.dart",
+          "symbols": []
+        },
+        {
+          "file": "lib/src/ui/painters.dart",
+          "symbols": []
+        },
+        {
+          "file": "lib/src/ui/shoot_mode_screen.dart",
+          "symbols": []
+        },
+        {
+          "file": "lib/src/ui/widgets.dart",
+          "symbols": []
+        },
+        {
+          "file": "lib/src/ui/ui_tokens.dart",
+          "symbols": []
+        },
+        {
+          "file": "lib/src/ui/zoom_plugin.dart",
+          "symbols": []
+        }
+      ],
+      "adrs": [
+        "0008",
+        "0039",
+        "0041"
+      ]
+    },
+    {
+      "id": "ai",
+      "title": "AI contracts (engine is NoOp)",
+      "modules": [
+        ":core:ai"
+      ],
+      "owners": [
+        {
+          "file": "android/core/ai/src/main/kotlin/io/github/vishalsng112/slatecam/core/ai/AiEngine.kt",
+          "symbols": [
+            "AiEngine",
+            "AiConfig",
+            "AiFrameResult"
+          ]
+        },
+        {
+          "file": "android/core/ai/src/main/kotlin/io/github/vishalsng112/slatecam/core/ai/AiFrameGate.kt",
+          "symbols": [
+            "AiFrameGate"
+          ]
+        },
+        {
+          "file": "android/core/ai/src/main/kotlin/io/github/vishalsng112/slatecam/core/ai/NoOpAiEngine.kt",
+          "symbols": [
+            "NoOpAiEngine"
+          ]
+        }
+      ],
+      "adrs": [
+        "0003"
+      ]
+    },
+    {
+      "id": "colour-calibration",
+      "title": "Colour calibration math",
+      "modules": [
+        ":core:profile"
+      ],
+      "owners": [
+        {
+          "file": "android/core/profile/src/main/kotlin/io/github/vishalsng112/slatecam/core/profile/ColorCalibration.kt",
+          "symbols": [
+            "ColorCalibration"
+          ]
+        }
+      ],
+      "adrs": [
+        "0037"
+      ]
+    },
+    {
+      "id": "shoot-profiles",
+      "title": "Shoot profiles (movie/vlog lens sets)",
+      "modules": [
+        ":bridge"
+      ],
+      "owners": [
+        {
+          "file": "android/bridge/src/main/kotlin/io/github/vishalsng112/slatecam/bridge/ShootProfileStore.kt",
+          "symbols": [
+            "ShootProfileStore",
+            "ShootProfileEntry"
+          ]
+        }
+      ],
+      "adrs": [
+        "0007",
+        "0035"
+      ]
+    }
+  ],
+  "changes": [
+    {
+      "change": "Add a recording mode",
+      "start": {
+        "file": "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/RecordingModeCatalog.kt",
+        "symbols": [
+          "RecordingModeCatalog"
+        ]
+      },
+      "then": [
+        "Probe preset and verifier mapping in `SlateCamBridge.tenBitVerifier`",
+        "`docs/probe-schema.md` if the new size needs verification"
+      ],
+      "docs": [
+        "docs/generated/concerns.md#recording-modes"
+      ]
+    },
+    {
+      "change": "Add a camera capability",
+      "start": {
+        "file": "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/CameraCapabilities.kt",
+        "symbols": [
+          "CameraCapabilities"
+        ]
+      },
+      "then": [
+        "Probe source and report model if it must be reported",
+        "UI state only if it is shown"
+      ],
+      "docs": [
+        "docs/generated/concerns.md#camera-capabilities"
+      ]
+    },
+    {
+      "change": "Fix a lens, role or AUX issue",
+      "start": {
+        "file": "android/core/probe/src/main/kotlin/io/github/vishalsng112/slatecam/core/probe/source/CameraSource.kt",
+        "symbols": [
+          "CameraSource"
+        ]
+      },
+      "then": [
+        "`CameraRoles` and `LensEligibility` in `:core:probe`",
+        "`docs/probe-schema.md`, `docs/device-database.md`"
+      ],
+      "docs": [
+        "docs/generated/concerns.md#probe"
+      ]
+    },
+    {
+      "change": "Change preview or recording orientation",
+      "start": {
+        "file": "android/core/gpu/src/main/kotlin/io/github/vishalsng112/slatecam/core/gpu/GlPreviewRenderer.kt",
+        "symbols": [
+          "setGlRotation"
+        ]
+      },
+      "then": [
+        "`CameraController.glRotationDegrees`",
+        "`TakeOrientation` if the take is affected"
+      ],
+      "docs": [
+        "docs/adr/0006-orientation-aspect.md",
+        "docs/generated/concerns.md#orientation"
+      ]
+    },
+    {
+      "change": "Add a colour transform, log or LUT stage",
+      "start": {
+        "file": "android/core/profile/src/main/kotlin/io/github/vishalsng112/slatecam/core/profile/PictureProfile.kt",
+        "symbols": [
+          "PictureProfile"
+        ]
+      },
+      "then": [
+        "`GlPreviewRenderer` shader source and `drawQuad` uniforms",
+        "Both outputs stay in the single pixel path"
+      ],
+      "docs": [
+        "docs/adr/0005-colour-pipeline.md",
+        "docs/adr/0018-scene-linear-shader.md"
+      ]
+    },
+    {
+      "change": "Add an AI feature",
+      "start": {
+        "file": "android/core/ai/src/main/kotlin/io/github/vishalsng112/slatecam/core/ai/AiEngine.kt",
+        "symbols": [
+          "AiEngine"
+        ]
+      },
+      "then": [
+        "Renderer offscreen pass and `AiFrameGate`",
+        "Bridge config and UI; the encoder path must not gain a second camera feed"
+      ],
+      "docs": [
+        "docs/generated/concerns.md#ai"
+      ]
+    },
+    {
+      "change": "Add a UI control",
+      "start": {
+        "file": "pigeon/slatecam.dart",
+        "symbols": []
+      },
+      "then": [
+        "Regenerate Pigeon (command in `docs/codebase-map.md`)",
+        "`SlateCamBridge`, `control_deck.dart` or `capture_screen.dart`",
+        "Add a key in `ui_keys.dart` and document it in `docs/ui-design.md`"
+      ],
+      "docs": [
+        "docs/generated/pigeon-contract.md",
+        "docs/ui-design.md"
+      ]
+    },
+    {
+      "change": "Add or change audio routing or metering",
+      "start": {
+        "file": "android/core/codec/src/main/kotlin/io/github/vishalsng112/slatecam/core/codec/AudioInputs.kt",
+        "symbols": [
+          "AudioInputs"
+        ]
+      },
+      "then": [
+        "`AudioMonitor`, `AudioMeter` and the `ClipRecorder` audio loop",
+        "`SlateCamBridge` ticker and `AudioTelemetry`"
+      ],
+      "docs": [
+        "docs/adr/0028-audio-input-monitoring.md"
+      ]
+    },
+    {
+      "change": "Add a device quirk",
+      "start": {
+        "file": "android/core/device/src/main/kotlin/io/github/vishalsng112/slatecam/core/device/DeviceDatabase.kt",
+        "symbols": [
+          "QuirkActions"
+        ]
+      },
+      "then": [
+        "`assets/device-database.json` entry",
+        "Consumer of the quirk action and report evidence"
+      ],
+      "docs": [
+        "docs/device-database.md"
+      ]
+    },
+    {
+      "change": "Change grading or HLG policy",
+      "start": {
+        "file": "android/core/device/src/main/kotlin/io/github/vishalsng112/slatecam/core/device/CapabilityGates.kt",
+        "symbols": [
+          "tenBitRecording"
+        ]
+      },
+      "then": [
+        "`ClipRecorder` and `VideoEncoderCapabilities`",
+        "Probe verification, ADR 0004"
+      ],
+      "docs": [
+        "docs/adr/0004-recording.md",
+        "docs/compatibility.md"
+      ]
+    },
+    {
+      "change": "Add or change a probe verdict",
+      "start": {
+        "file": "android/core/probe/src/main/kotlin/io/github/vishalsng112/slatecam/core/probe/ProbeRunner.kt",
+        "symbols": [
+          "ProbeRunner"
+        ]
+      },
+      "then": [
+        "Verifier in `:core:probe/verify` and the report model",
+        "`docs/registry/verdicts.json` row (evaluator and gate consumer)",
+        "`docs/probe-schema.md`"
+      ],
+      "docs": [
+        "docs/generated/verdict-matrix.md",
+        "docs/probe-schema.md"
+      ]
+    },
+    {
+      "change": "Rename or move a symbol",
+      "start": {
+        "file": "docs/registry/concerns.json",
+        "symbols": []
+      },
+      "then": [
+        "`python3 scripts/docs_gen.py`",
+        "`scripts/verify --strict`"
+      ],
+      "docs": [
+        "docs/generated/code-index.md"
+      ]
+    }
+  ],
+  "flows": [
+    {
+      "title": "Control",
+      "steps": [
+        "Flutter \u2192 Pigeon `SlateCamHostApi`",
+        "`SlateCamBridge` \u2192 `CameraController`, `:core:codec`, `:core:gpu` or `:core:device`"
+      ]
+    },
+    {
+      "title": "Frame",
+      "steps": [
+        "Camera2 \u2192 `GlPreviewRenderer.cameraSurface` (SurfaceTexture)",
+        "`GlPreviewRenderer.drawFrame` \u2192 preview EGL surface (overlays)",
+        "Same frame \u2192 encoder EGL surface (clean) and the analysis FBO"
+      ]
+    },
+    {
+      "title": "State",
+      "steps": [
+        "`CameraController` and renderer analysis \u2192 `SlateCamBridge`",
+        "`onState` (configuration) and `onTelemetry` (live readouts)",
+        "`CaptureScreen` ValueNotifier \u2192 status, dock, zoom and monitor builders"
+      ]
+    },
+    {
+      "title": "Recording",
+      "steps": [
+        "`SlateCamBridge.startRecording` \u2192 `ClipRecorder.start` (encoder surface)",
+        "Renderer draws each frame to preview and encoder",
+        "`MediaMuxer` \u2192 MediaStore"
+      ]
+    },
+    {
+      "title": "Media",
+      "steps": [
+        "MediaStore (`Movies/SlateCam`) \u2192 `:core:storage` `MediaLibrary`",
+        "Pigeon media API \u2192 `playback_screen.dart` \u2192 `video_player` (ExoPlayer)",
+        "The camera closes while the clips screen is open and reopens on pop"
+      ]
+    },
+    {
+      "title": "Audio",
+      "steps": [
+        "`AudioManager` inputs \u2192 `AudioInputs` \u2192 `AudioMonitor` (pre-roll)",
+        "10 Hz `AudioTelemetry` \u2192 Flutter audio card",
+        "`AudioInputs` \u2192 `ClipRecorder` audio thread (gain, limiter, meter) \u2192 AAC \u2192 `MediaMuxer`"
+      ]
+    },
+    {
+      "title": "Probe",
+      "steps": [
+        "Device report UI or `--ez run_probe` \u2192 `ProbeRunner`",
+        "Sources and verifiers \u2192 `files/probe.json` (opt-in archive)",
+        "`DeviceDatabaseRepository` snapshot \u2192 `CapabilityGates` and the mode catalog"
+      ]
+    },
+    {
+      "title": "Device database",
+      "steps": [
+        "`assets/device-database.json` + `files/device-database.json` \u2192 merged database",
+        "Quirks (force 8-bit, antibanding, NR) and per-camera calibration",
+        "Bridge applies them on camera change"
+      ]
+    }
+  ]
+}
