@@ -31,6 +31,35 @@ the first-run dialog and viewfinder:
   the receiving app gets the JSON through the FileProvider content URI.
 - Swipe up on the viewfinder opens the Controls sheet; swipe down closes it.
 
+## POCO X6 Pro ultrawide discovery — 1.1.1 (build 11001, 2026-11-30)
+
+Reported regression: after the 1.1.0 first-run scan the vendor-hidden ultrawide
+was missing from the lens set on the POCO X6 Pro 5G. Reproduced on hardware with
+1.1.1: camera `2` (`back`, `ultrawide`, 15.6 mm) was `exposed=false` and
+`openable=false`, but logical camera `4` advertised a `0.621` ultrawide stop on
+phases `0` and `2` and reported `handoff_eligible=true`. The zoom rail already
+offered `0.60x`, but the shoot card only listed directly openable cameras.
+
+Fix (no device/model branch):
+
+- Hidden physical lenses covered by an eligible logical camera's zoom stops are
+  now part of the shoot set even when direct openability is false.
+- Selecting such a lens routes through `selectLensStop(logicalId, stopRatio)`
+  instead of opening the hidden physical ID.
+- Lens-set membership and profiles use the physical lens ID, so the same
+  ultrawide is selectable in Single lens and Lens set modes.
+- Highlighting follows `activePhysicalCameraId`, so the 16 mm circle stays amber
+  when the logical camera is at the 0.62x stop.
+
+Verified on the POCO X6 Pro 5G (`xiaomi/duchamp`, Android 16, build 11001):
+
+- shoot card showed `16mm | 25mm | 24mm` and `Default · 3`;
+- tapping `16mm` logged `lens stop camera=4 ratio=0.621` and
+  `camera=4 activePhysical=2 zoom=0.6262`; the preview widened and the 16 mm
+  circle became active;
+- tapping `25mm` switched back to camera `0` at 1.0x;
+- Lens set mode showed all three lenses selected.
+
 ## Reference devices
 
 | Device | SoC | Role | Why it matters |

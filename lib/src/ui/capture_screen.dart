@@ -1000,7 +1000,8 @@ class _CaptureScreenState extends State<CaptureScreen>
                     // active lens; outside a take it toggles membership.
                     final switchLens = !setMode || state.isRecording;
                     final highlighted = switchLens
-                        ? lens.id == state.cameraId
+                        ? lens.id == state.cameraId ||
+                              lens.id == state.activePhysicalCameraId
                         : lens.selected;
                     return ShootLensCircle(
                       key: UiKeys.lens(lens.id),

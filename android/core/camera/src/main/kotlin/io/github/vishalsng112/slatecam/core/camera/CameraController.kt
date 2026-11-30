@@ -24,7 +24,9 @@ import io.github.vishalsng112.slatecam.core.common.FlickerGrid
 import io.github.vishalsng112.slatecam.core.common.StabilizationMode
 import io.github.vishalsng112.slatecam.core.common.LensSample
 import io.github.vishalsng112.slatecam.core.common.ShutterAngle
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
+import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
 
 /** Snapshot of camera state. Kotlin owns this; Dart only renders it. */
@@ -345,6 +347,24 @@ class CameraController(private val context: Context) {
             closeInternal()
             emit()
         }
+    }
+
+    /**
+     * Closes and waits for the camera thread to release the device/session.
+     *
+     * A synchronous [close] is the wrong contract for the UI, but the prober
+     * must not open hidden lenses while this app still holds a camera: Camera2
+     * reports that transient state as "not openable" and the lens disappears
+     * from the probed data. Probe callers use this variant before scanning.
+     */
+    fun closeBlocking(timeoutMs: Long = 2_000) {
+        val latch = CountDownLatch(1)
+        handler.post {
+            closeInternal()
+            emit()
+            latch.countDown()
+        }
+        latch.await(timeoutMs, TimeUnit.MILLISECONDS)
     }
 
     /** Re-emit the current state after the bridge changes which controller is active. */

@@ -333,7 +333,20 @@ class CameraSource(private val context: Context) {
         ) {
             return false
         }
-        val thread = HandlerThread("probe-open-$id").apply { start() }
+        // A transient CAMERA_IN_USE while another session is still releasing,
+        // or a vendor service hiccup, must not permanently mark a lens hidden.
+        // Retry the dynamic open test before deciding the probed verdict.
+        repeat(3) { attempt ->
+            if (openOnce(manager, id, attempt)) return true
+            if (attempt < 2) {
+                runCatching { Thread.sleep(250L) }
+            }
+        }
+        return false
+    }
+
+    private fun openOnce(manager: CameraManager, id: String, attempt: Int): Boolean {
+        val thread = HandlerThread("probe-open-$id-$attempt").apply { start() }
         val handler = Handler(thread.looper)
         val executor = java.util.concurrent.Executor { handler.post(it) }
         val latch = java.util.concurrent.CountDownLatch(1)

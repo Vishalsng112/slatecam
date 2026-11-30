@@ -1228,7 +1228,9 @@ class _ControlDeckState extends State<ControlDeck> {
     // Single lens: the circle switches the active lens. Lens set: it toggles
     // membership. The amber highlight follows whichever action is active.
     final single = state.lensSetMode == 'single';
-    final highlighted = single ? lens.id == state.cameraId : lens.selected;
+    final highlighted = single
+        ? lens.id == state.cameraId || lens.id == state.activePhysicalCameraId
+        : lens.selected;
     return ShootLensCircle(
       label: label,
       tooltip: lens.label,

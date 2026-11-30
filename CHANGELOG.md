@@ -7,6 +7,29 @@ phase order/status belongs in [`docs/roadmap.md`](docs/roadmap.md).
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Build numbers
 are the APK `versionCode` used during device tests.
 
+## [1.1.1] - 2026-11-30
+
+### Fixed — hidden/ultrawide lens discovery
+- Hidden physical lenses that are covered by an eligible logical camera's zoom
+  stops now join the shoot set even when direct openability is false. Selecting
+  them routes through the probed logical stop (`selectLensStop`) instead of
+  trying to open the hidden physical ID. This restores the POCO X6 Pro `16mm`
+  ultrawide, which is reachable at `0.621x` through logical camera `4` but is
+  not directly openable.
+- Lens-set membership and profiles still use the physical lens ID, and the
+  active highlight follows `activePhysicalCameraId` so the 16 mm circle stays
+  selected at the logical ultrawide stop.
+- The device scan now waits for the active and standby Camera2 controllers to
+  release before probing, then retries the hidden-lens open test. A transient
+  `CAMERA_IN_USE` no longer records a vendor-hidden ultrawide as permanently
+  not openable.
+- Hidden lenses with no openability verdict (`openable == null`, e.g. older
+  reports) remain discoverable and defer the decision to the session switch.
+  Only an explicit `false` on an uncovered physical lens hides it.
+- Lens eligibility now lives in the pure `LensEligibility` evaluator and is
+  unit-tested for exposed, hidden-openable, hidden-unknown, hidden-closed and
+  macro cameras. No device/model branch was added.
+
 ## [1.1.0] - 2026-11-30
 
 ### Added — first-run device scan and report export

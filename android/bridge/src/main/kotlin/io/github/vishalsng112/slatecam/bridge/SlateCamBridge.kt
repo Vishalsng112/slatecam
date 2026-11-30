@@ -86,6 +86,7 @@ import io.github.vishalsng112.slatecam.core.profile.ProfileSettings as CoreProfi
 import io.github.vishalsng112.slatecam.core.profile.UserPictureProfile
 import io.github.vishalsng112.slatecam.core.storage.MediaLibrary
 import io.github.vishalsng112.slatecam.core.probe.model.CameraInfo
+import io.github.vishalsng112.slatecam.core.probe.eval.LensEligibility
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -526,6 +527,20 @@ class SlateCamBridge private constructor(
         // a probe-openable ultrawide is reachable even when it is hidden from
         // CameraManager.cameraIdList.
         if (lensSetLenses().none { it.id == id }) return
+        val camera = deviceSnapshot.probeReport?.cameras?.firstOrNull { it.id == id }
+        val directlyOpenable = camera != null && (camera.exposed || camera.openable == true)
+        if (!directlyOpenable) {
+            // A hidden physical sensor may only be reachable as a zoom stop on
+            // an eligible logical camera. Route there using the probed stop
+            // ratio instead of failing to open the physical ID directly.
+            val logical = lensOptions().firstOrNull {
+                it.logical && it.physicalCameraId == id
+            }
+            if (logical != null) {
+                selectLensStop(logical.id, logical.stopRatio)
+                return
+            }
+        }
         requestLensSwitch(id, allowUnlisted = true)
     }
 
@@ -589,9 +604,14 @@ class SlateCamBridge private constructor(
                 return false
             }
             if (id !in shootCameraIds()) {
-                recordingError = "lens $id is not part of the movie lens set"
-                pushState()
-                return false
+                val coveredBySelected = lensOptions().any {
+                    it.logical && it.id == id && it.physicalCameraId in shootCameraIds()
+                }
+                if (!coveredBySelected) {
+                    recordingError = "lens $id is not part of the movie lens set"
+                    pushState()
+                    return false
+                }
             }
             if (compatible == null) {
                 recordingError = "lens $id cannot match ${current.label}"
@@ -897,7 +917,12 @@ class SlateCamBridge private constructor(
         if (recorder.isRecording) stopRecording()
         stopAudioMonitor()
         stopAudioTicker()
-        controller.close()
+        // The prober must see an idle Camera2 service. close() only posts the
+        // release to the camera thread, so wait for it before opening hidden
+        // lenses; otherwise a busy/vendor-hidden lens is recorded as not
+        // openable and disappears from the lens set on that scan.
+        closeStandby(blocking = true)
+        controller.closeBlocking()
         pushState()
 
         Thread({
@@ -1465,10 +1490,10 @@ class SlateCamBridge private constructor(
         )
     }
 
-    private fun closeStandby() {
+    private fun closeStandby(blocking: Boolean = false) {
         val standby = standbyController ?: return
         standby.listener = null
-        standby.close()
+        if (blocking) standby.closeBlocking() else standby.close()
         standbyController = null
         standbyCameraId = null
         standbyState = null
@@ -2197,7 +2222,7 @@ class SlateCamBridge private constructor(
             // invalidates the vendor camera list for the process (POCO X6 Pro
             // camera 3); keep it out of the session-switch UI until a stability
             // verdict exists. Hidden ultrawide/tele remain eligible.
-            .filter { it.exposed || (it.openable == true && it.role != "macro") }
+            .filter { LensEligibility.isZoomLens(it) }
             .filter { it.id !in covered }
             .filter { it.id != logical?.id }
             .filter { !it.logicalMultiCamera }
@@ -2554,9 +2579,26 @@ class SlateCamBridge private constructor(
      */
     private fun eligibleShootCameras(): List<CameraInfo> {
         val report = deviceSnapshot.probeReport ?: return emptyList()
+        val byId = report.cameras.associateBy { it.id }
+        // A hidden physical lens can be unreachable as a direct Camera2 ID yet
+        // still be reachable through an eligible logical camera's zoom stop.
+        // Pull those physical cameras in from the probed handoff data instead
+        // of relying on the direct openability verdict alone.
+        val reachableThroughLogical = report.cameras
+            .filter {
+                LensEligibility.isShootLens(it) &&
+                    it.logicalZoom?.handoffEligible == true
+            }
+            .flatMap { logical ->
+                logical.logicalZoom?.stops.orEmpty()
+                    .filter { it.role != "macro" && it.physicalId.isNotBlank() }
+                    .mapNotNull { stop -> byId[stop.physicalId] }
+            }
+        val reachableIds = reachableThroughLogical.map { it.id }.toSet()
         val seen = mutableSetOf<String>()
-        return report.cameras
-            .filter { (it.exposed || it.openable == true) && it.role != "macro" }
+        return (report.cameras + reachableThroughLogical)
+            .filter { it.id in reachableIds || LensEligibility.isShootLens(it) }
+            .distinctBy { it.id }
             .sortedWith(
                 compareByDescending<CameraInfo> { it.facing == "back" }
                     .thenBy { it.intrinsicZoomRatio ?: 1.0 },

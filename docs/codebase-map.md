@@ -148,7 +148,7 @@ on camera change`
 |---|---|---|
 | Add a recording mode | `RecordingModeCatalog.kt` canonical list | Probe preset/verifier mapping in `SlateCamBridge.tenBitVerifier`; probe schema if new size needs verification |
 | Add a camera capability | `CameraCapabilities.kt` | Probe source/model if it must be reported; UI state only if shown |
-| Fix a lens/role/AUX issue | `core/probe/source/CameraSource.kt`, `eval/CameraRoles.kt` | Probe schema, device docs |
+| Fix a lens/role/AUX issue | `core/probe/source/CameraSource.kt`, `eval/CameraRoles.kt`, `eval/LensEligibility.kt` | Probe schema, device docs |
 | Change preview/recording orientation | `GlPreviewRenderer` shader/`setGlRotation` | `CameraController.glRotationDegrees`, ADR 0006 |
 | Add colour transform/log/LUT | `:core:profile` + `ShaderSource.FRAGMENT` | `GlPreviewRenderer.drawQuad` uniforms; ADR 0005 |
 | Add an AI feature | `:core:ai/AiEngine.kt` | Renderer offscreen pass + `AiFrameGate`, bridge config/UI |
