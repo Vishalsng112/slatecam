@@ -62,6 +62,9 @@ root is `android/`, not the repository root.
 | Video codec/depth/transfer | `:core:common`, `:core:camera`, `:core:codec`, `:core:probe` | `VideoCodec`/`VideoTransfer`, `VideoEncoderCapabilities.kt`, `ClipRecorder.kt` |
 | Automatic lens matching | `:core:common`, `:core:camera`, `:bridge`, `:core:probe` | `LensMatch.kt`, `CameraController.latestLensSample`, `SceneColor` from `FrameAnalysis`, `SlateCamBridge.applyPendingLensMatch`/`onSceneAnalysis`, `LensMatchVerifier.kt` |
 | Lens set rules | `:core:camera` | `LensSet.kt` (`LensSetMode`, `LensSet`, `LensSetModes`) |
+| Lens target routing | `:core:camera`, `:bridge` | `LensPipeline.kt` (`LensTarget`, `LensCandidate`, `LensRoute`), `SlateCamBridge.applyLensRoute` |
+| Lens switch readiness | `:bridge`, `:core:gpu` | `LensSwitchReadiness.kt`, `SwitchFramePump.kt`, `GlPreviewRenderer.holdCameraFrames` |
+| Take orientation lock | `:core:camera` | `TakeOrientation.kt`, `CameraController.lockTakeOrientation` |
 | Exposure AE/P/S/M, AE hold and 1/50 floor | `:core:camera` | `ExposureEngine.kt`, `AeHoldController.kt`, `CameraController.setExposureMode/setIso/setShutterNs/setShutterAngle`, `submitMetering` |
 | Processing modes (edge/NR/hot pixel/aberration/distortion) | `:core:camera`, `:bridge`, Flutter | `CameraController.set*Mode/applyControls`, Capture card |
 | Manual white balance | `:core:camera`, `:core:gpu` | `ManualWhiteBalance.kt`, `CameraController.applyControls`, `GlPreviewRenderer.setManualWhiteBalance` |
@@ -195,6 +198,7 @@ on camera change`
 - **Media library and playback:** ADR 0026.
 - **Manual white balance:** ADR 0021.
 - **Shoot profiles / lens set:** ADR 0007, renamed and unified in ADR 0035.
+- **Unified lens pipeline and take orientation:** ADR 0040.
 - **Unified stabilisation / gyro:** ADR 0038.
 
 ## Keeping docs current

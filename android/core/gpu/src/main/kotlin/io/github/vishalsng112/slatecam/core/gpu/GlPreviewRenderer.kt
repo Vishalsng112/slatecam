@@ -145,6 +145,8 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
 
     @Volatile
     private var cameraFrames = 0L
+    private var cameraFramesReceived = 0L
+    private var holdCameraFrames = false
     private var lastFrameTimestampNs = 0L
 
     /**
@@ -914,6 +916,18 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
      */
     fun cameraFramesRendered(): Long = cameraFrames
 
+    /** Frames consumed from the camera, including frames held by a switch. */
+    fun cameraFramesReceived(): Long = cameraFramesReceived
+
+    /**
+     * While held, incoming camera frames update the texture/matrix but are not
+     * presented or encoded. The switch pump keeps repeating the last known-good
+     * frame until the incoming lens reports a stable transform and zoom.
+     */
+    fun holdCameraFrames(hold: Boolean) {
+        handler.post { holdCameraFrames = hold }
+    }
+
     /**
      * Re-renders the last camera frame without waiting for a new one. Used while
      * a lens switch has no camera session, so the encoder keeps a continuous
@@ -934,15 +948,20 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
             runCatching {
                 texture.updateTexImage()
                 texture.getTransformMatrix(matrix)
-                texMatrix = matrix
-                texMatrixSnapshot = texMatrix.copyOf()
+                texMatrixSnapshot = matrix.copyOf()
             }.onFailure { return }
             timestampNs = texture.timestamp.takeIf { it > 0L }
                 ?: SystemClock.elapsedRealtimeNanos()
+            cameraFramesReceived++
+            if (holdCameraFrames) {
+                lastFrameTimestampNs = timestampNs
+                return
+            }
+            texMatrix = texMatrixSnapshot
             cameraFrames++
         } else {
             if (!started || cameraFrames == 0L) return
-            texMatrix = matrix
+            texMatrix = texMatrixSnapshot
             timestampNs = SystemClock.elapsedRealtimeNanos()
                 .coerceAtLeast(lastFrameTimestampNs + 1_000_000L)
         }

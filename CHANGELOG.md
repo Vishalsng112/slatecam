@@ -7,6 +7,26 @@ phase order/status belongs in [`docs/roadmap.md`](docs/roadmap.md).
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Build numbers
 are the APK `versionCode` used during device tests.
 
+## [1.1.2] - 2026-11-30
+
+### Changed — unified lens pipeline
+- Lens set, single lens and the zoom rail now resolve through one pure
+  `LensPipeline` (`LensTarget` → `Direct` / `LogicalStop` / `Unavailable`).
+  The bridge has one `applyLensRoute`; Flutter only sends intent.
+- ADR 0040 records the architecture and its invariants.
+
+### Fixed — orientation flips during recorded lens switches
+- The take orientation (`recordingOrientationHint`, preview quarter turn) is
+  locked at record start. Lens switches may normalize the incoming sensor but
+  cannot change the clip orientation mid-take.
+- Dual-session switches copy the same take lock to the incoming controller.
+- A switch is released only when the target session is open, logical zoom has
+  settled, and at least two incoming frames have been consumed. Until then the
+  renderer holds new frames and the pump repeats the last known-good frame, so
+  transitional frames cannot reach the encoder.
+- Regression tests: `LensPipelineTest`, `TakeOrientationTest`,
+  `LensSwitchReadinessTest`, plus the existing `SwitchFramePumpTest`.
+
 ## [1.1.1] - 2026-11-30
 
 ### Fixed — hidden/ultrawide lens discovery

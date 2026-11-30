@@ -60,6 +60,22 @@ Verified on the POCO X6 Pro 5G (`xiaomi/duchamp`, Android 16, build 11001):
 - tapping `25mm` switched back to camera `0` at 1.0x;
 - Lens set mode showed all three lenses selected.
 
+## Recording lens switches — build 11002, 2026-11-30
+
+POCO X6 Pro 5G, signed release, Lens set with `16mm`, `25mm` and front `24mm`
+selected. One continuous 16 s clip with switches `25mm → 16mm → 25mm → 24mm`.
+
+- The take kept `recordingOrientationHint=90` and preview quarter turn 1 for the
+  whole clip.
+- Back-to-ultrawide used logical camera `4` at `0.621x`; the 25 mm return used
+  camera `0` at `1.0x`.
+- Front switch went through the dual-session path; the incoming controller
+  received the same take orientation lock.
+- Extracted MP4 frames at the switch boundaries remained upright; no rotated or
+  skewed transitional frame was encoded.
+- Automated regression: `LensPipelineTest`, `TakeOrientationTest`,
+  `LensSwitchReadinessTest`, `SwitchFramePumpTest`.
+
 ## Reference devices
 
 | Device | SoC | Role | Why it matters |

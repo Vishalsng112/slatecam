@@ -204,6 +204,7 @@ class CameraController(private val context: Context) {
     private var encoderRotationDegrees = 0
     private var recordingOrientationHint = 0
     private var previewQuarterTurns = 0
+    private var takeOrientation: TakeOrientation? = null
     private var initialized = false
     private var wantsTenBit = false
     private var tenBitActive = false
@@ -1262,6 +1263,49 @@ class CameraController(private val context: Context) {
      * Recomputes the display-relative preview rotation without reopening the
      * camera. Called when the activity rotates while the session stays alive.
      */
+    /**
+     * Freezes the take orientation at record start.
+     *
+     * A lens switch during a take may change which Camera2 stream backs the
+     * encoder, but it must not change the MP4 orientation or the presentation
+     * quarter turn mid-clip. The GL rotation may still normalize an incoming
+     * sensor by the same delta so the encoded frame stays upright.
+     */
+    fun lockTakeOrientation() {
+        handler.post {
+            val characteristics = currentCharacteristics ?: return@post
+            takeOrientation = TakeOrientation(
+                rotationDegrees = rotationDegrees,
+                glRotationDegrees = glRotationDegrees,
+                recordingOrientationHint = recordingOrientationHint,
+                previewQuarterTurns = previewQuarterTurns,
+                sensorOrientation =
+                    characteristics.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0,
+            )
+            emit()
+        }
+    }
+
+    /** Applies the take orientation to a controller that becomes active mid-take. */
+    fun lockTakeOrientation(orientation: TakeOrientation) {
+        handler.post {
+            takeOrientation = orientation
+            currentCharacteristics?.let { updateDisplayRotation(it) }
+            emit()
+        }
+    }
+
+    /** Take orientation snapshot, or null when not recording. */
+    fun takeOrientationSnapshot(): TakeOrientation? = takeOrientation
+
+    fun unlockTakeOrientation() {
+        handler.post {
+            takeOrientation = null
+            currentCharacteristics?.let { updateDisplayRotation(it) }
+            emit()
+        }
+    }
+
     fun refreshDisplayRotation() {
         handler.post {
             val characteristics = currentCharacteristics ?: return@post
@@ -1291,6 +1335,15 @@ class CameraController(private val context: Context) {
             previewQuarterTurns = 0
         }
         encoderRotationDegrees = glRotationDegrees
+        if (takeOrientation != null) {
+            val sensor = characteristics.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0
+            val locked = takeOrientation!!.forSensor(sensor)
+            rotationDegrees = locked.rotationDegrees
+            glRotationDegrees = locked.glRotationDegrees
+            recordingOrientationHint = locked.recordingOrientationHint
+            previewQuarterTurns = locked.previewQuarterTurns
+            encoderRotationDegrees = glRotationDegrees
+        }
         android.util.Log.i(
             "SlateCam",
             "preview rotation=$rotationDegrees gl=$glRotationDegrees " +

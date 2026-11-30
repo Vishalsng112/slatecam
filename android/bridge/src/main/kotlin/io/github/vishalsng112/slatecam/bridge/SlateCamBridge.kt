@@ -42,6 +42,10 @@ import io.github.vishalsng112.slatecam.core.camera.CameraUiState
 import io.github.vishalsng112.slatecam.core.camera.BitrateControl
 import io.github.vishalsng112.slatecam.core.camera.FocusMode
 import io.github.vishalsng112.slatecam.core.camera.FocusScenario
+import io.github.vishalsng112.slatecam.core.camera.LensPipeline
+import io.github.vishalsng112.slatecam.core.camera.LensCandidate
+import io.github.vishalsng112.slatecam.core.camera.LensRoute
+import io.github.vishalsng112.slatecam.core.camera.LensTarget
 import io.github.vishalsng112.slatecam.core.camera.ManualWhiteBalance
 import io.github.vishalsng112.slatecam.core.camera.LensSet
 import io.github.vishalsng112.slatecam.core.camera.LensSetModes
@@ -180,6 +184,9 @@ class SlateCamBridge private constructor(
     }
     private var switchPump: SwitchFramePump? = null
     private var switchPumpTarget: String? = null
+    private var switchPumpZoom: Float? = null
+    private var switchPumpStartReceived = 0L
+    private var switchPumpReleased = false
     private var pendingZoom: Pair<String, Float>? = null
     private var failedLogicalId: String? = null
     private var lastAppliedProfile: InputProfile = InputProfile.IDENTITY
@@ -513,35 +520,23 @@ class SlateCamBridge private constructor(
             switchToStandby()
             return
         }
-        requestLensSwitch(id, allowUnlisted = false)
+        applyLensRoute(
+            LensPipeline.route(LensTarget(id), lensCandidates()),
+            allowUnlisted = false,
+        )
     }
 
     /**
-     * Lens selection for the zoom control. A hidden lens is allowed only when
-     * the probe opened it; that keeps vendor gating evidence in the report
-     * rather than in device code.
+     * Lens selection for the shoot card. A hidden lens is allowed only when the
+     * probe reports it reachable, directly or through a logical zoom stop; that
+     * keeps vendor gating evidence in the report rather than in device code.
      */
     override fun selectLens(id: String) {
-        // The lens-set list is the authoritative exposed/openable set and
-        // already excludes macro lenses. Use it for the Single-lens switcher so
-        // a probe-openable ultrawide is reachable even when it is hidden from
-        // CameraManager.cameraIdList.
         if (lensSetLenses().none { it.id == id }) return
-        val camera = deviceSnapshot.probeReport?.cameras?.firstOrNull { it.id == id }
-        val directlyOpenable = camera != null && (camera.exposed || camera.openable == true)
-        if (!directlyOpenable) {
-            // A hidden physical sensor may only be reachable as a zoom stop on
-            // an eligible logical camera. Route there using the probed stop
-            // ratio instead of failing to open the physical ID directly.
-            val logical = lensOptions().firstOrNull {
-                it.logical && it.physicalCameraId == id
-            }
-            if (logical != null) {
-                selectLensStop(logical.id, logical.stopRatio)
-                return
-            }
-        }
-        requestLensSwitch(id, allowUnlisted = true)
+        applyLensRoute(
+            LensPipeline.route(LensTarget(id), lensCandidates()),
+            allowUnlisted = true,
+        )
     }
 
     /**
@@ -550,24 +545,67 @@ class SlateCamBridge private constructor(
      * active the HAL hands off between physical lenses with no session work.
      */
     override fun selectLensStop(id: String, ratio: Double) {
-        val option = lensOptions().firstOrNull {
-            it.logical && it.id == id && kotlin.math.abs(it.stopRatio - ratio) < 0.01
-        } ?: return
-        if (lastState?.cameraId == id) {
-            android.util.Log.i(
-                "SlateCam",
-                "lens stop camera=$id ratio=${option.stopRatio} active=${lastState?.cameraId}",
-            )
-            controller.setZoomRatio(option.stopRatio.toFloat())
-            return
-        }
-        android.util.Log.i(
-            "SlateCam",
-            "lens stop switch camera=$id ratio=${option.stopRatio}",
+        applyLensRoute(
+            LensPipeline.route(LensTarget(id, stopRatio = ratio), lensCandidates()),
+            allowUnlisted = true,
         )
-        if (requestLensSwitch(id, allowUnlisted = true)) {
-            pendingZoom = id to option.stopRatio.toFloat()
+    }
+
+    /**
+     * Every lens entry point resolves through [LensPipeline] and then this one
+     * applier. The UI cannot create a second switching path.
+     */
+    private fun applyLensRoute(route: LensRoute, allowUnlisted: Boolean) {
+        when (route) {
+            is LensRoute.Direct ->
+                requestLensSwitch(route.cameraId, allowUnlisted, route.zoomRatio?.toFloat())
+            is LensRoute.LogicalStop -> {
+                if (lastState?.cameraId == route.cameraId) {
+                    android.util.Log.i(
+                        "SlateCam",
+                        "lens stop camera=${route.cameraId} ratio=${route.stopRatio} " +
+                            "active=${lastState?.cameraId}",
+                    )
+                    controller.setZoomRatio(route.stopRatio.toFloat())
+                    return
+                }
+                android.util.Log.i(
+                    "SlateCam",
+                    "lens stop switch camera=${route.cameraId} ratio=${route.stopRatio}",
+                )
+                val zoom = route.stopRatio.toFloat()
+                if (requestLensSwitch(route.cameraId, allowUnlisted = true, targetZoom = zoom)) {
+                    pendingZoom = route.cameraId to zoom
+                }
+            }
+            is LensRoute.Unavailable ->
+                android.util.Log.w("SlateCamLens", "lens route unavailable: ${route.reason}")
         }
+    }
+
+    private fun lensCandidates(): List<LensCandidate> {
+        val report = deviceSnapshot.probeReport ?: return emptyList()
+        val physical = report.cameras.map { camera ->
+            LensCandidate(
+                id = camera.id,
+                physicalId = camera.id,
+                logical = false,
+                directReachable = camera.exposed || camera.openable == true,
+                intrinsicZoomRatio = camera.intrinsicZoomRatio,
+            )
+        }
+        val logical = lensOptions()
+            .filter { it.logical }
+            .map { option ->
+                LensCandidate(
+                    id = option.id,
+                    physicalId = option.physicalCameraId,
+                    logical = true,
+                    directReachable = false,
+                    stopRatio = option.stopRatio,
+                )
+            }
+        return physical + logical
     }
 
     /**
@@ -576,7 +614,11 @@ class SlateCamBridge private constructor(
      * recorder; in single mode a switch while recording is rejected instead of
      * silently ending the clip.
      */
-    private fun requestLensSwitch(id: String, allowUnlisted: Boolean): Boolean {
+    private fun requestLensSwitch(
+        id: String,
+        allowUnlisted: Boolean,
+        targetZoom: Float? = null,
+    ): Boolean {
         if (id == lastState?.cameraId) return false
         // Capture the outgoing lens before any controller call can reset its
         // 3A sample. The incoming sample is picked up when it converges.
@@ -619,7 +661,7 @@ class SlateCamBridge private constructor(
                 return false
             }
             recordingError = null
-            beginSwitchPump(id)
+            beginSwitchPump(id, targetZoom)
             controller.setCameraId(id, allowUnlisted = true)
             pushState()
             return true
@@ -1459,6 +1501,7 @@ class SlateCamBridge private constructor(
         val target = 1 - activeSlot
         val old = controller
         val oldState = lastState
+        val take = old.takeOrientationSnapshot()
         // Capture before the controller swap: after it `controller` is the
         // incoming lens.
         pendingLensMatchFrom = old.latestLensSample()
@@ -1466,6 +1509,10 @@ class SlateCamBridge private constructor(
         pendingRefineFrom = activeScene
         pendingRefineFromId = activeSceneId
         pendingRefineSamples.clear()
+        // The standby stream is already running, but its first frames after
+        // activation may still carry the previous surface transform. Gate them
+        // like any other lens switch.
+        beginSwitchPump(nextState.cameraId)
         renderer.setActiveCamera(target)
         old.listener = standbyListener
         next.listener = mainListener
@@ -1475,7 +1522,26 @@ class SlateCamBridge private constructor(
         standbyState = oldState
         activeSlot = target
         lastCameraId = nextState.cameraId
-        lastState = nextState
+        val lockedTake = take?.let { orientation ->
+            val sensor = deviceSnapshot.probeReport
+                ?.cameras
+                ?.firstOrNull { it.id == nextState.cameraId }
+                ?.sensor
+                ?.orientationDeg
+                ?: orientation.sensorOrientation
+            orientation.forSensor(sensor)
+        }
+        lastState = if (lockedTake != null) {
+            nextState.copy(
+                previewRotationDegrees = lockedTake.rotationDegrees,
+                glRotationDegrees = lockedTake.glRotationDegrees,
+                recordingOrientationHint = lockedTake.recordingOrientationHint,
+                previewQuarterTurns = lockedTake.previewQuarterTurns,
+            )
+        } else {
+            nextState
+        }
+        if (lockedTake != null) next.lockTakeOrientation(lockedTake)
         // The standby has been looking at the same scene as the outgoing lens.
         // Use its converged 3A reading to trim the new stream before the next
         // frame is encoded.
@@ -1808,6 +1874,10 @@ class SlateCamBridge private constructor(
                 mainHandler.post { pushState() }
             }
             recorder.setAudioGain(audioGainDb)
+            // Lock the take's MP4 orientation and preview quarter turn before
+            // the first frame. Lens switches may change the incoming stream,
+            // but must not change the orientation mid-clip.
+            controller.lockTakeOrientation()
             val started = startRecorder(name, mode)
             audioError = if (recorder.audioStarted) {
                 null
@@ -1841,6 +1911,7 @@ class SlateCamBridge private constructor(
             maybeStartStandby()
             pushState()
         } catch (t: Throwable) {
+            controller.unlockTakeOrientation()
             recordingError = "recording failed to start: ${t.message}"
             pushState()
         }
@@ -1882,6 +1953,7 @@ class SlateCamBridge private constructor(
             audioSource = null
             mainHandler.post {
                 closeStandby()
+                controller.unlockTakeOrientation()
                 if (rotationRefreshPending) {
                     rotationRefreshPending = false
                     controller.refreshDisplayRotation()
@@ -2402,9 +2474,27 @@ class SlateCamBridge private constructor(
                 stopSwitchPump()
                 return
             }
+            val state = lastState
+            val targetReady = LensSwitchReadiness.isReady(
+                activeCameraId = state?.cameraId,
+                targetId = switchPumpTarget,
+                isOpen = state?.isOpen == true,
+                pendingZoom = pendingZoom != null,
+                zoomRatio = state?.zoomRatio ?: 0f,
+                targetZoom = switchPumpZoom,
+                receivedFrames = renderer.cameraFramesReceived(),
+                startReceivedFrames = switchPumpStartReceived,
+            )
+            if (targetReady && !switchPumpReleased) {
+                // The incoming lens has a stable stream and zoom. Let its
+                // frames through; the pump keeps repeating until the first
+                // rendered frame plus the grace window, then stops.
+                switchPumpReleased = true
+                renderer.holdCameraFrames(false)
+            }
             val decision = pump.tick(
                 nowMs = SystemClock.elapsedRealtime(),
-                targetReady = lastState?.cameraId == switchPumpTarget,
+                targetReady = targetReady,
                 frameCount = renderer.cameraFramesRendered(),
             )
             when (decision) {
@@ -2419,12 +2509,16 @@ class SlateCamBridge private constructor(
         }
     }
 
-    private fun beginSwitchPump(targetId: String) {
+    private fun beginSwitchPump(targetId: String, targetZoom: Float? = null) {
         val fps = activeMode().fps.toInt().coerceAtLeast(1)
         val pump = SwitchFramePump(frameIntervalMs = (1000L / fps).coerceAtLeast(1L))
         pump.start(SystemClock.elapsedRealtime(), renderer.cameraFramesRendered())
         switchPump = pump
         switchPumpTarget = targetId
+        switchPumpZoom = targetZoom
+        switchPumpStartReceived = renderer.cameraFramesReceived()
+        switchPumpReleased = false
+        renderer.holdCameraFrames(true)
         mainHandler.removeCallbacks(switchPumpTick)
         mainHandler.postDelayed(switchPumpTick, pump.frameIntervalMs)
     }
@@ -2434,6 +2528,9 @@ class SlateCamBridge private constructor(
         switchPump?.cancel()
         switchPump = null
         switchPumpTarget = null
+        switchPumpZoom = null
+        switchPumpReleased = false
+        renderer.holdCameraFrames(false)
     }
 
     private fun applyMode(mode: RecordingMode) {
