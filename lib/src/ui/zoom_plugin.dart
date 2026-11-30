@@ -12,10 +12,18 @@ import 'widgets.dart';
 /// points marked on the track, and the current zoom printed inside the thumb.
 /// Lens names are no longer repeated above the bar.
 class ZoomPlugin extends StatelessWidget {
-  const ZoomPlugin({super.key, required this.state, required this.host});
+  const ZoomPlugin({
+    super.key,
+    required this.state,
+    required this.host,
+    this.compact = false,
+  });
 
   final CameraState state;
   final SlateCamHostApi host;
+
+  /// Short landscape rail; keeps the control proportionate on phone screens.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -59,8 +67,8 @@ class ZoomPlugin extends StatelessWidget {
           RotatedBox(
             quarterTurns: 3,
             child: SizedBox(
-              width: 132,
-              height: 44,
+              width: compact ? 92 : 156,
+              height: 48,
               child: _ZoomTrack(
                 min: min,
                 max: max,
@@ -207,7 +215,7 @@ class _ZoomTrackState extends State<_ZoomTrack> {
       builder: (context, constraints) {
         final width = constraints.maxWidth;
         final fraction = _fraction(_shown);
-        const thumbSize = 30.0;
+        const thumbSize = 32.0;
         final trackWidth = (width - thumbSize).clamp(0.0, double.infinity);
         return Semantics(
           label: 'Zoom',
@@ -222,13 +230,13 @@ class _ZoomTrackState extends State<_ZoomTrack> {
             onHorizontalDragUpdate: (details) =>
                 _seek(details.localPosition, width),
             child: SizedBox(
-              height: 44,
+              height: 48,
               child: Stack(
                 children: [
                   Positioned(
                     left: thumbSize / 2,
                     right: thumbSize / 2,
-                    top: 19,
+                    top: 21,
                     height: 6,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
@@ -239,7 +247,7 @@ class _ZoomTrackState extends State<_ZoomTrack> {
                   ),
                   Positioned(
                     left: thumbSize / 2,
-                    top: 19,
+                    top: 21,
                     height: 6,
                     width: fraction * trackWidth,
                     child: DecoratedBox(
@@ -252,7 +260,7 @@ class _ZoomTrackState extends State<_ZoomTrack> {
                   for (final mark in widget.marks)
                     Positioned(
                       left: thumbSize / 2 + _fraction(mark) * trackWidth - 1,
-                      top: 12,
+                      top: 14,
                       width: 2,
                       height: 20,
                       child: DecoratedBox(
@@ -264,7 +272,7 @@ class _ZoomTrackState extends State<_ZoomTrack> {
                     ),
                   Positioned(
                     left: fraction * trackWidth,
-                    top: (44 - thumbSize) / 2,
+                    top: (48 - thumbSize) / 2,
                     width: thumbSize,
                     height: thumbSize,
                     child: Container(
@@ -307,6 +315,234 @@ class _ZoomTrackState extends State<_ZoomTrack> {
           ),
         );
       },
+    );
+  }
+}
+
+/// Named zoom stops with a continuous slider between them.
+///
+/// The stops are circular quick presets; the slider covers every value between
+/// the lens limits (log scale, so 1×–2× gets as much travel as 2×–4×). The
+/// active/nearest stop fills amber. All native calls stay in this widget.
+class ZoomStopRail extends StatefulWidget {
+  const ZoomStopRail({
+    super.key,
+    required this.state,
+    required this.host,
+    this.compact = false,
+  });
+
+  final CameraState state;
+  final SlateCamHostApi host;
+  final bool compact;
+
+  @override
+  State<ZoomStopRail> createState() => _ZoomStopRailState();
+}
+
+class _ZoomStopRailState extends State<ZoomStopRail> {
+  double? _draft;
+
+  CameraState get state => widget.state;
+
+  double get _min => state.zoomMin <= 0 ? 1.0 : state.zoomMin;
+  double get _max => state.zoomMax < _min ? _min : state.zoomMax;
+  double get _value => (_draft ?? state.zoomRatio).clamp(_min, _max);
+
+  /// Log travel: 1×–2× gets as much slider room as 2×–4×.
+  double get _fraction {
+    if (_max <= _min) return 0;
+    return (math.log(_value / _min) / math.log(_max / _min)).clamp(0.0, 1.0);
+  }
+
+  List<double> get _stops {
+    final candidates = <double>[
+      _min,
+      if (1.0 > _min && 1.0 < _max) 1.0,
+      if (1.5 > _min && 1.5 < _max) 1.5,
+      if (2.0 > _min && 2.0 < _max) 2.0,
+      if (4.0 > _min && 4.0 < _max) 4.0,
+      if (10.0 > _min && 10.0 < _max) 10.0,
+      _max,
+    ];
+    final unique = <double>[];
+    for (final value in candidates) {
+      if (unique.every((other) => (other - value).abs() > 0.01)) {
+        unique.add(value);
+      }
+    }
+    return unique;
+  }
+
+  String _label(double value) {
+    final text = value >= 10
+        ? value.toStringAsFixed(0)
+        : value.toStringAsFixed(value % 1 == 0 ? 0 : 1);
+    return '×$text';
+  }
+
+  @override
+  void didUpdateWidget(covariant ZoomStopRail oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The native readout caught up with the gesture: release the local draft so
+    // the thumb tracks the authoritative zoom again.
+    if (oldWidget.state.zoomRatio != state.zoomRatio && _draft != null) {
+      if ((state.zoomRatio - _draft!).abs() < 0.02) _draft = null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final stops = _stops;
+    // The slider puts the minimum at the bottom and the maximum at the top, so
+    // the preset circles use the same order (highest value highest on screen).
+    final ordered = stops.reversed.toList();
+    final circle = widget.compact ? 36.0 : 40.0;
+    final sliderHeight = stops.length * (circle + 3);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: circle,
+          height: circle,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: UiTokens.selectedFill,
+            border: Border.all(color: Colors.white.withValues(alpha: 0.5)),
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Padding(
+              padding: const EdgeInsets.all(4),
+              child: Text(
+                _label(_value),
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  fontFeatures: UiTokens.tabular,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final stop in ordered) ...[
+                  _ZoomStopCircle(
+                    label: _label(stop),
+                    diameter: circle,
+                    selected: (stop - _value).abs() < 0.06,
+                    onTap: () {
+                      setState(() => _draft = null);
+                      widget.host.setZoom(stop);
+                    },
+                  ),
+                  if (stop != ordered.last) const SizedBox(height: 3),
+                ],
+              ],
+            ),
+            const SizedBox(width: 6),
+            SizedBox(
+              width: 28,
+              height: sliderHeight,
+              child: RotatedBox(
+                quarterTurns: 3,
+                child: SliderTheme(
+                  data: SliderTheme.of(context).copyWith(
+                    trackHeight: 2,
+                    thumbShape: const RoundSliderThumbShape(
+                      enabledThumbRadius: 7,
+                    ),
+                    overlayShape: const RoundSliderOverlayShape(
+                      overlayRadius: 14,
+                    ),
+                    activeTrackColor: UiTokens.selectedFill,
+                    inactiveTrackColor: Colors.white.withValues(alpha: 0.22),
+                    thumbColor: UiTokens.chrome,
+                    overlayColor: UiTokens.accent.withValues(alpha: 0.18),
+                  ),
+                  child: Slider(
+                    min: 0,
+                    max: 1,
+                    value: _fraction,
+                    onChanged: (fraction) {
+                      final zoom = _min * math.pow(_max / _min, fraction);
+                      setState(() => _draft = zoom.toDouble());
+                      widget.host.setZoom(zoom.toDouble());
+                    },
+                    onChangeEnd: (_) => setState(() => _draft = null),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _ZoomStopCircle extends StatelessWidget {
+  const _ZoomStopCircle({
+    required this.label,
+    required this.diameter,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final double diameter;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: 'Zoom $label',
+      child: Material(
+        color: selected ? UiTokens.selectedFill : UiTokens.chrome,
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: Container(
+            width: diameter,
+            height: diameter,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: Colors.white.withValues(alpha: selected ? 0.5 : 0.25),
+              ),
+            ),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Padding(
+                padding: const EdgeInsets.all(3),
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    fontFeatures: UiTokens.tabular,
+                    color: selected ? Colors.white : UiTokens.onChrome,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

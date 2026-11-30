@@ -241,12 +241,46 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
             },
             icon: const Icon(Icons.arrow_back, size: 20),
           ),
-          Text(
-            'SLATECAM CLIPS',
-            style: Theme.of(context).textTheme.labelLarge
-                ?.copyWith(letterSpacing: 2.0, fontSize: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+            decoration: BoxDecoration(
+              color: UiTokens.surfaceRaised,
+              border: Border.all(color: Colors.white.withValues(alpha: 0.15)),
+            ),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.smartphone, size: 13, color: UiTokens.muted),
+                SizedBox(width: 5),
+                Text(
+                  'INTERNAL',
+                  style: TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.8,
+                    color: UiTokens.text,
+                  ),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              border: Border.all(color: UiTokens.accent),
+            ),
+            child: const Text(
+              'VIDEOS',
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1.0,
+                color: UiTokens.accent,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
           if (_selected == null)
             Text(
               '$clipCount ${clipCount == 1 ? 'clip' : 'clips'}',

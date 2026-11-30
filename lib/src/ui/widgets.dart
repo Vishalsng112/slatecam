@@ -1,5 +1,3 @@
-import 'dart:ui' as ui;
-
 import 'package:flutter/material.dart';
 
 import '../pigeon/slatecam.g.dart';
@@ -38,44 +36,18 @@ class GlassSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final radiusValue = borderRadius ?? BorderRadius.circular(radius);
-    // A BoxDecoration paints either its colour or its gradient, never both.
-    // Bake the translucent tint into the gradient so the panel keeps its
-    // material density while still showing the preview behind it. A fully
-    // transparent tint skips the wash entirely: only the hairline remains.
+    // mcpro surfaces are flat and opaque. A transparent tint is still allowed
+    // for the profile-tuning deck, where the preview must show through.
     final transparent = tint.a == 0;
     final surface = DecoratedBox(
       decoration: BoxDecoration(
+        color: transparent ? null : tint,
         borderRadius: radiusValue,
         border: Border.all(color: borderColor),
-        gradient: transparent
-            ? null
-            : LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Color.alphaBlend(UiTokens.glassHighlight, tint),
-                  tint,
-                  Color.alphaBlend(Colors.black.withValues(alpha: 0.12), tint),
-                ],
-                stops: const [0, 0.55, 1],
-              ),
       ),
       child: Padding(padding: padding, child: child),
     );
-    final content = blurred
-        ? ClipRRect(
-            borderRadius: radiusValue,
-            child: BackdropFilter(
-              filter: ui.ImageFilter.blur(
-                sigmaX: blurSigma,
-                sigmaY: blurSigma,
-                tileMode: TileMode.clamp,
-              ),
-              child: surface,
-            ),
-          )
-        : surface;
-    return Padding(padding: margin, child: content);
+    return Padding(padding: margin, child: surface);
   }
 }
 
@@ -105,8 +77,8 @@ class GlassPill extends StatelessWidget {
     final body = GlassSurface(
       radius: radius,
       padding: padding,
-      tint: selected ? UiTokens.accent.withValues(alpha: 0.20) : tint,
-      blurred: blurred,
+      tint: selected ? UiTokens.selectedFill : tint,
+      blurred: false,
       child: child,
     );
     if (onTap == null) return body;
@@ -149,7 +121,7 @@ class GlassIconButton extends StatelessWidget {
     final foreground =
         color ??
         (selected
-            ? UiTokens.onAccent
+            ? UiTokens.onChrome
             : enabled
             ? UiTokens.text
             : UiTokens.muted.withValues(alpha: 0.5));
@@ -171,9 +143,7 @@ class GlassIconButton extends StatelessWidget {
               onTap: onPressed,
               child: GlassSurface(
                 radius: size,
-                tint: selected
-                    ? UiTokens.accent.withValues(alpha: 0.82)
-                    : UiTokens.glassTint,
+                tint: selected ? UiTokens.selectedFill : UiTokens.chromeDark,
                 child: Icon(icon, size: iconSize, color: foreground),
               ),
             ),
@@ -203,51 +173,51 @@ class DeckCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = tint ?? UiTokens.muted;
-    final titleStyle = Theme.of(context).textTheme.labelSmall
-        ?.copyWith(color: accent, letterSpacing: 0.6);
+    final accent = tint ?? UiTokens.accent;
+    final titleStyle = Theme.of(context).textTheme.labelMedium?.copyWith(
+      color: UiTokens.onPanel,
+      fontWeight: FontWeight.w700,
+      letterSpacing: 0.8,
+    );
     return Semantics(
       container: true,
       label: '$title settings',
       child: Container(
         width: double.infinity,
-        margin: const EdgeInsets.only(bottom: 10),
+        margin: const EdgeInsets.only(bottom: 2),
         decoration: BoxDecoration(
-          color: Colors.transparent,
+          color: UiTokens.surface.withValues(alpha: 0.55),
           borderRadius: BorderRadius.circular(UiTokens.radius),
-          border: Border.all(color: UiTokens.glassBorder),
+          border: Border.all(color: UiTokens.panelActive.withValues(alpha: 0.7)),
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(UiTokens.radius),
-          // A positioned stripe avoids IntrinsicHeight, which mis-measures
-          // Material buttons/switch tiles and produced a 5 lp overflow in the
-          // Device card while the card was already inside an unbounded list.
-          child: Stack(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Positioned(
-                left: 0,
-                top: 0,
-                bottom: 0,
-                width: 3,
-                child: ColoredBox(color: accent.withValues(alpha: 0.75)),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(13, 10, 10, 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              // The amber header is the mcpro accordion cue: it names the
+              // section and is the only place a card spends colour.
+              Container(
+                color: UiTokens.panelActive,
+                padding: const EdgeInsets.fromLTRB(10, 6, 6, 6),
+                child: Row(
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(title.toUpperCase(), style: titleStyle),
-                        ),
-                        ?trailing,
-                      ],
+                    Container(
+                      width: 3,
+                      height: 12,
+                      margin: const EdgeInsets.only(right: 7),
+                      color: accent,
                     ),
-                    const SizedBox(height: 8),
-                    child,
+                    Expanded(
+                      child: Text(title.toUpperCase(), style: titleStyle),
+                    ),
+                    ?trailing,
                   ],
                 ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
+                child: child,
               ),
             ],
           ),
@@ -309,9 +279,11 @@ class ShootLensCircle extends StatelessWidget {
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: selected ? accent : UiTokens.surfaceRaised,
+                    color: selected ? UiTokens.selectedFill : UiTokens.chromeDark,
                     border: Border.all(
-                      color: selected ? accent : UiTokens.border,
+                      color: selected
+                          ? UiTokens.selectedFill
+                          : Colors.white.withValues(alpha: 0.22),
                     ),
                   ),
                   child: FittedBox(
@@ -495,44 +467,36 @@ class LabeledSlider extends StatelessWidget {
   }
 }
 
-class ReadoutChip extends StatelessWidget {
-  const ReadoutChip({
+class ReadoutText extends StatelessWidget {
+  const ReadoutText({
     super.key,
     required this.label,
     required this.value,
     required this.onTap,
-    this.icon,
-    this.accent = false,
   });
 
   final String label;
   final String value;
   final VoidCallback onTap;
-  final IconData? icon;
-  final bool accent;
 
   @override
   Widget build(BuildContext context) {
-    final color = accent ? UiTokens.accent : UiTokens.text;
     return Semantics(
       button: true,
       label: '$label $value',
-      child: GlassPill(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(6),
         onTap: onTap,
-        radius: 14,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) ...[
-              Icon(icon, size: 13, color: UiTokens.muted),
-              const SizedBox(width: 6),
-            ],
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              SizedBox(
+                width: 52,
+                child: Text(
                   label,
                   style: const TextStyle(
                     color: UiTokens.muted,
@@ -541,20 +505,21 @@ class ReadoutChip extends StatelessWidget {
                     letterSpacing: 0.4,
                   ),
                 ),
-                Text(
-                  value,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: color,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    fontFeatures: UiTokens.tabular,
-                  ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: UiTokens.text,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: UiTokens.tabular,
                 ),
-              ],
-            ),
-          ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -599,18 +564,19 @@ class StatusPill extends StatelessWidget {
   }
 }
 
-/// Compact mode badge for the capture carousel: `4K · 30` / `1080p · 24`.
+/// Compact mode badge for the capture carousel: `4K 16:9 · 24p` /
+/// `1080p 16:9 · 30p`. Industry names stay familiar without vendor phrasing.
 String recordingModeBadge(RecordingMode mode) {
   final size = switch (mode.resolution) {
     '8K' => '8K',
     '4K' => '4K',
-    '1440' => '1440',
+    '1440' => '1440p',
     '1080' => '1080p',
     '720' => '720p',
     _ => mode.resolution,
   };
-  final depth = mode.bitDepth == 10 ? ' · 10b' : '';
-  return '$size ${mode.aspect} · ${mode.fps.toInt()}$depth';
+  final depth = mode.bitDepth == 10 ? ' · 10-bit' : '';
+  return '$size ${mode.aspect} · ${mode.fps.toInt()}p$depth';
 }
 
 String humanizeWireValue(String value) =>
@@ -635,3 +601,11 @@ String formatShutterSummary(int nanoseconds) =>
     '${formatShutterFraction(nanoseconds)} · ${formatShutterMs(nanoseconds)}';
 
 String formatDiopters(double value) => '${value.toStringAsFixed(2)} D';
+
+/// Short focal label shared by the deck, capture chrome and shoot-mode screen.
+String lensFocalLabel(LensSetLens lens) {
+  final match = RegExp(r'(\d+)mm').firstMatch(lens.label);
+  if (match != null) return '${match.group(1)}mm';
+  final digits = RegExp(r'\d+').firstMatch(lens.label)?.group(0);
+  return digits != null ? '${digits}mm' : lens.role;
+}

@@ -21,6 +21,7 @@ the owner of each concern and the contracts between modules.
 | [`analytics.md`](analytics.md) | Site counter, download stats and privacy rules | App telemetry (there is none) |
 | [`../PRIVACY.md`](../PRIVACY.md) | User-facing privacy statement | Implementation detail |
 | [`ui-design.md`](ui-design.md) | UI layout, controls, responsive rules | Native behaviour |
+| [`../mcpro_ui.md`](../mcpro_ui.md) | On-device mcpro24fps UI study (layout, palette, panels) | SlateCam implementation detail |
 | [`adr/`](adr/) | Accepted architecture decisions | Open questions |
 | [`../AGENTS.md`](../AGENTS.md) | Rules for future coding sessions, doc update policy | Product docs |
 
@@ -96,7 +97,7 @@ root is `android/`, not the repository root.
 | Control surface | `lib/src/ui` | `capture_screen.dart` preview/chrome, `control_deck.dart` Controls sheet, `ui_keys.dart` selectors |
 | Lens-switch encoder continuity | `:bridge` | `SwitchFramePump.kt`, `GlPreviewRenderer.repeatLastFrame` |
 | Colour calibration math | `:core:profile` | `ColorCalibration.kt` |
-| UI | `lib/src/ui` | `capture_screen.dart`, `control_deck.dart`, `widgets.dart`, `ui_tokens.dart`, `ui_keys.dart`, `zoom_plugin.dart` |
+| UI | `lib/src/ui` | `capture_screen.dart`, `control_deck.dart`, `shoot_mode_screen.dart`, `widgets.dart`, `ui_tokens.dart`, `ui_keys.dart`, `zoom_plugin.dart` |
 
 ## Flows
 
@@ -199,6 +200,8 @@ on camera change`
 - **Manual white balance:** ADR 0021.
 - **Shoot profiles / lens set:** ADR 0007, renamed and unified in ADR 0035.
 - **Unified lens pipeline and take orientation:** ADR 0040.
+- **mcpro24fps studio frame (all sizes):** ADR 0041, reference study in
+  [`../mcpro_ui.md`](../mcpro_ui.md).
 - **Unified stabilisation / gyro:** ADR 0038.
 
 ## Keeping docs current

@@ -19,7 +19,7 @@ detailed remaining work lives in [`backlog.md`](backlog.md).
 | **5.5** | **Shoot profiles / Lens set** | **Complete: exposure-only lens trim; each lens keeps independent AWB (ADR 0037 superseded)** |
 | 6 | AI (optional) | Contract only |
 | 7 | Device database | Done |
-| 8 | Quality | In progress — automated POCO pass done; 1.0 UI redesign landed (ADR 0039) |
+| 8 | Quality | In progress — automated POCO pass done; 1.0 UI redesign and the mcpro24fps studio rebuild landed (ADR 0039, ADR 0041) |
 | 9 | Release | In progress: signed GitHub release published, user docs and F-Droid metadata ready; F-Droid merge request pending |
 | 10 | Maintenance | Not started |
 

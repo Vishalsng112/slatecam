@@ -650,7 +650,7 @@ class SlateCamBridge private constructor(
                     it.logical && it.id == id && it.physicalCameraId in shootCameraIds()
                 }
                 if (!coveredBySelected) {
-                    recordingError = "lens $id is not part of the movie lens set"
+                    recordingError = "lens $id is not part of the Vlog set"
                     pushState()
                     return false
                 }
@@ -962,7 +962,7 @@ class SlateCamBridge private constructor(
         // The prober must see an idle Camera2 service. close() only posts the
         // release to the camera thread, so wait for it before opening hidden
         // lenses; otherwise a busy/vendor-hidden lens is recorded as not
-        // openable and disappears from the lens set on that scan.
+        // openable and disappears from the Vlog set on that scan.
         closeStandby(blocking = true)
         controller.closeBlocking()
         pushState()
@@ -2419,7 +2419,7 @@ class SlateCamBridge private constructor(
         val requested = LensSetMode.fromWire(mode)
         val resolved = LensSet.resolve(requested, shootCameraIds())
         if (requested == LensSetMode.SET && resolved != LensSetMode.SET) {
-            recordingError = "lens set needs at least two selected lenses"
+            recordingError = "Vlog needs at least two selected lenses"
             pushState()
             return
         }
@@ -2434,7 +2434,7 @@ class SlateCamBridge private constructor(
 
     override fun setLensInSet(id: String, selected: Boolean) {
         if (recorder.isRecording) {
-            recordingError = "stop recording to edit the lens set"
+            recordingError = "stop recording to edit the Vlog set"
             pushState()
             return
         }
@@ -2445,7 +2445,7 @@ class SlateCamBridge private constructor(
             selectedIds = effectiveShootIds(),
         )
         if (!selected && !set.canDeselect(id)) {
-            recordingError = "lens set needs at least two selected lenses"
+            recordingError = "Vlog needs at least two selected lenses"
             pushState()
             return
         }
@@ -2791,7 +2791,7 @@ class SlateCamBridge private constructor(
         if (lensSetMode == SHOOT_MOVIE) {
             if (selectedIds.size < 2) {
                 lensSetMode = SHOOT_SINGLE
-                recordingError = "lens set needs at least two selected lenses"
+                recordingError = "Vlog needs at least two selected lenses"
             }
             selectedModeId = null
             applyMode(activeMode())
@@ -2826,7 +2826,7 @@ class SlateCamBridge private constructor(
                 if (lensSetMode == SHOOT_MOVIE) {
                     if (selectedIds.size < 2) {
                         lensSetMode = SHOOT_SINGLE
-                        recordingError = "lens set needs at least two selected lenses"
+                        recordingError = "Vlog needs at least two selected lenses"
                     }
                     selectedModeId = null
                     applyMode(activeMode())

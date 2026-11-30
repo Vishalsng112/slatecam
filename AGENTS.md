@@ -24,6 +24,16 @@ Read these first, in order:
   one code inspection covers every caller.
 - **Kotlin owns state.** Flutter renders Pigeon snapshots and sends commands.
 
+## Release actions
+
+- **Do not create a release version, bump the version, commit, tag or push
+  unless the user explicitly asks for that action in the current prompt.**
+  Implementing a change, updating docs or running tests is not permission to
+  publish.
+- A request to implement or verify is not a request to release. Wait for an
+  explicit instruction such as “commit”, “push”, “tag” or “publish the release”.
+- Leave working-tree changes uncommitted until that instruction arrives.
+
 ## After a change
 
 - Shipped behaviour: add an entry to `CHANGELOG.md`.

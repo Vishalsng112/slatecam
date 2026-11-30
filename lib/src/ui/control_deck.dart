@@ -72,6 +72,7 @@ class ControlDeck extends StatefulWidget {
     required this.onWaveformChanged,
     required this.telemetry,
     required this.audio,
+    this.sidePanel = false,
   });
 
   final CameraState state;
@@ -87,6 +88,9 @@ class ControlDeck extends StatefulWidget {
   final ValueChanged<bool> onWaveformChanged;
   final ValueListenable<CameraTelemetry?> telemetry;
   final ValueListenable<AudioTelemetry?> audio;
+
+  /// Landscape presentation: a full-height panel docked to the right edge.
+  final bool sidePanel;
 
   @override
   State<ControlDeck> createState() => _ControlDeckState();
@@ -189,22 +193,31 @@ class _ControlDeckState extends State<ControlDeck> {
         onVerticalDragEnd: (details) {
           if ((details.primaryVelocity ?? 0) > 180) widget.onClose();
         },
+        // The landscape side panel closes with a rightward flick.
+        onHorizontalDragEnd: widget.sidePanel
+            ? (details) {
+                if ((details.primaryVelocity ?? 0) > 180) widget.onClose();
+              }
+            : null,
         child: Semantics(
           container: true,
           label: 'Camera controls',
           child: GlassSurface(
             key: UiKeys.sheet,
-            borderRadius: const BorderRadius.vertical(
-              top: Radius.circular(UiTokens.barRadius),
-            ),
-            // Fully transparent so the viewfinder can be judged while tuning a
-            // custom picture profile. Legibility comes from text shadows, hairlines
-            // and the controls' own fills, not from a dark sheet.
-            tint: Colors.transparent,
+            borderRadius: widget.sidePanel
+                ? const BorderRadius.horizontal(
+                    left: Radius.circular(UiTokens.barRadius),
+                  )
+                : const BorderRadius.vertical(
+                    top: Radius.circular(UiTokens.barRadius),
+                  ),
+            // Translucent enough to keep judging the viewfinder while the
+            // amber headers and light controls stay readable.
+            tint: UiTokens.surface.withValues(alpha: 0.55),
             blurred: false,
             child: Column(
               children: [
-                _sheetHandle(),
+                if (!widget.sidePanel) _sheetHandle(),
                 _fixedHeader(context),
                 const Divider(height: 1, color: UiTokens.border),
                 Expanded(
@@ -397,7 +410,7 @@ class _ControlDeckState extends State<ControlDeck> {
               const SizedBox(width: 4),
               KeyedSubtree(
                 key: UiKeys.chip('shoot', 'set'),
-                child: _shootCircle('set', 'L'),
+                child: _shootCircle('set', 'V'),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -438,7 +451,7 @@ class _ControlDeckState extends State<ControlDeck> {
             children: [
               Expanded(
                 child: Text(
-                  '${state.lensSetMode == 'set' ? 'LENS SET' : 'SINGLE LENS'} · '
+                  '${state.lensSetMode == 'set' ? 'VLOG' : 'SINGLE'} · '
                   '$_displayWidth×$_displayHeight · '
                   '${state.frameRate}p · '
                   '${state.tenBit ? '10b HLG' : '8b SDR'}',
@@ -516,9 +529,9 @@ class _ControlDeckState extends State<ControlDeck> {
     return Semantics(
       button: true,
       selected: selected,
-      label: mode == 'set' ? 'lens set mode' : 'single lens mode',
+      label: mode == 'set' ? 'Vlog mode' : 'Single lens mode',
       child: Tooltip(
-        message: mode == 'set' ? 'Lens set (multi-camera)' : 'Single lens',
+        message: mode == 'set' ? 'Vlog (multi-lens)' : 'Single lens',
         child: Material(
           color: Colors.transparent,
           shape: const CircleBorder(),
@@ -1225,7 +1238,7 @@ class _ControlDeckState extends State<ControlDeck> {
       _ => 'C',
     };
     final label = withFacing ? '$facing$focal' : focal;
-    // Single lens: the circle switches the active lens. Lens set: it toggles
+    // Single: the circle switches the active lens. Vlog: it toggles
     // membership. The amber highlight follows whichever action is active.
     final single = state.lensSetMode == 'single';
     final highlighted = single
@@ -1247,12 +1260,7 @@ class _ControlDeckState extends State<ControlDeck> {
     );
   }
 
-  String _focalLabel(LensSetLens lens) {
-    final match = RegExp(r'(\d+)mm').firstMatch(lens.label);
-    if (match != null) return '${match.group(1)}mm';
-    final digits = RegExp(r'\d+').firstMatch(lens.label)?.group(0);
-    return digits != null ? '${digits}mm' : lens.role;
-  }
+  String _focalLabel(LensSetLens lens) => lensFocalLabel(lens);
 
   Widget _shootSetCard(BuildContext context) {
     final lenses = state.lensSetLenses;
@@ -1264,7 +1272,7 @@ class _ControlDeckState extends State<ControlDeck> {
     final editable = !state.isRecording;
     return DeckCard(
       key: UiKeys.card('lens-set'),
-      title: 'Lens set & profiles',
+      title: 'Vlog & profiles',
       tint: UiTokens.cardShoot,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1279,14 +1287,14 @@ class _ControlDeckState extends State<ControlDeck> {
           const SizedBox(height: 6),
           _modeRow('Mode', [
             _modeChip(
-              label: 'Single lens',
+              label: 'Single',
               tooltip: 'Record with the active lens only',
               selected: state.lensSetMode == 'single',
               onTap: () => widget.host.setLensSetMode('single'),
             ),
             _modeChip(
-              label: 'Lens set',
-              tooltip: 'At least two lenses share one recording mode',
+              label: 'Vlog',
+              tooltip: 'A Vlog set of at least two lenses shares one recording mode',
               selected: state.lensSetMode == 'set',
               onTap: () => widget.host.setLensSetMode('set'),
             ),
@@ -1294,9 +1302,9 @@ class _ControlDeckState extends State<ControlDeck> {
           const SizedBox(height: 4),
           Text(
             state.isRecording
-                ? 'Stop recording to edit the lens set or profiles.'
-                : 'Single lens: tap a circle to switch the active lens. '
-                      'Lens set: tap to include/exclude; the shared recording '
+                ? 'Stop recording to edit the Vlog set or profiles.'
+                : 'Single: tap a circle to switch the active lens. '
+                      'Vlog: tap to include/exclude; the shared recording '
                       'mode follows the selected lenses. Macro lenses are never '
                       'included.',
             style: Theme.of(context).textTheme.bodySmall
@@ -2630,7 +2638,7 @@ class _ControlDeckState extends State<ControlDeck> {
             state.deviceReportReady
                 ? 'Export opens the system share sheet with probe.json. '
                       'Attach it to a bug report for camera or encoder analysis.'
-                : 'The scan unlocks lens sets, shoot profiles and verified '
+                : 'The scan unlocks Vlog, shoot profiles and verified '
                       '10-bit. Export becomes available when it finishes.',
             style: Theme.of(context).textTheme.bodySmall
                 ?.copyWith(fontSize: 10),

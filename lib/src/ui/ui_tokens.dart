@@ -2,57 +2,73 @@ import 'package:flutter/material.dart';
 
 /// Shared visual tokens for the camera chrome.
 ///
-/// The palette follows Material 3 dark on a true-black camera background with
-/// a single cool accent (Pixel Camera). Surfaces are deliberately translucent:
-/// the viewfinder must stay visible behind every floating panel.
+/// The language is the mcpro24fps "field monitor" language: true black canvas,
+/// flat square controls, light chrome on black, and a single warm amber accent.
+/// The settings panel is the only large colour surface (deep amber with white
+/// rows), so opening it is unmistakable. See `mcpro_ui.md` at the repository
+/// root for the on-device study behind these values.
 class UiTokens {
   const UiTokens._();
 
   static const background = Color(0xFF000000);
-  static const surface = Color(0xFF0B0D10);
-  static const surfaceRaised = Color(0xFF15181D);
-  static const surfaceGlass = Color(0x80101418);
-  static const border = Color(0x1FFFFFFF);
+  static const surface = Color(0xFF141414);
+  static const surfaceRaised = Color(0xFF1C1C1C);
+  static const surfaceGlass = Color(0x99141414);
+  static const border = Color(0x3DFFFFFF);
 
-  /// Translucent panel tint (Apple-style material over the live preview).
-  static const glassTint = Color(0x7A0C0E12);
-  static const glassStrong = Color(0xC40C0E12);
-  static const glassBorder = Color(0x2EFFFFFF);
-  static const glassHighlight = Color(0x14FFFFFF);
-  static const scrim = Color(0x99000000);
+  /// Chrome fills. Values sit on light pills; tools sit on dark disks.
+  static const chrome = Color(0xFFC8C8C8);
+  static const chromeDark = Color(0xB34A4A4A);
+  static const onChrome = Color(0xFF111111);
 
-  static const accent = Color(0xFFD3E3FD);
-  static const accentDark = Color(0xFFA8C7FA);
-  static const onAccent = Color(0xFF062E6F);
-  static const text = Color(0xFFF1F3F4);
-  static const muted = Color(0xFFAEB3BC);
-  static const danger = Color(0xFFFF5252);
-  static const success = Color(0xFF6DD58C);
-  static const info = Color(0xFFA8C7FA);
+  /// Settings panel.
+  static const panel = Color(0xFFA35D0F);
+  static const panelDeep = Color(0xFF9E5906);
+  static const panelActive = Color(0xFFC76F07);
+  static const panelRow = Color(0xFFA35D0F);
+  static const panelRowAlt = Color(0xFF9A5304);
+  static const onPanel = Color(0xFFFFFFFF);
 
-  /// Per-section accents. Used as a small stripe and title tint only; the card
-  /// body stays neutral so the sheet reads as one Material surface.
-  static const cardRecording = Color(0xFFD3E3FD);
-  static const cardShoot = Color(0xFF9BD9B4);
-  static const cardExposure = Color(0xFFA8C7FA);
-  static const cardAudio = Color(0xFF7FD8CE);
-  static const cardPicture = Color(0xFFD0BCFF);
-  static const cardFocus = Color(0xFF8FD3E8);
-  static const cardMonitor = Color(0xFFF2B8D0);
-  static const cardProcessing = Color(0xFFFFB68A);
-  static const cardDevice = Color(0xFFC4C7C5);
-  static const cardClip = Color(0xFFC9E88A);
+  /// Back-compat aliases used by existing surfaces.
+  static const glassTint = Color(0xE6141414);
+  static const glassStrong = Color(0xF2141414);
+  static const glassBorder = Color(0x3DFFFFFF);
+  static const glassHighlight = Color(0x0DFFFFFF);
+  static const scrim = Color(0xB3000000);
 
-  static const radius = 20.0;
-  static const controlRadius = 14.0;
-  static const barRadius = 28.0;
+  static const accent = Color(0xFFE08B24);
+  static const accentDark = Color(0xFFF2A33C);
+  static const onAccent = Color(0xFF1A1105);
+  static const selectedFill = Color(0xFFC77A00);
+  static const text = Color(0xFFEDEDED);
+  static const muted = Color(0xFF9C9C9C);
+  static const danger = Color(0xFFE5484D);
+  static const success = Color(0xFF55B87A);
+  static const info = Color(0xFFE08B24);
+  static const autoTeal = Color(0xFF3F7F6A);
+
+  /// Section tones stay inside the warm family; no rainbow of card accents.
+  static const cardRecording = Color(0xFFE08B24);
+  static const cardShoot = Color(0xFFC9A227);
+  static const cardExposure = Color(0xFFE08B24);
+  static const cardAudio = Color(0xFF7FA88A);
+  static const cardPicture = Color(0xFFC9A227);
+  static const cardFocus = Color(0xFFE08B24);
+  static const cardMonitor = Color(0xFFD9B25F);
+  static const cardProcessing = Color(0xFFC98A4B);
+  static const cardDevice = Color(0xFF9C9C9C);
+  static const cardClip = Color(0xFFC9A227);
+
+  static const radius = 2.0;
+  static const controlRadius = 2.0;
+  static const barRadius = 2.0;
 
   /// Tabular figures keep live ISO/shutter/zoom readouts from jittering.
   static const tabular = [FontFeature.tabularFigures()];
 
-  /// Text sits directly on the preview in the transparent Controls sheet.
+  /// Flat chrome needs far less shadow than translucent glass did.
   static const textShadow = [
-    Shadow(color: Color(0xC7000000), blurRadius: 7, offset: Offset(0, 1)),
+    Shadow(color: Color(0x99000000), blurRadius: 3, offset: Offset(0, 1)),
   ];
 
   static ThemeData theme() {
@@ -79,24 +95,26 @@ class UiTokens {
       scaffoldBackgroundColor: background,
       canvasColor: Colors.transparent,
       colorScheme: scheme,
-      splashFactory: InkSparkle.splashFactory,
+      splashFactory: InkRipple.splashFactory,
       iconTheme: const IconThemeData(color: text, size: 20),
       dividerTheme: const DividerThemeData(color: border, thickness: 1),
       sliderTheme: SliderThemeData(
         activeTrackColor: accent,
-        inactiveTrackColor: Colors.black.withValues(alpha: 0.45),
-        thumbColor: accent,
+        inactiveTrackColor: Colors.white.withValues(alpha: 0.16),
+        thumbColor: chrome,
         overlayColor: accent.withValues(alpha: 0.12),
         trackHeight: 2,
-        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
-        overlayShape: const RoundSliderOverlayShape(overlayRadius: 18),
+        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+        overlayShape: const RoundSliderOverlayShape(overlayRadius: 16),
       ),
       chipTheme: ChipThemeData(
-        backgroundColor: Colors.transparent,
-        selectedColor: accent.withValues(alpha: 0.22),
-        disabledColor: Colors.transparent,
-        side: const BorderSide(color: glassBorder),
-        shape: const StadiumBorder(),
+        backgroundColor: chromeDark,
+        selectedColor: selectedFill,
+        disabledColor: surfaceRaised,
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(2)),
+        ),
         showCheckmark: false,
         labelStyle: const TextStyle(
           color: text,
@@ -104,7 +122,7 @@ class UiTokens {
           fontWeight: FontWeight.w600,
         ),
         secondaryLabelStyle: const TextStyle(
-          color: text,
+          color: Colors.white,
           fontSize: 11,
           fontWeight: FontWeight.w700,
         ),
@@ -112,7 +130,7 @@ class UiTokens {
       ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) return onAccent;
+          if (states.contains(WidgetState.selected)) return onChrome;
           return muted;
         }),
         trackColor: WidgetStateProperty.resolveWith((states) {
@@ -123,12 +141,12 @@ class UiTokens {
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: glassStrong,
-        contentTextStyle: const TextStyle(color: text),
+        backgroundColor: panelDeep,
+        contentTextStyle: const TextStyle(color: onPanel),
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(controlRadius),
-          side: const BorderSide(color: glassBorder),
+          borderRadius: BorderRadius.circular(radius),
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.2)),
         ),
       ),
       bottomSheetTheme: const BottomSheetThemeData(
@@ -138,17 +156,17 @@ class UiTokens {
         elevation: 0,
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: glassStrong,
+        backgroundColor: panelDeep,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radius),
-          side: const BorderSide(color: glassBorder),
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.2)),
         ),
       ),
       tooltipTheme: TooltipThemeData(
         decoration: BoxDecoration(
-          color: glassStrong,
-          borderRadius: BorderRadius.circular(8),
+          color: surfaceRaised,
+          borderRadius: BorderRadius.circular(2),
           border: Border.all(color: glassBorder),
         ),
         textStyle: const TextStyle(color: text, fontSize: 11),
@@ -156,42 +174,26 @@ class UiTokens {
       textTheme: const TextTheme(
         headlineMedium: TextStyle(
           color: text,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 3,
-          shadows: textShadow,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 4,
         ),
-        titleMedium: TextStyle(
-          color: text,
-          fontWeight: FontWeight.w600,
-          shadows: textShadow,
-        ),
-        bodyMedium: TextStyle(
-          color: text,
-          fontWeight: FontWeight.w500,
-          shadows: textShadow,
-        ),
-        bodySmall: TextStyle(
-          color: muted,
-          fontWeight: FontWeight.w500,
-          shadows: textShadow,
-        ),
+        titleMedium: TextStyle(color: text, fontWeight: FontWeight.w600),
+        bodyMedium: TextStyle(color: text, fontWeight: FontWeight.w500),
+        bodySmall: TextStyle(color: muted, fontWeight: FontWeight.w500),
         labelLarge: TextStyle(
           color: text,
           fontWeight: FontWeight.w600,
-          letterSpacing: 0.2,
-          shadows: textShadow,
+          letterSpacing: 0.3,
         ),
         labelMedium: TextStyle(
           color: text,
           fontWeight: FontWeight.w600,
-          letterSpacing: 0.3,
-          shadows: textShadow,
+          letterSpacing: 0.4,
         ),
         labelSmall: TextStyle(
           color: muted,
           fontWeight: FontWeight.w600,
-          letterSpacing: 0.5,
-          shadows: textShadow,
+          letterSpacing: 0.6,
         ),
       ),
     );

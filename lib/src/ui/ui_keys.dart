@@ -16,6 +16,9 @@ abstract final class UiKeys {
   static const preview = Key('capture.preview');
   static const topBar = Key('capture.top');
   static const bottomBar = Key('capture.bottom');
+  static const rail = Key('capture.rail');
+  static const exposureRail = Key('capture.exposure-rail');
+  static const quickFlash = Key('capture.quick.flash');
   static const formatPill = Key('capture.format');
   static const readouts = Key('capture.readouts');
   static const recBadge = Key('capture.rec');
