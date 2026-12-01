@@ -16,9 +16,10 @@ update over each other.
 
 ## Submission
 
-The merge request text is ready in
-[`docs/fdroid/mr-description.md`](fdroid/mr-description.md) and targets
-`v1.3.0` / versionCode `13000`.
+The merge request is open at
+[fdroid/fdroiddata!60080](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/60080)
+(targets `v1.3.0` / versionCode `13000`); the text is kept in
+[`docs/fdroid/mr-description.md`](fdroid/mr-description.md).
 
 F-Droid takes new apps as a merge request against
 [fdroiddata](https://gitlab.com/fdroid/fdroiddata). The recipe below is ready to

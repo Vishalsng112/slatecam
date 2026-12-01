@@ -206,7 +206,7 @@ Detailed tasks, notes and priorities are in [`backlog.md`](backlog.md).
 | Area | Status |
 |---|---|
 | Signed GitHub release and F-Droid metadata | Done |
-| F-Droid merge request | Metadata ready for 1.3.0; MR pending submission |
+| F-Droid merge request | MR !60080 open for 1.3.0; awaiting review |
 | Settings, About, Help and gesture help | Done — settings route, storage, diagnostics, version, help, privacy |
 | Localisation | Decision |
 | README, screenshots and docs match the shipped build | Done — README features/screenshot/version and limits refreshed |

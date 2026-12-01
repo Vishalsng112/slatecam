@@ -101,7 +101,7 @@ entries from real device reports (including the pad's hidden-lens policy). See
 | Item | Pri | Notes |
 |---|---|---|
 | Localisation | P1 | **decision.** No l10n today. Choose languages and whether release 1.x ships more than English |
-| F-Droid merge request | P0 | Metadata, recipe, changelog 13000 and screenshots now target v1.3.0; submission is pending |
+| F-Droid merge request | P0 | MR !60080 open for v1.3.0; awaiting F-Droid review |
 
 ## Phase 10 — maintenance and pro depth
 

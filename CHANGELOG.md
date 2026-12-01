@@ -20,7 +20,8 @@ are the APK `versionCode` used during device tests.
 
 - The F-Droid recipe, `docs/fdroid.md`, merge-request description, changelog
   `13000.txt` and phone screenshots now target `v1.3.0` / versionCode `13000`
-  and the current feature set. Submission remains pending.
+  and the current feature set. The merge request is
+  [fdroiddata!60080](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/60080).
 
 ### Changed — README and screenshot
 
