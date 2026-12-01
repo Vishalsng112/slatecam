@@ -25,6 +25,9 @@ abstract final class UiKeys {
   static const takeCue = Key('capture.take-cue');
   static const controls = Key('capture.controls');
   static const record = Key('capture.record');
+  static const pause = Key('capture.pause');
+  static const monitorSize = Key('capture.monitor.size');
+  static const monitorOpacity = Key('capture.monitor.opacity');
   static const gallery = Key('capture.gallery');
   static const flip = Key('capture.flip');
   static const rotate = Key('capture.rotate');

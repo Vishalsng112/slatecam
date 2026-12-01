@@ -50,6 +50,8 @@ class RecordingMode {
     required this.width,
     required this.height,
     required this.fps,
+    required this.fpsLabel,
+    required this.ntsc,
     required this.bitrate,
     required this.bitDepth,
     required this.codec,
@@ -67,6 +69,10 @@ class RecordingMode {
   int width;
   int height;
   int fps;
+  /// Operator-facing rate label: 24, 23.976, 29.97, 59.94.
+  String fpsLabel;
+  /// True for the 1000/1001 NTSC family.
+  bool ntsc;
   /// Encoder bitrate in bits per second.
   int bitrate;
   /// 8 or 10.
@@ -309,6 +315,7 @@ class CameraState {
     required this.hlgAvailable,
     required this.hlgReason,
     required this.isRecording,
+    required this.isRecordingPaused,
     required this.recordingSeconds,
     required this.clipPath,
     required this.recordingError,
@@ -320,7 +327,12 @@ class CameraState {
     required this.profileSettings,
     required this.creativeLut,
     required this.creativeLuts,
+    required this.lutImporting,
+    this.lutError,
     required this.zebra,
+    required this.zebraThreshold,
+    required this.levelSupported,
+    required this.levelVisible,
     required this.falseColor,
     required this.peaking,
     required this.peakingSensitivity,
@@ -458,6 +470,7 @@ class CameraState {
   bool hlgAvailable;
   String hlgReason;
   bool isRecording;
+  bool isRecordingPaused;
   int recordingSeconds;
   String? clipPath;
   String? recordingError;
@@ -472,7 +485,17 @@ class CameraState {
   String creativeLut;
   /// LUTs available on this device, including `none`.
   List<String> creativeLuts;
+  /// True while a document picker/import is running.
+  bool lutImporting;
+  /// Import error, or null.
+  String? lutError;
   bool zebra;
+  /// Zebra exposure threshold, 0.0-1.0 luma (0.7 = 70 IRE).
+  double zebraThreshold;
+  /// True when the device has a rotation-vector or accelerometer sensor.
+  bool levelSupported;
+  /// True while the gravity level overlay is running.
+  bool levelVisible;
   bool falseColor;
   bool peaking;
   double peakingSensitivity;
@@ -560,6 +583,21 @@ class CameraState {
 
 /// High-frequency camera readouts. Pushed much more often than [CameraState];
 /// keep it small so the preview presentation thread is not blocked.
+/// Roll/pitch snapshot for the level overlay, pushed at ~30 Hz while visible.
+class LevelTelemetry {
+  LevelTelemetry({
+    required this.available,
+    required this.rollDegrees,
+    required this.pitchDegrees,
+  });
+
+  bool available;
+  /// Roll around the screen normal, in degrees. 0 is level.
+  double rollDegrees;
+  /// Pitch around the screen horizontal, in degrees.
+  double pitchDegrees;
+}
+
 class CameraTelemetry {
   CameraTelemetry({
     required this.iso,
@@ -571,6 +609,7 @@ class CameraTelemetry {
     required this.whiteBalanceTint,
     required this.zoomRatio,
     required this.isRecording,
+    required this.isRecordingPaused,
     required this.recordingSeconds,
     this.clipPath,
     this.recordingError,
@@ -601,6 +640,7 @@ class CameraTelemetry {
   int whiteBalanceTint;
   double zoomRatio;
   bool isRecording;
+  bool isRecordingPaused;
   int recordingSeconds;
   String? clipPath;
   String? recordingError;
@@ -664,6 +704,9 @@ abstract class SlateCamHostApi {
   /// high-frequency telemetry does not carry the arrays when nobody draws them.
   void setAnalysisOverlayVisible(bool visible);
 
+  /// Runs the rotation sensor only while the level overlay is visible.
+  void setLevelOverlayVisible(bool visible);
+
   /// Switches to another CameraManager camera ID.
   void setCameraId(String id);
 
@@ -720,6 +763,13 @@ abstract class SlateCamHostApi {
 
   void startRecording();
 
+  /// Freezes the take without finalizing it. Video and audio stop advancing
+  /// while preview keeps running.
+  void pauseRecording();
+
+  /// Continues the same take after [pauseRecording].
+  void resumeRecording();
+
   void stopRecording();
 
   void setProfile(String profileId);
@@ -745,6 +795,12 @@ abstract class SlateCamHostApi {
   void setCreativeLut(String lutId);
 
   void setZebra(bool enabled);
+
+  /// Launches the system document picker for a `.cube` LUT.
+  void importLut();
+
+  /// Zebra threshold as luma 0.0-1.0; clamped to 0.5-1.0.
+  void setZebraThreshold(double threshold);
 
   void setFalseColor(bool enabled);
 
@@ -831,4 +887,7 @@ abstract class SlateCamFlutterApi {
 
   /// Audio meter snapshot, pushed at ~10 Hz.
   void onAudio(AudioTelemetry audio);
+
+  /// Level snapshot, pushed at ~30 Hz while the overlay is visible.
+  void onLevel(LevelTelemetry level);
 }

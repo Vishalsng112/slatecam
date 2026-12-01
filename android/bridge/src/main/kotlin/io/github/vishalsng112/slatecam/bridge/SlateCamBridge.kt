@@ -27,6 +27,7 @@ import io.github.vishalsng112.slatecam.bridge.pigeon.CameraTelemetry
 import io.github.vishalsng112.slatecam.bridge.pigeon.AudioInputOption
 import io.github.vishalsng112.slatecam.bridge.pigeon.AudioTelemetry
 import io.github.vishalsng112.slatecam.bridge.pigeon.LensOption
+import io.github.vishalsng112.slatecam.bridge.pigeon.LevelTelemetry
 import io.github.vishalsng112.slatecam.bridge.pigeon.MediaClip
 import io.github.vishalsng112.slatecam.bridge.pigeon.MediaStorageInfo
 import io.github.vishalsng112.slatecam.bridge.pigeon.PictureProfileInfo
@@ -38,6 +39,7 @@ import io.github.vishalsng112.slatecam.bridge.pigeon.SlateCamFlutterApi
 import io.github.vishalsng112.slatecam.bridge.pigeon.SlateCamHostApi
 import io.github.vishalsng112.slatecam.core.camera.CameraCapabilitiesReader
 import io.github.vishalsng112.slatecam.core.camera.CameraController
+import io.github.vishalsng112.slatecam.core.camera.LevelSensor
 import io.github.vishalsng112.slatecam.core.camera.CameraUiState
 import io.github.vishalsng112.slatecam.core.camera.BitrateControl
 import io.github.vishalsng112.slatecam.core.camera.FocusMode
@@ -54,8 +56,10 @@ import io.github.vishalsng112.slatecam.core.common.LensSample
 import io.github.vishalsng112.slatecam.core.common.LensTrim
 
 import io.github.vishalsng112.slatecam.core.common.SceneColor
+import io.github.vishalsng112.slatecam.core.common.TakeTimer
 import io.github.vishalsng112.slatecam.core.common.VideoCodec
 import io.github.vishalsng112.slatecam.core.common.VideoTransfer
+import io.github.vishalsng112.slatecam.core.common.ZebraLevel
 import io.github.vishalsng112.slatecam.core.camera.RecordingAspect
 import io.github.vishalsng112.slatecam.core.camera.RecordingBitDepth
 import io.github.vishalsng112.slatecam.core.camera.RecordingBitrate
@@ -66,6 +70,7 @@ import io.github.vishalsng112.slatecam.core.codec.AudioInputs
 import io.github.vishalsng112.slatecam.core.codec.AudioLevel
 import io.github.vishalsng112.slatecam.core.codec.AudioMonitor
 import io.github.vishalsng112.slatecam.core.codec.AudioSpec
+import io.github.vishalsng112.slatecam.core.codec.BitratePolicy
 import io.github.vishalsng112.slatecam.core.codec.ClipRecorder
 import io.github.vishalsng112.slatecam.core.codec.GyroRecorder
 import io.github.vishalsng112.slatecam.core.codec.VideoEncoderCapabilities
@@ -81,6 +86,7 @@ import io.github.vishalsng112.slatecam.core.profile.GammaPreset
 import io.github.vishalsng112.slatecam.core.profile.InputProfile
 import io.github.vishalsng112.slatecam.core.profile.KneeMode
 import io.github.vishalsng112.slatecam.core.profile.KneeSensitivity
+import io.github.vishalsng112.slatecam.core.profile.Lut3D
 import io.github.vishalsng112.slatecam.core.profile.LutLibrary
 import io.github.vishalsng112.slatecam.core.profile.PictureProfile
 import io.github.vishalsng112.slatecam.core.profile.PictureProfileLibrary
@@ -239,6 +245,9 @@ class SlateCamBridge private constructor(
     private var modesCacheKey: String? = null
     private var modesCache: List<RecordingMode> = emptyList()
     private var analysisOverlayVisible = false
+    private var levelVisible = false
+    private var lastLevelPushMs = 0L
+    private val levelSensor = LevelSensor(context)
 
     /** Main10/HLG was actually used for the clip in flight. */
     private var activeRecordingTenBit = false
@@ -250,7 +259,8 @@ class SlateCamBridge private constructor(
     private var resumeOnReturn = false
     private var lastState: CameraUiState? = null
 
-    private var recordingStartMs = 0L
+    private val takeTimer = TakeTimer()
+    private var takeWasPaused = false
     private var clipPath: String? = null
     private var recordingError: String? = null
     private var gyroSampleCount = 0
@@ -263,11 +273,16 @@ class SlateCamBridge private constructor(
 
     private var profileId = loadActiveProfileId()
     private var zebraEnabled = false
+    private var zebraThreshold = ZebraLevel.clamp(
+        shootPrefs.getFloat(KEY_ZEBRA_THRESHOLD, 0.9f),
+    )
     private var falseColorEnabled = false
     private var peakingEnabled = false
     private var peakingSensitivity = 0.5f
     private var peakingStrength = 0.8f
     private var lutEntries: List<LutLibrary.Entry> = emptyList()
+    @Volatile private var lutImporting = false
+    @Volatile private var lutError: String? = null
     private var probeMode = false
 
     /**
@@ -278,6 +293,9 @@ class SlateCamBridge private constructor(
 
     /** Set by the activity: it owns the window and can change requestedOrientation. */
     var orientationToggler: (() -> Unit)? = null
+
+    /** Launches the system document picker; the activity returns a URI. */
+    var lutPicker: (() -> Unit)? = null
 
 
     private var histogramBins: List<Int> = emptyList()
@@ -480,6 +498,36 @@ class SlateCamBridge private constructor(
         if (analysisOverlayVisible == visible) return
         analysisOverlayVisible = visible
         pushTelemetry(analysis = visible)
+    }
+
+    override fun setLevelOverlayVisible(visible: Boolean) {
+        if (levelVisible == visible) return
+        levelVisible = visible
+        if (visible) {
+            val started = levelSensor.start { roll, pitch ->
+                val now = SystemClock.elapsedRealtime()
+                if (now - lastLevelPushMs < LEVEL_PUSH_INTERVAL_MS) return@start
+                lastLevelPushMs = now
+                val api = flutterApi ?: return@start
+                scope.launch {
+                    runCatching {
+                        api.onLevel(
+                            LevelTelemetry(
+                                available = true,
+                                rollDegrees = roll.toDouble(),
+                                pitchDegrees = pitch.toDouble(),
+                            ),
+                        )
+                    }.onFailure {
+                        android.util.Log.w("SlateCam", "onLevel failed: ${it.message}")
+                    }
+                }
+            }
+            if (!started) levelVisible = false
+        } else {
+            levelSensor.stop()
+        }
+        pushState()
     }
 
     override fun setFocusShiftSensitivity(value: Double) {
@@ -811,6 +859,89 @@ class SlateCamBridge private constructor(
         pushState()
     }
 
+    override fun importLut() {
+        if (lutImporting) return
+        val picker = lutPicker
+        if (picker == null) {
+            lutError = "LUT picker is unavailable"
+            pushState()
+            return
+        }
+        lutImporting = true
+        lutError = null
+        pushState()
+        picker.invoke()
+    }
+
+    /** Called by the activity with the document the operator picked. */
+    fun importLut(uri: Uri) {
+        Thread({
+            try {
+                val name = lutDisplayName(uri) ?: "lut.cube"
+                require(name.endsWith(".cube", ignoreCase = true)) {
+                    "choose a .cube LUT file"
+                }
+                val directory = File(context.filesDir, "luts").apply { mkdirs() }
+                val base = name
+                    .substringBeforeLast('.')
+                    .replace(Regex("[^A-Za-z0-9 _-]"), "_")
+                    .ifBlank { "lut" }
+                var target = File(directory, "$base.cube")
+                var suffix = 2
+                while (target.exists()) {
+                    target = File(directory, "$base ($suffix).cube")
+                    suffix++
+                }
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    target.outputStream().use { output -> input.copyTo(output) }
+                } ?: error("cannot read the selected file")
+                if (target.length() > MAX_LUT_BYTES) {
+                    target.delete()
+                    error("file is larger than 32 MB")
+                }
+                if (Lut3D.parse(target.readText()) == null) {
+                    target.delete()
+                    error("not a valid .cube LUT")
+                }
+                mainHandler.post {
+                    refreshLuts()
+                    creativeLutId = "lut:" + target.nameWithoutExtension
+                    shootPrefs.edit()
+                        .putString(KEY_CREATIVE_LUT, creativeLutId)
+                        .apply()
+                    applyCreativeLut()
+                    lutImporting = false
+                    lutError = null
+                    pushState()
+                }
+            } catch (t: Throwable) {
+                mainHandler.post {
+                    lutImporting = false
+                    lutError = "LUT import failed: ${t.message}"
+                    pushState()
+                }
+            }
+        }, "slatecam-lut-import").start()
+    }
+
+    /** Clears the importing flag when the document picker is dismissed. */
+    fun cancelLutImport() {
+        lutImporting = false
+        pushState()
+    }
+
+    private fun lutDisplayName(uri: Uri): String? = runCatching {
+        context.contentResolver.query(
+            uri,
+            arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
+            null,
+            null,
+            null,
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0) else null
+        }
+    }.getOrNull() ?: uri.lastPathSegment
+
     private fun persistPictureProfiles() {
         persistPictureProfiles(pictureProfiles)
     }
@@ -869,7 +1000,16 @@ class SlateCamBridge private constructor(
 
     override fun setZebra(enabled: Boolean) {
         zebraEnabled = enabled
-        renderer.setZebra(enabled, 0.7f)
+        renderer.setZebra(enabled, zebraThreshold)
+        pushState()
+    }
+
+    override fun setZebraThreshold(threshold: Double) {
+        zebraThreshold = ZebraLevel.clamp(threshold.toFloat())
+        renderer.setZebra(zebraEnabled, zebraThreshold)
+        shootPrefs.edit()
+            .putFloat(KEY_ZEBRA_THRESHOLD, zebraThreshold)
+            .apply()
         pushState()
     }
 
@@ -1264,6 +1404,7 @@ class SlateCamBridge private constructor(
         falseColor: Boolean = false,
         peaking: Boolean = false,
         peakingSensitivity: Float = 0.5f,
+        level: Boolean = false,
     ) {
         if (profile != null) applyProfileById(profile)
         if (falseColor) {
@@ -1277,9 +1418,11 @@ class SlateCamBridge private constructor(
         }
         if (zebra) {
             zebraEnabled = true
-            renderer.setZebra(true, zebraThreshold)
+            this.zebraThreshold = ZebraLevel.clamp(zebraThreshold)
+            renderer.setZebra(true, this.zebraThreshold)
             pushState()
         }
+        if (level) setLevelOverlayVisible(true)
     }
 
     private fun applyProfile(profile: PictureProfile) {
@@ -1888,11 +2031,22 @@ class SlateCamBridge private constructor(
             startAudioTicker()
             activeDestination = started.destination
             activeRecordingTenBit = started.video.tenBit
+            renderer.onFirstEncoderFrame = {
+                recorder.setVideoOrigin(
+                    if (controller.isTimestampRealtime) {
+                        android.os.SystemClock.elapsedRealtimeNanos()
+                    } else {
+                        System.nanoTime()
+                    },
+                )
+            }
             renderer.attachEncoderSurface(started.surface, started.video.hlg)
+            renderer.setEncoderFrameRate(mode.fps.toInt(), mode.ntsc)
             renderer.startEncoderTimestampCapture()
             clipPath = null
             recordingError = null
-            recordingStartMs = SystemClock.elapsedRealtime()
+            takeTimer.start(SystemClock.elapsedRealtime())
+            takeWasPaused = false
             gyroSampleCount = 0
             if (controller.isTimestampRealtime && gyro.isAvailable()) {
                 gyro.start()
@@ -1912,6 +2066,24 @@ class SlateCamBridge private constructor(
         }
     }
 
+    override fun pauseRecording() {
+        if (!recorder.isRecording) return
+        if (!takeTimer.pause(SystemClock.elapsedRealtime())) return
+        takeWasPaused = true
+        recorder.pause()
+        renderer.setEncoderPaused(true)
+        audioLevel = AudioLevel.SILENT
+        pushState()
+    }
+
+    override fun resumeRecording() {
+        if (!recorder.isRecording) return
+        if (!takeTimer.resume(SystemClock.elapsedRealtime())) return
+        recorder.resume()
+        renderer.setEncoderPaused(false)
+        pushState()
+    }
+
     override fun stopRecording() {
         if (!recorder.isRecording) return
         stopSwitchPump()
@@ -1921,7 +2093,12 @@ class SlateCamBridge private constructor(
             val finalized = recorder.stop()
             val frameTimestamps = renderer.stopEncoderTimestampCapture()
             val samples = gyro.stop()
-            if (samples > 0) {
+            if (samples > 0 && takeWasPaused) {
+                android.util.Log.i(
+                    "SlateCam",
+                    "gyro sidecar skipped: the take was paused",
+                )
+            } else if (samples > 0) {
                 val base = activeDestination?.label
                     ?.substringAfterLast('/')
                     ?.removeSuffix(".mp4")
@@ -1938,6 +2115,7 @@ class SlateCamBridge private constructor(
                 )
             }
             gyroSampleCount = samples
+            takeWasPaused = false
             commitDestination(activeDestination, finalized)
             activeDestination = null
             activeRecordingTenBit = false
@@ -1958,6 +2136,7 @@ class SlateCamBridge private constructor(
             }
         }, "slatecam-finalize").start()
 
+        takeTimer.reset()
         pushState()
     }
 
@@ -1967,6 +2146,7 @@ class SlateCamBridge private constructor(
         stopAudioMonitor()
         stopAudioTicker()
         runCatching { audioManager.unregisterAudioDeviceCallback(audioDeviceCallback) }
+        levelSensor.stop()
         if (recorder.isRecording) {
             renderer.detachEncoderSurface()
             val destination = activeDestination
@@ -2020,15 +2200,22 @@ class SlateCamBridge private constructor(
         if (video.hlg && !controller.isTenBitActive) {
             video = video.copy(bitDepth = 8, transfer = VideoTransfer.SDR)
         }
-        val bitrate = clampBitrate(
-            RecordingBitrate.effectiveBps(
-                bitrateControl,
-                bitrateCbrBps,
-                mode.bitrate.toInt(),
-            ),
-            mode,
+        val desiredBitrate = RecordingBitrate.effectiveBps(
+            bitrateControl,
+            bitrateCbrBps,
+            mode.bitrate.toInt(),
         )
+        val selection = encoderSelection(mode)
+            ?: throw IllegalStateException(
+                "no hardware ${mode.codec} encoder accepts this mode",
+            )
+        val bitrate = BitratePolicy.clamp(desiredBitrate, selection.bitrateRange)
         val constantBitrate = bitrateControl == BitrateControl.CBR
+        android.util.Log.i(
+            "SlateCam",
+            "bitrate encoder=${selection?.name} range=${selection?.bitrateRange} " +
+                "desired=$desiredBitrate target=$bitrate cbr=$constantBitrate",
+        )
         var destination = openDestination(name)
         // Camera2 sensors produce landscape frames. The take orientation is
         // the MP4 hint; portrait playback swaps the effective axes.
@@ -2047,6 +2234,8 @@ class SlateCamBridge private constructor(
                 orientationHint = orientationHint,
                 audio = ClipRecorder.AudioConfig(audioInputKey, audioGainDb, audioLimiterEnabled),
                 constantBitrate = constantBitrate,
+                timerRealtime = controller.isTimestampRealtime,
+                encoderName = selection.name,
             )
         } catch (first: Throwable) {
             // Main10 configure can be refused; retry as 8-bit SDR in the same
@@ -2054,13 +2243,18 @@ class SlateCamBridge private constructor(
             if (!video.tenBit) throw first
             abandon(destination)
             video = video.copy(bitDepth = 8, transfer = VideoTransfer.SDR)
+            val retrySelection = encoderSelection(mode, bitDepth = 8)
+            val retryBitrate = BitratePolicy.clamp(
+                desiredBitrate,
+                retrySelection?.bitrateRange,
+            )
             destination = openDestination(name)
             try {
                 recorder.start(
                     mode.width.toInt(),
                     mode.height.toInt(),
                     mode.fps.toInt(),
-                    bitrate,
+                    retryBitrate,
                     video.codec,
                     false,
                     false,
@@ -2068,6 +2262,8 @@ class SlateCamBridge private constructor(
                     orientationHint = orientationHint,
                     audio = ClipRecorder.AudioConfig(audioInputKey, audioGainDb, audioLimiterEnabled),
                     constantBitrate = constantBitrate,
+                    timerRealtime = controller.isTimestampRealtime,
+                    encoderName = retrySelection?.name,
                 )
             } catch (second: Throwable) {
                 abandon(destination)
@@ -2394,8 +2590,12 @@ class SlateCamBridge private constructor(
             return
         }
         val control = BitrateControl.fromWire(mode)
+        // The UI lists the presets that fit the selected encoder, including
+        // its range endpoints on a narrow encoder. Do not snap back to the
+        // global preset list before clamping, or a 1 Mbps endpoint becomes
+        // 20 Mbps and then clamps to the encoder ceiling.
         val requested = if (control == BitrateControl.CBR) {
-            RecordingBitrate.cbrTarget(targetBps.toInt())
+            targetBps.toInt()
         } else {
             bitrateCbrBps
         }
@@ -2546,6 +2746,8 @@ class SlateCamBridge private constructor(
             mode.fps.toInt(),
             mode.bitDepth == 10L && mode.transfer == VideoTransfer.HLG.wireValue,
         )
+        // Keep the stored CBR target inside the encoder for this mode.
+        bitrateCbrBps = clampBitrate(bitrateCbrBps, mode)
     }
 
     /**
@@ -2652,6 +2854,8 @@ class SlateCamBridge private constructor(
                 width = mode.width.toLong(),
                 height = mode.height.toLong(),
                 fps = mode.fps.toLong(),
+                fpsLabel = mode.fpsLabel,
+                ntsc = mode.ntsc,
                 bitrate = mode.bitrate.toLong(),
                 bitDepth = mode.bitDepth.bits.toLong(),
                 codec = mode.codec.wireValue,
@@ -2860,25 +3064,26 @@ class SlateCamBridge private constructor(
         }
     }
 
-    private fun bitrateRange(mode: RecordingMode): IntRange? =
-        VideoEncoderCapabilities.bitrateRangeFor(
+    private fun encoderSelection(
+        mode: RecordingMode,
+        bitDepth: Int = mode.bitDepth.toInt(),
+    ): VideoEncoderCapabilities.Selection? =
+        VideoEncoderCapabilities.select(
             width = mode.width.toInt(),
             height = mode.height.toInt(),
             fps = mode.fps.toInt(),
-            bitDepth = mode.bitDepth.toInt(),
+            bitDepth = bitDepth,
             codec = VideoCodec.fromWire(mode.codec),
         )
 
-    private fun clampBitrate(desired: Int, mode: RecordingMode): Int =
-        bitrateRange(mode)?.let { desired.coerceIn(it) } ?: desired
+    private fun bitrateRange(mode: RecordingMode): IntRange? =
+        encoderSelection(mode)?.bitrateRange
 
-    private fun cbrPresetsFor(mode: RecordingMode): List<Int> {
-        val range = bitrateRange(mode) ?: return RecordingBitrate.cbrPresets
-        val inside = RecordingBitrate.cbrPresets.filter { it in range }
-        return inside.ifEmpty {
-            listOf(range.first, range.last).distinct().sorted()
-        }
-    }
+    private fun clampBitrate(desired: Int, mode: RecordingMode): Int =
+        BitratePolicy.clamp(desired, bitrateRange(mode))
+
+    private fun cbrPresetsFor(mode: RecordingMode): List<Int> =
+        BitratePolicy.presetsWithin(RecordingBitrate.cbrPresets, bitrateRange(mode))
 
     private val encoderVerifier: RecordingModeCatalog.EncoderVerifier =
         { width, height, fps, bitDepth, codec ->
@@ -2954,7 +3159,7 @@ class SlateCamBridge private constructor(
         fun pick(width: Long, height: Long, tenBit: Boolean? = null) =
             modes.firstOrNull {
                 it.enabled && it.width == width && it.height == height &&
-                    it.fps == 30L &&
+                    it.fps == 30L && !it.ntsc &&
                     it.codec == VideoCodec.HEVC.wireValue &&
                     it.transfer == VideoTransfer.SDR.wireValue &&
                     (tenBit == null || it.bitDepth == if (tenBit) 10L else 8L)
@@ -2975,7 +3180,8 @@ class SlateCamBridge private constructor(
             .minWithOrNull(
                 compareBy<RecordingMode> {
                     kotlin.math.abs(it.width * it.height - targetPixels)
-                }.thenByDescending { it.fps },
+                }.thenByDescending { it.fps }
+                    .thenBy { if (it.ntsc) 1 else 0 },
             )
 
         // 16:9 is the public 1.0 default. Prefer the widest 1080-class mode,
@@ -3000,7 +3206,7 @@ class SlateCamBridge private constructor(
         fun pick(width: Int, height: Int, tenBit: Boolean? = null) =
             modes.firstOrNull {
                 it.enabled && it.width == width && it.height == height &&
-                    it.fps == 30 &&
+                    it.fps == 30 && !it.ntsc &&
                     it.codec == VideoCodec.HEVC &&
                     it.transfer == VideoTransfer.SDR &&
                     (tenBit == null || it.bitDepth == if (tenBit) {
@@ -3027,7 +3233,8 @@ class SlateCamBridge private constructor(
                     kotlin.math.abs(
                         it.width.toLong() * it.height - targetPixels,
                     )
-                }.thenByDescending { it.fps },
+                }.thenByDescending { it.fps }
+                    .thenBy { if (it.ntsc) 1 else 0 },
             )
 
         return pick(1920, 1080, tenBit = false)
@@ -3067,7 +3274,7 @@ class SlateCamBridge private constructor(
             id = RecordingModeCatalog.id(
                 width,
                 height,
-                fps,
+                fps.toString(),
                 RecordingBitDepth.EIGHT,
                 VideoCodec.HEVC,
                 VideoTransfer.SDR,
@@ -3080,6 +3287,8 @@ class SlateCamBridge private constructor(
             width = width.toLong(),
             height = height.toLong(),
             fps = fps.toLong(),
+            fpsLabel = fps.toString(),
+            ntsc = false,
             bitrate = RecordingBitrate.forPixels(
                 width,
                 height,
@@ -3099,7 +3308,7 @@ class SlateCamBridge private constructor(
         val api = flutterApi ?: return
         val state = lastState ?: return
         val elapsedSeconds = if (recorder.isRecording) {
-            ((SystemClock.elapsedRealtime() - recordingStartMs) / 1_000).toInt()
+            takeTimer.elapsedSeconds(SystemClock.elapsedRealtime())
         } else {
             0
         }
@@ -3107,6 +3316,7 @@ class SlateCamBridge private constructor(
         val mode = activeMode()
         val pigeon = state.toPigeon(
             isRecording = recorder.isRecording,
+            isRecordingPaused = recorder.isPaused,
             recordingSeconds = elapsedSeconds,
             clipPath = clipPath,
             recordingError = recordingError ?: recorder.lastError,
@@ -3146,7 +3356,7 @@ class SlateCamBridge private constructor(
         val api = flutterApi ?: return
         val state = lastState ?: return
         val elapsedSeconds = if (recorder.isRecording) {
-            ((SystemClock.elapsedRealtime() - recordingStartMs) / 1_000).toInt()
+            takeTimer.elapsedSeconds(SystemClock.elapsedRealtime())
         } else {
             0
         }
@@ -3161,6 +3371,7 @@ class SlateCamBridge private constructor(
             whiteBalanceTint = state.whiteBalanceTint.toLong(),
             zoomRatio = state.zoomRatio.toDouble(),
             isRecording = recorder.isRecording,
+            isRecordingPaused = recorder.isPaused,
             recordingSeconds = elapsedSeconds.toLong(),
             clipPath = clipPath,
             recordingError = recordingError ?: recorder.lastError,
@@ -3194,6 +3405,7 @@ class SlateCamBridge private constructor(
 
     private fun CameraUiState.toPigeon(
         isRecording: Boolean,
+        isRecordingPaused: Boolean,
         recordingSeconds: Int,
         clipPath: String?,
         recordingError: String?,
@@ -3264,6 +3476,7 @@ class SlateCamBridge private constructor(
         hlgAvailable = hlgAvailable,
         hlgReason = hlgReason,
         isRecording = isRecording,
+        isRecordingPaused = isRecordingPaused,
         recordingSeconds = recordingSeconds.toLong(),
         clipPath = clipPath,
         recordingError = recordingError,
@@ -3275,7 +3488,12 @@ class SlateCamBridge private constructor(
         profileSettings = activeSettings().toPigeon(),
         creativeLut = creativeLutId ?: "none",
         creativeLuts = listOf("none") + lutEntries.map { it.id },
+        lutImporting = lutImporting,
+        lutError = lutError,
         zebra = zebraEnabled,
+        zebraThreshold = zebraThreshold.toDouble(),
+        levelSupported = levelSensor.isAvailable(),
+        levelVisible = levelVisible,
         falseColor = falseColorEnabled,
         peaking = peakingEnabled,
         peakingSensitivity = peakingSensitivity.toDouble(),
@@ -3352,6 +3570,9 @@ class SlateCamBridge private constructor(
         private const val KEY_PREVIEW_QUALITY = "preview_quality"
         private const val KEY_BITRATE_MODE = "bitrate_mode"
         private const val KEY_BITRATE_CBR = "bitrate_cbr_bps"
+        private const val KEY_ZEBRA_THRESHOLD = "zebra_threshold"
+        private const val MAX_LUT_BYTES = 32L * 1024L * 1024L
+        private const val LEVEL_PUSH_INTERVAL_MS = 33L
         private const val KEY_CUSTOM_PROFILE = "custom_picture_profile"
         private const val KEY_PICTURE_PROFILE_IDS = "picture_profile_ids"
         private const val KEY_CREATIVE_LUT = "creative_lut"

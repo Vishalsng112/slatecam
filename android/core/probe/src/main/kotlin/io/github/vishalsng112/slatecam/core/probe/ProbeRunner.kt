@@ -101,6 +101,12 @@ class ProbeRunner(private val context: Context) {
             emptyList()
         }
 
+        val avcOutcome = if (verify) {
+            EncoderVerifier().verifyAvc(width = 1920, height = 1080)
+        } else {
+            null
+        }
+
         val sessionResults = mutableListOf<SessionResult>()
         if (verify) {
             val sessionVerifier = CameraSessionVerifier(context)
@@ -222,14 +228,21 @@ class ProbeRunner(private val context: Context) {
             .mapNotNull { it.passingCodec }
             .toSet()
 
+        val passingAvcCodec = avcOutcome
+            ?.takeIf { it.check.status == "pass" }
+            ?.passingCodec
         val encodersWithVerification = encoders.map { encoder ->
-            if (encoder.mime == "video/hevc") {
-                // Credit only a codec that produced output. Everyone else stays
-                // not_run rather than inheriting a pass.
-                val verified = if (encoder.name in passingCodecs) "pass" else "not_run"
-                encoder.copy(main10Verified = verified)
-            } else {
-                encoder
+            when (encoder.mime) {
+                "video/hevc" -> {
+                    // Credit only a codec that produced output. Everyone else
+                    // stays not_run rather than inheriting a pass.
+                    val verified = if (encoder.name in passingCodecs) "pass" else "not_run"
+                    encoder.copy(main10Verified = verified)
+                }
+                "video/avc" -> encoder.copy(
+                    avcVerified = if (encoder.name == passingAvcCodec) "pass" else "not_run",
+                )
+                else -> encoder
             }
         }
 
@@ -321,12 +334,14 @@ class ProbeRunner(private val context: Context) {
             tier = tier,
             verification = Verification(
                 ran = encodeOutcomes.isNotEmpty() ||
+                    avcOutcome != null ||
                     sessionResults.isNotEmpty() ||
                     concurrentCheck != null ||
                     dualSessionChecks.isNotEmpty() ||
                     logicalZoomChecks.isNotEmpty() ||
                     lensMatchChecks.isNotEmpty(),
                 checks = encodeOutcomes.map { it.check } +
+                    listOfNotNull(avcOutcome?.check) +
                     sessionResults.map { it.check } +
                     listOfNotNull(concurrentCheck) +
                     dualSessionChecks +
@@ -381,7 +396,7 @@ class ProbeRunner(private val context: Context) {
         }
 
     companion object {
-        const val PROBER_VERSION = "1.13.0"
+        const val PROBER_VERSION = "1.14.0"
 
         /**
          * Cap on 10-bit sizes exercised per run. Each size costs one encode and

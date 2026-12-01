@@ -20,6 +20,7 @@ Every method crosses the Flutter/Kotlin boundary. The source of truth is `pigeon
 | `setExposureMode` | `void` | `String mode` | Selects AE, P (HAL AE + bias), S (fixed shutter, auto ISO) or M. |
 | `setTorchMode` | `void` | `String mode` | Selects the torch preference: off \| on \| auto. No-op when the camera has no flash. Auto follows the live exposure and switches the LED on in low light with hysteresis. |
 | `setAnalysisOverlayVisible` | `void` | `bool visible` | Tells the bridge whether histogram/waveform data is visible, so the high-frequency telemetry does not carry the arrays when nobody draws them. |
+| `setLevelOverlayVisible` | `void` | `bool visible` | Runs the rotation sensor only while the level overlay is visible. |
 | `setCameraId` | `void` | `String id` | Switches to another CameraManager camera ID. |
 | `selectLens` | `void` | `String id` | Selects a lens from the probe report. Hidden lenses are allowed when the probe marked them openable. |
 | `selectLensStop` | `void` | `String id, double ratio` | Selects a logical-camera zoom stop atomically (switch if needed, then drive CONTROL_ZOOM_RATIO). Used by the 0.6x/1x/... lens chips. |
@@ -39,6 +40,8 @@ Every method crosses the Flutter/Kotlin boundary. The source of truth is `pigeon
 | `setFocusShiftSensitivity` | `void` | `double value` | — |
 | `setFocusTransitionSpeed` | `void` | `double value` | — |
 | `startRecording` | `void` | — | — |
+| `pauseRecording` | `void` | — | Freezes the take without finalizing it. Video and audio stop advancing while preview keeps running. |
+| `resumeRecording` | `void` | — | Continues the same take after [pauseRecording]. |
 | `stopRecording` | `void` | — | — |
 | `setProfile` | `void` | `String profileId` | — |
 | `setProfileSettings` | `void` | `ProfileSettings settings` | Rewrites the active user profile's settings. |
@@ -49,6 +52,8 @@ Every method crosses the Flutter/Kotlin boundary. The source of truth is `pigeon
 | `deletePictureProfile` | `void` | `String id` | Deletes a user profile. Built-ins cannot be deleted. |
 | `setCreativeLut` | `void` | `String lutId` | Selects a creative LUT, or `none` to disable it. |
 | `setZebra` | `void` | `bool enabled` | — |
+| `importLut` | `void` | — | Launches the system document picker for a `.cube` LUT. |
+| `setZebraThreshold` | `void` | `double threshold` | Zebra threshold as luma 0.0-1.0; clamped to 0.5-1.0. |
 | `setFalseColor` | `void` | `bool enabled` | — |
 | `setPeaking` | `void` | `bool enabled, double sensitivity, double strength` | — |
 | `setEdgeMode` | `void` | `String mode` | — |
@@ -84,3 +89,4 @@ Every method crosses the Flutter/Kotlin boundary. The source of truth is `pigeon
 | `onState` | `void` | `CameraState state` | — |
 | `onTelemetry` | `void` | `CameraTelemetry telemetry` | Fast-changing readouts; merges into the last [CameraState] on the Dart side. |
 | `onAudio` | `void` | `AudioTelemetry audio` | Audio meter snapshot, pushed at ~10 Hz. |
+| `onLevel` | `void` | `LevelTelemetry level` | Level snapshot, pushed at ~30 Hz while the overlay is visible. |

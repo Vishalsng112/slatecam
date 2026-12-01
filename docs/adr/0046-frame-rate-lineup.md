@@ -1,6 +1,7 @@
 # ADR 0046 — Frame-rate lineup and gating
 
-- **Status:** Accepted
+- **Status:** Superseded in part
+- **Superseded in part by:** ADR 0048 (NTSC 1000/1001 timing pack)
 - **Date:** 2026-12-01
 - **Phase:** 3 (recording correctness) / 5 (advanced capture)
 - **Depends on:** ADR 0004 (encoding), ADR 0036 (bitrate)

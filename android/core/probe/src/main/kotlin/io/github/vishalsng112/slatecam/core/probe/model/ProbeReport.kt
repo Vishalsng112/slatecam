@@ -29,7 +29,7 @@ const val SCHEMA_ID = "slatecam.probe"
  * camera in a shoot set carries its own verified 10-bit verdict.
  * 1.12.0: logical-camera zoom handoff discovery (`logical_zoom` stops).
  */
-const val SCHEMA_VERSION = "1.12.0"
+const val SCHEMA_VERSION = "1.13.0"
 
 @Serializable
 data class ProbeReport(
@@ -347,6 +347,8 @@ data class EncoderInfo(
     @SerialName("main10_claimed") val main10Claimed: Boolean = false,
     /** pass | fail | not_run */
     @SerialName("main10_verified") val main10Verified: String = "not_run",
+    /** pass | fail | not_run; recorded H.264 encode at 1920x1080. */
+    @SerialName("avc_verified") val avcVerified: String = "not_run",
     @SerialName("max_instances") val maxInstances: Int = 0,
     /** FEATURE_HdrEditing: whether the codec accepts HDR metadata edits. */
     @SerialName("hdr_editing") val hdrEditing: Boolean? = null,

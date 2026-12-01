@@ -1,6 +1,8 @@
 package io.github.vishalsng112.slatecam
 
 import android.Manifest
+import android.app.Activity
+import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
@@ -15,6 +17,11 @@ import java.io.File
 class MainActivity : FlutterActivity() {
 
     private var bridge: SlateCamBridge? = null
+
+    private val lutPicker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+        addCategory(Intent.CATEGORY_OPENABLE)
+        type = "*/*"
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -35,11 +42,24 @@ class MainActivity : FlutterActivity() {
             falseColor = intent?.getBooleanExtra(EXTRA_FALSE_COLOR, false) == true,
             peaking = intent?.getBooleanExtra(EXTRA_PEAKING, false) == true,
             peakingSensitivity = intent?.getFloatExtra(EXTRA_PEAKING_SENSITIVITY, 0.5f) ?: 0.5f,
+            level = intent?.getBooleanExtra(EXTRA_LEVEL, false) == true,
         )
         installed.setProbeMode(intent?.getBooleanExtra(EXTRA_RUN_PROBE, false) == true)
         installed.permissionRequester = { requestCameraPermission() }
         installed.orientationToggler = { toggleOrientation() }
+        installed.lutPicker = { startActivityForResult(lutPicker, LUT_REQUEST) }
         bridge = installed
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != LUT_REQUEST) return
+        val uri = data?.data
+        if (resultCode == Activity.RESULT_OK && uri != null) {
+            bridge?.importLut(uri)
+        } else {
+            bridge?.cancelLutImport()
+        }
     }
 
     override fun onPostResume() {
@@ -128,5 +148,7 @@ class MainActivity : FlutterActivity() {
         const val EXTRA_FALSE_COLOR = "false_color"
         const val EXTRA_PEAKING = "peaking"
         const val EXTRA_PEAKING_SENSITIVITY = "peaking_sensitivity"
+        const val EXTRA_LEVEL = "level"
+        const val LUT_REQUEST = 1002
     }
 }

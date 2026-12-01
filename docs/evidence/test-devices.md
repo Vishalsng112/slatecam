@@ -10,6 +10,181 @@ Real hardware is the source of truth. Emulators are only for CI smoke tests.
 This list is the Phase 1 test bench; every entry must run the prober before its
 capabilities are trusted.
 
+## 1080 nominal size and encoder alignment — release build 12000, 2026-12-01
+
+POCO X6 Pro 5G (`duchamp`), signed release APK, Android 16.
+
+- Before: the Video format card labelled the 1080 family, but the header and
+  every take used `2304×1296`. The catalog already preferred `1920×1080`; the
+  mode was disabled by the encoder gate with
+  `encoder cannot record 1920×1080 @ 30 fps as H.265`.
+- Cause: `MediaCodecInfo.VideoCapabilities.isSizeSupported(1920, 1080)` returns
+  false because the MTK encoder's line alignment is 16 and 1080 is not a
+  multiple of it, even though the advertised range is 160–3840 × 128–2176 and
+  the probe encodes 1920×1080 HEVC successfully.
+- Fix: a standard recording size inside the encoder's advertised width/height
+  range now passes the size gate; the take remains the final verification.
+  Non-standard vendor sizes still require `isSizeSupported`.
+- After: the header reads `1920×1080 · 30 fps · 8-bit SDR`.
+- Take `SlateCam_20261201_180626.mp4`: `ffprobe` reports HEVC Main, `1920×1080`,
+  `30/1` fps, `yuv420p`, 3.749 s. No dropped-frame or codec error was logged.
+
+## NTSC 29.97 timing — release build 12000, 2026-12-01
+
+POCO X6 Pro 5G (`duchamp`), signed release APK, Android 16.
+
+- Selected `1080p · 29.97`; the header and pill show `29.97`, not `30`.
+- The pacer measured the sensor cadence and logged
+  `ntsc cadence=integer dropped=2` for a 45 s take. The sensor runs at exactly
+  30.000, so the 1000/1001 correction was required.
+- Take `SlateCam_20261201_182653.mp4`: 1,339 video frames over 44.663 s,
+  average 29.957 fps. Packet PTS deltas are 33.333/33.334 ms plus exactly two
+  66.566 ms gaps (the intended one-frame drops).
+- Audio is AAC 48 kHz stereo, 44.640 s, against 44.663 s of video. There is no
+  progressive drift, but the first audio sample starts 0.221 s after the first
+  video frame. That start offset is pre-existing on integer takes too (0.268 s
+  on the 30 fps take above) and is tracked as a Phase 3 audio item.
+- The default after clearing app data is still `1080p · 30`, not 29.97.
+
+## LUT import and 65³ support — release build 12000, 2026-12-01
+
+OnePlus Pad 3 (`ef9be99a`), signed release APK, Android 16.
+
+- Generated a 65³ `.cube` (7.4 MB) and pushed it to Downloads.
+- Selected **SlateLook**, tapped **Import .cube**, picked `warm65.cube` through
+  the system document picker. The Look card then showed `None` and `warm65`,
+  with `warm65` selected.
+- Log: `LUT uploaded: 65x65x65 atlas 585x520 (9x8 tiles)`; the scene picked up
+  the warm transform.
+- The import is copied to app-private `files/luts`, so no storage permission is
+  requested. Under Standard the chips are disabled with “Pick a look profile to
+  apply a creative LUT.”
+- `LutAtlasTest` covers 33³ (198×198), 65³ (585×520), atlas length and a 65³
+  pack.
+
+## Level and horizon — release build 12000, 2026-12-01
+
+OnePlus Pad 3 (`ef9be99a`), signed release APK, Android 16.
+
+- Launching with `--ez level true` starts the sensor (`dumpsys sensorservice`
+  shows `LevelSensor` on the rotation vector at 20 ms) and the overlay.
+- The device was tilted by ~6°: the bridge reported `roll=-5.7`,
+  `pitch=-79.0`; the overlay drew the horizon line tilted by that roll with the
+  fixed centre ticks beside it. The line carries a dark outline so it stays
+  readable over the bright paper in the frame.
+- `LevelPainter` tests: every roll draws pixels, 0° produces green pixels and
+  12° produces none, and repaint tracks the roll.
+- The overlay is preview-only; no recorded frame or metadata changes.
+
+## Monitor size and opacity — release build 12000, 2026-12-01
+
+OnePlus Pad 3 (`ef9be99a`), signed release APK, Android 16.
+
+- With the histogram on, the Monitoring card exposes `Monitor size` and
+  `Monitor opacity` sliders.
+- Default 100% / 100%: histogram card spans ~207 logical pixels in the
+  screenshot crop. After dragging size to 125% and opacity to ~30%, the same
+  card spans ~262 pixels and the preview text shows through the background.
+- The chart lines scale with the card and remain readable; no preview or
+  recording pixels are affected.
+
+## Guide types and false-colour legend — release build 12000, 2026-12-01
+
+OnePlus Pad 3 (`ef9be99a`), signed release APK, Android 16.
+
+- Framing guides: the default thirds grid draws two vertical and two horizontal
+  lines; selecting **Safe** draws the 5% inset rectangle. The Monitoring card
+  shows `Thirds / Centre / Safe / Crosshair`, with the active type amber.
+- `guides_test.dart` records a non-empty raster for every one of the four
+  types and checks repaint only when the type changes.
+- False colour: launched with the device-test override; the legend appears at
+  the top-right of the viewfinder with `FALSE COLOUR · IRE` and the six bands
+  (`0–2`, `2–15`, `15–40`, `40–55`, `55–75`, `75+`) in the same colours as the
+  shader. The widget test asserts the legend title and the `75+` band.
+- The legend is preview-only; the recorded frame remains unmodified.
+
+## Zebra threshold — release build 12000, 2026-12-01
+
+OnePlus Pad 3 (`ef9be99a`), signed release APK, Android 16.
+
+- Launched with the device-test zebra override at 70/80/90/95 IRE on the same
+  static scene and counted saturated red pixels in the viewfinder crop:
+  - 70 IRE: 515,754
+  - 80 IRE: 394,875
+  - 90 IRE: 10,003
+  - 95 IRE: 0
+- The stripe coverage falls monotonically with the threshold, so the shader is
+  reading the configured value rather than a fixed cut.
+- The Monitoring card offers the same five values; a widget test asserts the
+  90 IRE chip is selected from state. The threshold persists in shoot prefs.
+
+## AVC probe verdict — release build 12000, 2026-12-01
+
+POCO X6 Pro 5G (`duchamp`), signed release APK, Android 16.
+
+- Probe schema 1.13.0 / prober 1.14.0, report `files/probe.json`.
+- `verification.checks`: `avc_encode` **pass**,
+  `1920 x 1080: c2.mtk.avc.encoder: 11 frames, 5346 bytes,
+  avc_profile=High@4.0`.
+- `encoders[]`: `c2.mtk.avc.encoder` has `avc_verified: pass`; every other AVC
+  encoder stays `not_run`.
+- Runtime take after selecting H.264:
+  `bitrate encoder=c2.mtk.avc.encoder range=1..160000000
+  desired=13800000 target=13800000`, then
+  `video encoder=c2.mtk.avc.encoder (H.264)`. `ffprobe` reports
+  `h264 High@4.0`, 1920×1080, 30 fps, `yuv420p`.
+
+## Encoder bitrate clamp — release build 12000, 2026-12-01
+
+POCO X6 Pro 5G (`duchamp`), signed release APK, Android 16.
+
+- The selected encoder and the configured encoder are now the same codec:
+  `bitrate encoder=c2.mtk.hevc.encoder range=1..160000000 desired=12000000
+  target=12000000 cbr=false`, followed by
+  `video encoder=c2.mtk.hevc.encoder (H.265)`.
+- Every offered CBR preset (20/40/60/80/100 Mbps) is inside that encoder, so
+  no clamp is visible on this bench; the log proves the range came from the
+  selected codec rather than the union of all encoders.
+- `BitratePolicyTest` covers below-floor, above-ceiling, inside-range, missing
+  range and a narrow encoder whose endpoints replace the global presets.
+- The endpoint snap is gone: a narrow encoder's 1 Mbps endpoint is sent as
+  1 Mbps and clamped to the range, instead of becoming 20 Mbps first.
+
+## Pause/resume — release build 12000, 2026-12-01
+
+POCO X6 Pro 5G (`duchamp`), signed release APK, Android 16.
+
+- Recorded 2 s, paused, waited 5 s, resumed, recorded 2 s, stopped.
+- Take `SlateCam_20261201_185652.mp4`: one file, 116 video frames / 3.869 s,
+  audio 3.819 s. The 5 s pause was compressed out; no PTS gap exceeded one
+  frame interval.
+- The capture bar showed `PAUSED`, a play icon for resume, and kept the red
+  take border and preview live during the pause.
+- The clip timer froze while paused and resumed from the recorded duration.
+- A paused take skips the gyro sidecar (tracked as a follow-up).
+- Final build re-check, `SlateCam_20261201_185947.mp4`: 3 s before the pause and
+  ~2 s after, 215 frames / 7.165 s video and 7.104 s audio with both
+  `start_time = 0.000`; the badge showed `00:03` after resume, not the 5 s
+  paused interval. The log reported `gyro sidecar skipped: the take was
+  paused`.
+
+## A/V start alignment — release build 12000, 2026-12-01
+
+POCO X6 Pro 5G (`duchamp`), signed release APK, Android 16.
+
+- Before the fix: the 30 fps take reported audio `start_time` 0.268 s against
+  video 0.000 s; the 29.97 take reported 0.221 s. The offset was a fixed
+  lip-sync error, not drift.
+- After the fix, 10 s take `SlateCam_20261201_184555.mp4`:
+  - audio `start_time` 0.000 s, duration 9.707 s
+  - video `start_time` 0.000 s, duration 9.766 s
+- Audio presentation times now come from the captured sample count. The
+  pre-roll before the first submitted frame is dropped, not shifted, so sound
+  from the first presented frame onward is kept.
+- The remaining 59 ms is the audio encoder tail at stop, not a timeline offset.
+- Final build re-check, 5.8 s take `SlateCam_20261201_184800.mp4`: audio and
+  video both `start_time = 0.000`; durations 5.739 s and 5.800 s.
+
 ## Frame-rate UI — release build 12000, 2026-12-01
 
 Both bench phones connected; signed release APK installed on each.

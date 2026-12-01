@@ -39,9 +39,10 @@ Every source file, its module and its top-level declarations. Generated from the
 | `FocusMode.kt` | `FocusMode` |
 | `LensPipeline.kt` | `LensTarget`, `LensCandidate`, `LensRoute`, `LensPipeline` |
 | `LensSet.kt` | `LensSetMode`, `LensSet`, `LensSetModes` |
+| `LevelSensor.kt` | `LevelSensor` |
 | `ManualWhiteBalance.kt` | `ManualWhiteBalance`, `WhiteBalancePreset`, `WhiteBalanceGains` |
 | `Metering.kt` | `MeteringMode`, `MeterSample`, `ExposureMeter` |
-| `RecordingModeCatalog.kt` | `RecordingResolution`, `RecordingAspect`, `RecordingBitDepth`, `BitrateControl`, `RecordingBitrate`, `RecordingMode`, `RecordingModeCatalog` |
+| `RecordingModeCatalog.kt` | `RecordingResolution`, `RecordingAspect`, `RecordingBitDepth`, `BitrateControl`, `RecordingBitrate`, `FrameRate`, `RecordingMode`, `RecordingModeCatalog` |
 | `ShadingCorrection.kt` | `ShadingCorrection` |
 | `SmoothZoom.kt` | `SmoothZoom` |
 | `SoftwareFocus.kt` | `SoftwareFocusSettings`, `SoftwareFocusEngine` |
@@ -55,6 +56,8 @@ Every source file, its module and its top-level declarations. Generated from the
 | `AudioLimiter.kt` | `AudioLimiter` |
 | `AudioMeter.kt` | `AudioLevel`, `AudioMeter` |
 | `AudioMonitor.kt` | `AudioMonitor` |
+| `AudioTimeline.kt` | `AudioTimeline` |
+| `BitratePolicy.kt` | `BitratePolicy` |
 | `ClipRecorder.kt` | `ClipRecorder` |
 | `GyroRecorder.kt` | `GyroRecorder` |
 | `VideoEncoderCapabilities.kt` | `VideoEncoderCapabilities` |
@@ -63,14 +66,20 @@ Every source file, its module and its top-level declarations. Generated from the
 
 | File | Top-level |
 |---|---|
+| `AvcSps.kt` | `AvcSps` |
+| `EncoderPauseOffset.kt` | `EncoderPauseOffset` |
 | `ExposureSmoothing.kt` | `ExposureSmoothing` |
 | `FlickerGrid.kt` | `FlickerGrid` |
 | `GyroAligner.kt` | `GyroSample`, `GyroAligner` |
 | `HevcSps.kt` | `HevcSps` |
 | `LensMatch.kt` | `LensSample`, `LensTrim`, `SceneColor`, `LensMatch` |
+| `LutAtlas.kt` | `LutAtlas` |
+| `NtscFramePacer.kt` | `NtscFramePacer` |
 | `ShutterAngle.kt` | `ShutterAngle` |
 | `Stabilization.kt` | `StabilizationMode` |
+| `TakeTimer.kt` | `TakeTimer` |
 | `VideoEncoding.kt` | `VideoCodec`, `VideoTransfer` |
+| `ZebraLevel.kt` | `ZebraLevel` |
 
 ## `:core:device`
 
@@ -138,8 +147,8 @@ Every source file, its module and its top-level declarations. Generated from the
 | `main.dart` | `SlateCamApp` |
 | `slatecam.g.dart` | `LensOption`, `RecordingMode`, `ShootProfile`, `LensSetLens`, `ProfileSettings`, `PictureProfileInfo`, `MediaClip`, `MediaStorageInfo` … |
 | `capture_screen.dart` | `CaptureScreen`, `_CaptureScreenState`, `_StateListener`, `_TakeCue`, `_CameraStateNotifier`, `_RecordButton` |
-| `control_deck.dart` | `ControlDeck`, `_ControlDeckState`, `_ProfileNameDialog`, `_ProfileNameDialogState`, `_AudioMeter`, `_AudioMeterState`, `_MeterBar` |
-| `painters.dart` | `HistogramPainter`, `WaveformPainter`, `GuidesPainter` |
+| `control_deck.dart` | `_RateOption`, `ControlDeck`, `_ControlDeckState`, `_ProfileNameDialog`, `_ProfileNameDialogState`, `_AudioMeter`, `_AudioMeterState`, `_MeterBar` |
+| `painters.dart` | `HistogramPainter`, `WaveformPainter`, `GuideTypeLabel`, `GuidesPainter`, `LevelPainter` |
 | `playback_screen.dart` | `PlaybackScreen`, `_PlaybackScreenState`, `_ClipTile` |
 | `shoot_profiles.dart` | `ShootModeChips`, `ShootLensRow`, `_ShootLensCircle`, `ShootProfileChips`, `ShootProfilesPanel` |
 | `ui_keys.dart` | `UiKeys` |
@@ -154,5 +163,6 @@ Every source file, its module and its top-level declarations. Generated from the
 | `slatecam.dart` | `LensOption`, `RecordingMode`, `ShootProfile`, `LensSetLens`, `ProfileSettings`, `PictureProfileInfo`, `MediaClip`, `MediaStorageInfo` … |
 | `control_deck_test.dart` | `_FakeHost` |
 | `gesture_isolation_test.dart` |  |
+| `guides_test.dart` |  |
 | `camera_state_fixture.dart` |  |
 | `widget_test.dart` |  |

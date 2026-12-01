@@ -9,6 +9,146 @@ are the APK `versionCode` used during device tests.
 
 ## [Unreleased]
 
+### Added — LUT import and 65³ support
+
+- The Look card now lists the available `.cube` LUTs, selects one, reloads the
+  folder and imports through Android's document picker. Import progress and
+  errors are shown; Standard disables the chips with a reason.
+- The bridge copies the picked stream into app-private `files/luts`, validates
+  the `.cube`, caps it at 32 MB and auto-selects the new LUT.
+- 3D LUTs are packed into a tiled 2D atlas (`ceil(sqrt(n))` grid) instead of a
+  single row. A 65³ LUT now uploads as a 585×520 texture; the log confirms
+  `LUT uploaded: 65x65x65 atlas 585x520 (9x8 tiles)`. ADR 0053.
+
+### Added — level and horizon
+
+- New `Level` toggle in Monitoring. A Kotlin `LevelSensor` reads the rotation
+  vector (accelerometer fallback), remaps to the display rotation and pushes a
+  30 Hz `onLevel` snapshot only while the overlay is visible.
+- The overlay draws fixed centre ticks and a horizon line that rotates with
+  roll; the line turns green within 0.4° of level. Preview-only.
+- Devices without a rotation vector or accelerometer show the toggle disabled.
+  ADR 0052.
+
+### Added — monitor size and opacity
+
+- The Monitoring card now carries `Monitor size` (75–125%) and
+  `Monitor opacity` (30–100%) sliders for the histogram and waveform cards.
+  Size scales the card width and chart height; opacity fades the whole overlay.
+  Both are preview-only and reset with the UI session.
+
+### Added — guide types and false-colour legend
+
+- Framing guides now offer thirds, centre, safe area (5% inset) and crosshair,
+  selected from the Monitoring card. The top-bar guides button still toggles
+  visibility.
+- False colour now shows a legend at the top-right of the viewfinder with the
+  six shader bands and their IRE ranges, matching the overlay colours exactly.
+
+### Changed — Phase 3 closed, deferrals re-homed
+
+- Phase 3 is closed at the recording core: HEVC 8/10-bit, 1080p nominal,
+  NTSC, pause/resume, A/V sync, CBR clamp and the AVC verdict.
+- Hardware/driver follow-ups moved to their owning phases: depth and colour to
+  Phase 4, gyro to Phase 5, device/audio reliability to Phase 8.1, storage to
+  Phase 8.2, pro-audio depth to Phase 10. Nothing was dropped.
+- Phase 4 is now the active phase.
+
+### Added — configurable zebra threshold
+
+- The Monitoring card now offers 70 / 80 / 90 / 95 / 100 IRE zebra thresholds
+  when zebra is on, instead of a fixed 70% cut. The threshold is persisted and
+  sent to the shader with `setZebraThreshold`.
+- Device check on the Pad 3: the same scene produced 515,754 red zebra pixels
+  at 70 IRE, 394,875 at 80, 10,003 at 90 and 0 at 95; the overlay is
+  monotonic with the threshold.
+
+### Added — AVC recorded verdict
+
+- The prober now performs a real 1920×1080 H.264 encode, reads the
+  profile/level from the SPS, and records an `avc_encode` check plus
+  `encoders[].avc_verified`. Probe schema 1.13.0, prober 1.14.0.
+- POCO X6 Pro: `c2.mtk.avc.encoder` verified as High@4.0; the runtime H.264
+  take reports the same profile and the selected encoder by name.
+
+### Fixed — CBR target could exceed the selected encoder
+
+- The bitrate range now comes from the hardware encoder that will actually
+  record the take, not the union of every encoder on the device. The recorder
+  configures that exact codec by name, so the clamp and the take agree.
+- CBR presets are filtered to that encoder's range. A narrow encoder exposes
+  its own endpoints, and selecting an endpoint no longer snaps back to the
+  global 20 Mbps preset before clamping.
+- A mode with no accepting hardware encoder now fails the take with a clear
+  reason instead of silently falling back to an unclamped encode.
+
+### Added — pause/resume a take
+
+- The capture bar shows a pause/resume button beside the record ring while
+  recording; the badge reads `PAUSED` and the clip timer freezes.
+- Pause keeps one muxer and one file. The renderer stops encoder submissions
+  while preview and analysis keep running, and the accumulated paused interval
+  is removed from the encoder PTS, so the resumed clip is continuous. Audio
+  discards paused reads and continues from the last queued sample. ADR 0050.
+- A paused take skips the gyro sidecar until its timestamps can be compressed.
+
+### Fixed — audio started ~0.22 s late
+
+- Audio PTS now comes from the captured sample count, not the wall clock when a
+  buffer is read. The read latency no longer shifts the whole track.
+- The recorder holds the pre-roll, drops the samples captured before the first
+  submitted video frame, and starts both tracks at the same origin. A 10 s
+  take now reports audio and video `start_time = 0.000`; before, audio started
+  0.268 s late. ADR 0049.
+
+### Added — NTSC 23.976 / 29.97 / 59.94
+
+- Recording modes now carry a rate identity instead of only an integer:
+  `fps` stays the nominal sensor/encoder rate, `fpsLabel` is the operator label
+  and `ntsc` marks the 1000/1001 family. Mode ids use the label, so `@24` and
+  `@23.976` are distinct.
+- The catalog offers 23.976, 29.97 and 59.94 wherever 24, 30 and 60 are
+  supported. 10-bit NTSC reuses the per-size Main10 verdict; 59.94 is 8-bit.
+- The renderer measures the camera cadence. If the sensor already delivers the
+  fractional interval it encodes every frame; if it runs at the integer
+  cadence it skips one encoder frame per 1001, keeping the clip in real time so
+  the separately recorded audio does not drift. Preview and analysis keep every
+  frame. ADR 0048.
+- The frame-rate row shows `23.976`, `29.97` and `59.94` beside their integer
+  siblings; unsupported rates stay red and disabled. The default remains
+  integer 30.
+
+### Changed — phase plan split into correctness and workflow
+
+- `docs/roadmap.md` now owns a feature table per phase and an explicit
+  implementation queue: Phase 2 remaining → 3 → 4 → 5 → 5.5 → 8.1 → 8.2 → 9 →
+  10. Phase 8 is split into 8.1 correctness/reliability and 8.2 media/storage.
+- `docs/backlog.md` now carries a P0/P1/P2 priority on every item and a
+  decisions table for NTSC rates, recordable log, 1080 exact size, photo mode
+  and localisation.
+- Phase 3, 4 and 5 status changed from Done to Partial: the shipped core stays,
+  but frame-rate, audio, log, monitoring, focus and gyro follow-ups are now
+  release work rather than optional notes.
+- Phase 2 closed: ADR 0047 records that `TONEMAP_MODE` and
+  `COLOR_CORRECTION_MODE` stay at the HAL default, and the tone-map pin is
+  dropped.
+
+### Changed — 1080 family prefers the nominal size
+
+- Within the 1080 family the catalog now orders `1920×1080` (16:9) and
+  `1440×1080` (4:3) before a vendor's larger stream, so the POCO X6 Pro's
+  `2304×1296` no longer stands in for the selected "1080" label.
+- The family order is explicit, so 8K/4K/1440/1080/720 still sort largest
+  first. A unit test pins the nominal-before-vendor order.
+- The encoder gate no longer rejects a standard recording size for MediaCodec
+  alignment. The POCO's MTK HEVC encoder reports `isSizeSupported(1920,1080)`
+  false because 1080 is not a multiple of its 16-line alignment, even though
+  its advertised range covers the size and the probe encodes it. Standard sizes
+  inside the advertised width/height range now pass; non-standard vendor sizes
+  still require `isSizeSupported`, and the take remains the final check.
+- Device result on the POCO X6 Pro: the 1080 family now records
+  `1920×1080 @ 30 fps` HEVC Main 8-bit, verified with `ffprobe`.
+
 ### Added — Single-mode lens strip
 - In Single mode all eligible lenses appear in a strip at the bottom centre of
   the viewfinder; tapping a focal circle switches the active camera. The strip
@@ -39,11 +179,12 @@ are the APK `versionCode` used during device tests.
 
 ### Changed — frame-rate lineup
 - Canonical integer rates are 24, 25, 30, 48, 50, 60, 120 and 240, with
-  100/200 accepted only where the device advertises them. Fractional NTSC
-  rates stay out until timestamp/audio sync is verified. 10-bit remains
-  24/25/30; high-speed stays 8-bit and resolution-gated. The rate row is grouped
-  standard / slow motion / high speed, and a resolution or depth change falls
-  back `30 → 25 → 24` rather than to a high-speed mode.
+  100/200 accepted only where the device advertises them. NTSC siblings
+  23.976, 29.97 and 59.94 ship with the timing pack (ADR 0048) and are paced
+  onto 1000/1001. 10-bit remains 24/25/30; high-speed stays 8-bit and
+  resolution-gated. The rate row is grouped standard / slow motion / high
+  speed, and a resolution or depth change falls back `30 → 25 → 24` rather than
+  to a high-speed mode.
 
 ### Fixed — exposure transitions looked stepwise
 - AE, P and S still move through discrete sensor/ISO/EV steps, but the

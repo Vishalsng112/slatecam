@@ -91,12 +91,19 @@
             "RecordingModeCatalog",
             "RecordingBitrate"
           ]
+        },
+        {
+          "file": "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/NtscFramePacer.kt",
+          "symbols": [
+            "NtscFramePacer"
+          ]
         }
       ],
       "adrs": [
         "0033",
         "0036",
-        "0046"
+        "0046",
+        "0048"
       ]
     },
     {
@@ -121,11 +128,24 @@
           "symbols": [
             "VideoEncoderCapabilities"
           ]
+        },
+        {
+          "file": "android/core/codec/src/main/kotlin/io/github/vishalsng112/slatecam/core/codec/BitratePolicy.kt",
+          "symbols": [
+            "BitratePolicy"
+          ]
+        },
+        {
+          "file": "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/AvcSps.kt",
+          "symbols": [
+            "AvcSps"
+          ]
         }
       ],
       "adrs": [
         "0004",
-        "0036"
+        "0036",
+        "0051"
       ]
     },
     {
@@ -550,11 +570,18 @@
         {
           "file": "lib/src/ui/capture_screen.dart",
           "symbols": []
+        },
+        {
+          "file": "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/LevelSensor.kt",
+          "symbols": [
+            "LevelSensor"
+          ]
         }
       ],
       "adrs": [
         "0006",
-        "0032"
+        "0032",
+        "0052"
       ]
     },
     {
@@ -590,11 +617,18 @@
           "symbols": [
             "LutLibrary"
           ]
+        },
+        {
+          "file": "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/LutAtlas.kt",
+          "symbols": [
+            "LutAtlas"
+          ]
         }
       ],
       "adrs": [
         "0020",
-        "0025"
+        "0025",
+        "0053"
       ]
     },
     {
@@ -723,6 +757,12 @@
           "symbols": [
             "GlPreviewRenderer"
           ]
+        },
+        {
+          "file": "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/ZebraLevel.kt",
+          "symbols": [
+            "ZebraLevel"
+          ]
         }
       ],
       "adrs": [
@@ -805,11 +845,31 @@
           "symbols": [
             "GyroAligner"
           ]
+        },
+        {
+          "file": "android/core/codec/src/main/kotlin/io/github/vishalsng112/slatecam/core/codec/AudioTimeline.kt",
+          "symbols": [
+            "AudioTimeline"
+          ]
+        },
+        {
+          "file": "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/TakeTimer.kt",
+          "symbols": [
+            "TakeTimer"
+          ]
+        },
+        {
+          "file": "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/EncoderPauseOffset.kt",
+          "symbols": [
+            "EncoderPauseOffset"
+          ]
         }
       ],
       "adrs": [
         "0004",
-        "0028"
+        "0028",
+        "0049",
+        "0050"
       ]
     },
     {

@@ -4,13 +4,39 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 
 import '../pigeon/slatecam.g.dart';
+import 'painters.dart';
 import 'shoot_profiles.dart';
 import 'ui_keys.dart';
 import 'ui_tokens.dart';
 import 'widgets.dart';
 
 const _angleOptions = [45.0, 90.0, 180.0, 270.0, 360.0];
-const _frameRateOptions = [24, 25, 30, 48, 50, 60, 100, 120, 200, 240];
+
+/// A rate chip option. NTSC variants share the nominal integer the sensor is
+/// asked for; the label keeps 23.976/29.97/59.94 distinct from 24/30/60.
+class _RateOption {
+  const _RateOption(this.label, this.nominal, {this.ntsc = false});
+
+  final String label;
+  final int nominal;
+  final bool ntsc;
+}
+
+const _frameRateOptions = [
+  _RateOption('23.976', 24, ntsc: true),
+  _RateOption('24', 24),
+  _RateOption('25', 25),
+  _RateOption('29.97', 30, ntsc: true),
+  _RateOption('30', 30),
+  _RateOption('48', 48),
+  _RateOption('50', 50),
+  _RateOption('59.94', 60, ntsc: true),
+  _RateOption('60', 60),
+  _RateOption('100', 100),
+  _RateOption('120', 120),
+  _RateOption('200', 200),
+  _RateOption('240', 240),
+];
 
 const _gammaOptions = <String, String>{
   'standard': 'Standard',
@@ -68,10 +94,18 @@ class ControlDeck extends StatefulWidget {
     required this.onOpenClips,
     required this.showGuides,
     required this.onGuidesChanged,
+    required this.guideType,
+    required this.onGuideTypeChanged,
     required this.showHistogram,
+    required this.monitorScale,
+    required this.onMonitorScaleChanged,
+    required this.monitorOpacity,
+    required this.onMonitorOpacityChanged,
     required this.onHistogramChanged,
     required this.showWaveform,
     required this.onWaveformChanged,
+    required this.showLevel,
+    required this.onLevelChanged,
     required this.telemetry,
     required this.audio,
     this.sidePanel = false,
@@ -84,10 +118,18 @@ class ControlDeck extends StatefulWidget {
   final VoidCallback onOpenClips;
   final bool showGuides;
   final ValueChanged<bool> onGuidesChanged;
+  final GuideType guideType;
+  final ValueChanged<GuideType> onGuideTypeChanged;
   final bool showHistogram;
+  final double monitorScale;
+  final ValueChanged<double> onMonitorScaleChanged;
+  final double monitorOpacity;
+  final ValueChanged<double> onMonitorOpacityChanged;
   final ValueChanged<bool> onHistogramChanged;
   final bool showWaveform;
   final ValueChanged<bool> onWaveformChanged;
+  final bool showLevel;
+  final ValueChanged<bool> onLevelChanged;
   final ValueListenable<CameraTelemetry?> telemetry;
   final ValueListenable<AudioTelemetry?> audio;
 
@@ -386,7 +428,7 @@ class _ControlDeckState extends State<ControlDeck> {
           Text(
             '${state.lensSetMode == 'set' ? 'VLOG' : 'SINGLE'} · '
             '$_displayWidth×$_displayHeight · '
-            '${state.frameRate} fps · '
+            '${_currentMode?.fpsLabel ?? state.frameRate} fps · '
             '${state.tenBit ? '10-bit HLG' : '8-bit SDR'}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -607,23 +649,36 @@ class _ControlDeckState extends State<ControlDeck> {
         .map((mode) => mode.aspect)
         .toSet();
 
-    final supportedRates =
-        state.recordingModes
-            .where(
-              (mode) =>
-                  mode.enabled &&
-                  mode.resolution == resolution &&
-                  (mode.aspect == '16:9') == wide,
-            )
-            .map((mode) => mode.fps.toInt())
-            .toSet()
-            .toList()
-          ..sort();
-    // Keep the current rate visible even when this lens cannot enable it; the
-    // card should explain the active mode, not hide it.
-    final rates = supportedRates.contains(current.fps)
-        ? supportedRates
-        : ([...supportedRates, current.fps.toInt()]..sort());
+    final supportedRates = state.recordingModes
+        .where(
+          (mode) =>
+              mode.enabled &&
+              mode.resolution == resolution &&
+              (mode.aspect == '16:9') == wide,
+        )
+        .map((mode) => mode.fpsLabel)
+        .toSet()
+        .toList();
+    // The full canonical ladder is always visible; a rate this resolution
+    // cannot record stays on screen disabled and red rather than disappearing.
+    final rateOptions = <_RateOption>[..._frameRateOptions];
+    for (final label in supportedRates) {
+      if (rateOptions.any((option) => option.label == label)) continue;
+      final mode = state.recordingModes.firstWhere(
+        (mode) => mode.fpsLabel == label,
+      );
+      rateOptions.add(_RateOption(label, mode.fps.toInt(), ntsc: mode.ntsc));
+    }
+    if (rateOptions.every((option) => option.label != current.fpsLabel)) {
+      rateOptions.add(
+        _RateOption(current.fpsLabel, current.fps.toInt(), ntsc: current.ntsc),
+      );
+    }
+    rateOptions.sort((a, b) {
+      final av = a.ntsc ? a.nominal * 1000 / 1001 : a.nominal.toDouble();
+      final bv = b.ntsc ? b.nominal * 1000 / 1001 : b.nominal.toDouble();
+      return av.compareTo(bv);
+    });
 
     // Only show depths that can actually be selected at this resolution,
     // aspect and rate. A 4K 4:3 mode is 8-bit until the probe verifies it.
@@ -633,7 +688,7 @@ class _ControlDeckState extends State<ControlDeck> {
               mode.enabled &&
               mode.resolution == resolution &&
               mode.aspect == current.aspect &&
-              mode.fps == current.fps,
+              mode.fpsLabel == current.fpsLabel,
         )
         .map((mode) => mode.bitDepth)
         .toSet();
@@ -644,7 +699,7 @@ class _ControlDeckState extends State<ControlDeck> {
               mode.enabled &&
               mode.resolution == resolution &&
               mode.aspect == current.aspect &&
-              mode.fps == current.fps &&
+              mode.fpsLabel == current.fpsLabel &&
               mode.bitDepth == current.bitDepth,
         )
         .map((mode) => mode.codec)
@@ -655,7 +710,7 @@ class _ControlDeckState extends State<ControlDeck> {
               mode.enabled &&
               mode.resolution == resolution &&
               mode.aspect == current.aspect &&
-              mode.fps == current.fps &&
+              mode.fpsLabel == current.fpsLabel &&
               mode.bitDepth == current.bitDepth &&
               mode.codec == current.codec,
         )
@@ -696,12 +751,12 @@ class _ControlDeckState extends State<ControlDeck> {
               ),
             ]),
           ],
-          if (rates.length > 1) ...[
+          if (rateOptions.length > 1) ...[
             const SizedBox(height: 4),
             _frameRateRow(
-              current.fps,
-              {..._frameRateOptions, ...rates}.toList()..sort(),
-              supported: rates.toSet(),
+              current.fpsLabel,
+              rateOptions,
+              supported: supportedRates.toSet(),
             ),
           ],
           if (current.fps >= 100)
@@ -824,38 +879,43 @@ class _ControlDeckState extends State<ControlDeck> {
   }
 
   /// Frame rate chips grouped by shooting role so a long list stays readable.
+  /// The NTSC siblings sit beside their integer rate so 24 and 23.976 are
+  /// visibly separate choices.
   Widget _frameRateRow(
-    int current,
-    List<int> rates, {
-    required Set<int> supported,
+    String current,
+    List<_RateOption> rates, {
+    required Set<String> supported,
   }) {
     final chips = <Widget>[];
-    void addGroup(Iterable<int> values) {
+    void addGroup(Iterable<_RateOption> values) {
       final group = values.toList();
       if (group.isEmpty) return;
       if (chips.isNotEmpty) chips.add(_rateDivider());
-      for (final fps in group) {
+      for (final rate in group) {
+        final ok = supported.contains(rate.label);
         chips.add(
           modeChip(
-            label: '$fps',
-            tooltip: !supported.contains(fps)
-                ? '$fps fps is not supported at this resolution'
-                : fps >= 100
-                ? '$fps fps high-speed · 8-bit'
-                : fps >= 48
-                ? '$fps fps slow motion'
-                : '$fps fps',
-            selected: fps == current,
-            unsupported: !supported.contains(fps),
-            onTap: () => _selectFps(fps),
+            label: rate.label,
+            tooltip: !ok
+                ? '${rate.label} fps is not supported at this resolution'
+                : rate.nominal >= 100
+                ? '${rate.label} fps high-speed · 8-bit'
+                : rate.ntsc
+                ? '${rate.label} fps NTSC · 1000/1001 timing'
+                : rate.nominal >= 48
+                ? '${rate.label} fps slow motion'
+                : '${rate.label} fps',
+            selected: rate.label == current,
+            unsupported: !ok,
+            onTap: () => _selectFps(rate),
           ),
         );
       }
     }
 
-    addGroup(rates.where((fps) => fps <= 30));
-    addGroup(rates.where((fps) => fps >= 48 && fps <= 60));
-    addGroup(rates.where((fps) => fps >= 100));
+    addGroup(rates.where((rate) => rate.nominal <= 30));
+    addGroup(rates.where((rate) => rate.nominal >= 48 && rate.nominal <= 60));
+    addGroup(rates.where((rate) => rate.nominal >= 100));
     return _modeRow('Frame rate', chips);
   }
 
@@ -933,24 +993,28 @@ class _ControlDeckState extends State<ControlDeck> {
     RecordingMode? current,
   ) {
     if (current == null) return candidates.first;
-    final hasCurrentFps = candidates.any((mode) => mode.fps == current.fps);
+    final hasCurrentRate = candidates.any(
+      (mode) => mode.fps == current.fps && mode.ntsc == current.ntsc,
+    );
     var best = candidates.first;
     var bestScore = -1;
     for (final mode in candidates) {
       var score = 0;
       if (mode.aspect == current.aspect) score += 100;
-      if (mode.fps == current.fps) score += 20;
-      if (!hasCurrentFps) {
+      if (mode.fps == current.fps && mode.ntsc == current.ntsc) score += 20;
+      if (!hasCurrentRate) {
         // A resolution/depth change must not silently land on a high-speed
-        // mode. Follow the documented 30 -> 25 -> 24 fallback.
+        // mode. Follow the documented 30 -> 25 -> 24 fallback and prefer the
+        // integer sibling over NTSC when the exact rate is unavailable.
         score += switch (mode.fps) {
-          30 => 40,
+          30 => mode.ntsc ? 38 : 40,
           25 => 35,
-          24 => 30,
+          24 => mode.ntsc ? 28 : 30,
           _ => 0,
         };
       }
       if (mode.bitDepth == current.bitDepth) score += 5;
+      if (mode.ntsc == current.ntsc) score += 2;
       if (mode.codec == current.codec) score += 3;
       if (mode.transfer == current.transfer) score += 1;
       // Prefer the larger size when two variants tie, so 1080p beats 720p.
@@ -963,14 +1027,15 @@ class _ControlDeckState extends State<ControlDeck> {
     return best;
   }
 
-  void _selectFps(int fps) {
+  void _selectFps(_RateOption rate) {
     final current = _currentMode;
     if (current == null) return;
     _chooseMode(
       current.resolution,
       current.aspect,
-      fps,
+      rate.nominal,
       current.bitDepth.toInt(),
+      ntsc: rate.ntsc,
       codec: current.codec,
       transfer: current.transfer,
     );
@@ -984,6 +1049,7 @@ class _ControlDeckState extends State<ControlDeck> {
       current.aspect,
       current.fps.toInt(),
       bits,
+      ntsc: current.ntsc,
       codec: bits == 10 ? 'hevc' : current.codec,
       transfer: bits == 8 ? 'sdr' : (current.transfer),
     );
@@ -997,6 +1063,7 @@ class _ControlDeckState extends State<ControlDeck> {
       current.aspect,
       current.fps.toInt(),
       current.bitDepth.toInt(),
+      ntsc: current.ntsc,
       codec: codec,
       transfer: current.transfer,
     );
@@ -1011,6 +1078,7 @@ class _ControlDeckState extends State<ControlDeck> {
       current.aspect,
       current.fps.toInt(),
       bits,
+      ntsc: current.ntsc,
       codec: transfer == 'hlg' ? 'hevc' : current.codec,
       transfer: transfer,
     );
@@ -1042,8 +1110,9 @@ class _ControlDeckState extends State<ControlDeck> {
   void _chooseMode(
     String resolution,
     String aspect,
-    int fps,
+    int nominalFps,
     int bitDepth, {
+    bool ntsc = false,
     String? codec,
     String? transfer,
   }) {
@@ -1053,11 +1122,12 @@ class _ControlDeckState extends State<ControlDeck> {
         (codec == null || mode.codec == codec) &&
         (transfer == null || mode.transfer == transfer);
 
-    RecordingMode? exact(int rate, int depth) {
+    RecordingMode? exact(int rate, bool rateNtsc, int depth) {
       for (final mode in state.recordingModes) {
         if (mode.enabled &&
             matches(mode) &&
             mode.fps == rate &&
+            mode.ntsc == rateNtsc &&
             mode.bitDepth == depth) {
           return mode;
         }
@@ -1072,9 +1142,12 @@ class _ControlDeckState extends State<ControlDeck> {
         if (!mode.enabled || !matches(mode) || mode.bitDepth != depth) {
           continue;
         }
-        final delta = (mode.fps.toInt() - fps).abs();
+        final delta = (mode.fps.toInt() - nominalFps).abs();
         if (delta < bestDelta ||
-            (delta == bestDelta && (best == null || mode.fps > best.fps))) {
+            (delta == bestDelta &&
+                (best == null ||
+                    (mode.ntsc == ntsc && best.ntsc != ntsc) ||
+                    mode.fps > best.fps))) {
           best = mode;
           bestDelta = delta;
         }
@@ -1097,8 +1170,8 @@ class _ControlDeckState extends State<ControlDeck> {
     }
 
     final mode =
-        exact(fps, bitDepth) ??
-        exact(fps, bitDepth == 10 ? 8 : 10) ??
+        exact(nominalFps, ntsc, bitDepth) ??
+        exact(nominalFps, ntsc, bitDepth == 10 ? 8 : 10) ??
         nearestRate(bitDepth) ??
         nearestRate(bitDepth == 10 ? 8 : 10) ??
         firstEnabled() ??
@@ -1463,6 +1536,86 @@ class _ControlDeckState extends State<ControlDeck> {
               'Preset look. Pick a user profile to edit every control.',
               style: Theme.of(context).textTheme.bodySmall
                   ?.copyWith(color: UiTokens.muted),
+            ),
+          const Divider(height: 12, color: UiTokens.border),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'CREATIVE LUT',
+                  style: Theme.of(context).textTheme.labelSmall,
+                ),
+              ),
+              IconButton(
+                tooltip: 'Reload LUTs',
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: 26,
+                  height: 26,
+                ),
+                onPressed: widget.host.reloadLuts,
+                icon: const Icon(Icons.refresh, size: 15),
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final lut in state.creativeLuts)
+                ChoiceChip(
+                  visualDensity: VisualDensity.compact,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  label: Text(
+                    lut == 'none'
+                        ? 'None'
+                        : lut.startsWith('lut:')
+                        ? lut.substring(4)
+                        : lut,
+                    style: const TextStyle(fontSize: 10),
+                  ),
+                  selected: state.creativeLut == lut,
+                  onSelected: state.profile == 'standard'
+                      ? null
+                      : (_) => widget.host.setCreativeLut(lut),
+                ),
+            ],
+          ),
+          if (state.profile == 'standard')
+            Text(
+              'Pick a look profile to apply a creative LUT.',
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: UiTokens.muted),
+            ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              ActionChip(
+                avatar: const Icon(Icons.upload_file, size: 14),
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                label: const Text(
+                  'Import .cube',
+                  style: TextStyle(fontSize: 10),
+                ),
+                onPressed: state.lutImporting
+                    ? null
+                    : () => widget.host.importLut(),
+              ),
+            ],
+          ),
+          if (state.lutImporting)
+            const Padding(
+              padding: EdgeInsets.only(top: 4),
+              child: LinearProgressIndicator(minHeight: 2),
+            ),
+          if (state.lutError != null)
+            Text(
+              state.lutError!,
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: UiTokens.danger),
             ),
           if (editable) ...[
             const Divider(height: 10, color: UiTokens.border),
@@ -1942,6 +2095,16 @@ class _ControlDeckState extends State<ControlDeck> {
                 widget.host.setZebra,
               ),
               _toggleChip(
+                'Level',
+                Icons.horizontal_rule,
+                widget.showLevel,
+                widget.onLevelChanged,
+                enabled: state.levelSupported,
+                tooltip: state.levelSupported
+                    ? 'Gravity level and horizon'
+                    : 'This device has no rotation sensor',
+              ),
+              _toggleChip(
                 'False color',
                 Icons.palette_outlined,
                 state.falseColor,
@@ -1971,6 +2134,55 @@ class _ControlDeckState extends State<ControlDeck> {
               ),
             ],
           ),
+          if (widget.showHistogram || widget.showWaveform) ...[
+            const SizedBox(height: 4),
+            LabeledSlider(
+              key: UiKeys.monitorSize,
+              label: 'Monitor size',
+              valueLabel: '${(widget.monitorScale * 100).round()}%',
+              value: widget.monitorScale,
+              min: 0.75,
+              max: 1.25,
+              divisions: 10,
+              onChanged: widget.onMonitorScaleChanged,
+            ),
+            LabeledSlider(
+              key: UiKeys.monitorOpacity,
+              label: 'Monitor opacity',
+              valueLabel: '${(widget.monitorOpacity * 100).round()}%',
+              value: widget.monitorOpacity,
+              min: 0.3,
+              max: 1.0,
+              divisions: 14,
+              onChanged: widget.onMonitorOpacityChanged,
+            ),
+          ],
+          if (widget.showGuides) ...[
+            const SizedBox(height: 4),
+            _modeRow('Guide type', [
+              for (final type in GuideType.values)
+                modeChip(
+                  label: type.label,
+                  tooltip: type.label == 'Safe'
+                      ? 'Safe area (5% inset)'
+                      : '${type.label} guide',
+                  selected: type == widget.guideType,
+                  onTap: () => widget.onGuideTypeChanged(type),
+                ),
+            ]),
+          ],
+          if (state.zebra) ...[
+            const SizedBox(height: 4),
+            _modeRow('Zebra threshold', [
+              for (final percent in const [70, 80, 90, 95, 100])
+                modeChip(
+                  label: '$percent',
+                  tooltip: '$percent IRE and above',
+                  selected: (state.zebraThreshold * 100).round() == percent,
+                  onTap: () => widget.host.setZebraThreshold(percent / 100.0),
+                ),
+            ]),
+          ],
           if (state.peaking) ...[
             const SizedBox(height: 4),
             LabeledSlider(
@@ -2005,9 +2217,11 @@ class _ControlDeckState extends State<ControlDeck> {
     String label,
     IconData icon,
     bool selected,
-    ValueChanged<bool> onChanged,
-  ) {
-    return FilterChip(
+    ValueChanged<bool>? onChanged, {
+    bool enabled = true,
+    String? tooltip,
+  }) {
+    final chip = FilterChip(
       visualDensity: VisualDensity.compact,
       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
       avatar: Icon(
@@ -2020,10 +2234,12 @@ class _ControlDeckState extends State<ControlDeck> {
         style: const TextStyle(fontSize: 10, shadows: UiTokens.textShadow),
       ),
       selected: selected,
-      onSelected: onChanged,
+      onSelected: enabled ? onChanged : null,
       selectedColor: UiTokens.accent.withValues(alpha: 0.18),
       checkmarkColor: UiTokens.accent,
     );
+    if (tooltip == null) return chip;
+    return Tooltip(message: tooltip, child: chip);
   }
 
   Widget _focusCard(BuildContext context) {

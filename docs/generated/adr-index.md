@@ -40,7 +40,7 @@ Status answers "is this still the goal?" without reading the body.
 | [0034](../adr/0034-unified-exposure-modes.md) | Unified exposure modes and a 48 fps shutter cap | `Accepted` | 2026-11-26 |
 | [0035](../adr/0035-lens-set-mode.md) | Lens set mode | `Accepted` | 2026-11-26 |
 | [0036](../adr/0036-bitrate-control.md) | Selectable VBR/CBR bitrate control | `Accepted` | 2026-11-26 |
-| [0037](../adr/0037-automatic-lens-matching.md) | Automatic lens matching, not user calibration | `Accepted` | 2026-11-26 |
+| [0037](../adr/0037-automatic-lens-matching.md) | Automatic lens matching, not user calibration | `Superseded in part` | 2026-11-26 |
 | [0038](../adr/0038-unified-stabilisation.md) | Unified stabilisation interface | `Accepted` | 2026-11-29 |
 | [0039](../adr/0039-camera-ui-redesign.md) | Camera UI redesign for 1.0 | `Accepted` | 2026-11-30 |
 | [0040](../adr/0040-unified-lens-pipeline.md) | Unified lens pipeline and take-scoped orientation | `Accepted` | 2026-11-30 |
@@ -49,4 +49,11 @@ Status answers "is this still the goal?" without reading the body.
 | [0043](../adr/0043-saf-default.md) | SAF default and a noise-tolerant focus search | `Accepted` | 2026-12-01 |
 | [0044](../adr/0044-smooth-saf-sweep.md) | Remove focus scenarios and sweep SAF continuously | `Accepted` | 2026-12-01 |
 | [0045](../adr/0045-temporal-exposure-smoothing.md) | Temporal exposure smoothing | `Accepted` | 2026-12-01 |
-| [0046](../adr/0046-frame-rate-lineup.md) | Frame-rate lineup and gating | `Accepted` | 2026-12-01 |
+| [0046](../adr/0046-frame-rate-lineup.md) | Frame-rate lineup and gating | `Superseded in part` | 2026-12-01 |
+| [0047](../adr/0047-hal-tone-map-default.md) | HAL tone map and colour-correction mode stay at the default | `Accepted` | 2026-12-01 |
+| [0048](../adr/0048-ntsc-timing-pack.md) | NTSC 1000/1001 timing pack | `Accepted` | 2026-12-01 |
+| [0049](../adr/0049-av-take-origin.md) | Audio and video share the first submitted frame as the take origin | `Accepted` | 2026-12-01 |
+| [0050](../adr/0050-pause-resume-take.md) | Pause/resume a take without a second file | `Accepted` | 2026-12-01 |
+| [0051](../adr/0051-encoder-bitrate-clamp.md) | One encoder selection for gating, clamping and recording | `Accepted` | 2026-12-01 |
+| [0052](../adr/0052-level-overlay.md) | Gravity level overlay | `Accepted` | 2026-12-01 |
+| [0053](../adr/0053-lut-import-and-atlas.md) | User LUT import and a tiled 2D atlas | `Accepted` | 2026-12-01 |

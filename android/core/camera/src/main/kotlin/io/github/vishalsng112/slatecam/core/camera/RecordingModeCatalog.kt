@@ -103,12 +103,45 @@ object RecordingBitrate {
 }
 
 /**
+ * A recording rate. [nominal] is the integer the sensor and encoder are asked
+ * for; [ntsc] marks the 1000/1001 fractional family (23.976, 29.97, 59.94).
+ */
+data class FrameRate(val nominal: Int, val ntsc: Boolean = false) {
+    val label: String
+        get() = if (!ntsc) {
+            "$nominal"
+        } else {
+            when (nominal) {
+                24 -> "23.976"
+                30 -> "29.97"
+                60 -> "59.94"
+                else -> "$nominal"
+            }
+        }
+
+    /** Actual rate for sorting and display decisions. */
+    val value: Double get() = if (ntsc) nominal * 1000.0 / 1001.0 else nominal.toDouble()
+
+    companion object {
+        /** The NTSC sibling of an integer rate, or null when none exists. */
+        fun ntscSibling(nominal: Int): FrameRate? = when (nominal) {
+            24, 30, 60 -> FrameRate(nominal, ntsc = true)
+            else -> null
+        }
+    }
+}
+
+/**
  * The single recording-mode model.
  *
  * The operator-facing elements are [resolution], [aspect], [fps], [bitrate],
  * [bitDepth], [codec] and [transfer]. [width]/[height] are the concrete Camera2
  * stream size derived from the resolution and aspect; they stay for the session
  * and encoder but no caller needs to infer the family or the aspect from them.
+ *
+ * [fps] is the nominal integer the sensor and encoder are asked for. [fpsLabel]
+ * carries the operator-facing rate and [ntsc] marks the 1000/1001 family, so
+ * 24 and 23.976 stay distinct without passing a float through Camera2.
  *
  * Codec and transfer are part of the mode rather than separate settings, so a
  * lens switch or profile cannot pair an incompatible depth/codec/range.
@@ -118,6 +151,8 @@ data class RecordingMode(
     val resolution: RecordingResolution,
     val aspect: RecordingAspect,
     val fps: Int,
+    val fpsLabel: String,
+    val ntsc: Boolean,
     val bitrate: Int,
     val bitDepth: RecordingBitDepth,
     val codec: VideoCodec,
@@ -128,7 +163,7 @@ data class RecordingMode(
     val reason: String,
 ) {
     val label: String
-        get() = "$width×$height · ${fps}p · ${aspect.label} · " +
+        get() = "$width×$height · ${fpsLabel}p · ${aspect.label} · " +
             "${bitDepth.bits}-bit ${transfer.label} · ${codec.label}"
 }
 
@@ -159,8 +194,8 @@ object RecordingModeCatalog {
      * Every depth/codec/range combination the app can write. 10-bit is HEVC
      * only; 8-bit offers both H.264 and H.265. HLG is the ten-bit HDR path.
      */
-    private fun encodingsFor(fps: Int): List<Encoding> = buildList {
-        if (fps in tenBitFrameRates) {
+    private fun encodingsFor(nominalFps: Int): List<Encoding> = buildList {
+        if (nominalFps in tenBitNominalRates) {
             add(Encoding(RecordingBitDepth.TEN, VideoCodec.HEVC, VideoTransfer.HLG))
             add(Encoding(RecordingBitDepth.TEN, VideoCodec.HEVC, VideoTransfer.SDR))
         }
@@ -197,14 +232,29 @@ object RecordingModeCatalog {
     /**
      * Rates the encoder path can use. A higher rate is only offered where the
      * per-size stream map proves it; 120/240 remain 8-bit high-speed streams.
+     * 23.976/29.97/59.94 share the same sensor mode as 24/30/60 and are paced
+     * onto the 1000/1001 grid by the renderer when the sensor runs at the
+     * integer cadence.
      */
-    private val eightBitFrameRates = listOf(24, 25, 30, 48, 50, 60, 100, 120, 200, 240)
+    private val eightBitFrameRates = buildList {
+        listOf(24, 25, 30, 48, 50, 60, 100, 120, 200, 240).forEach { nominal ->
+            add(FrameRate(nominal))
+            FrameRate.ntscSibling(nominal)?.let(::add)
+        }
+    }
 
     /**
      * The probe verifies 10-bit per size, not per frame rate, so 10-bit stays
-     * on the cinema rates until that evidence is fps-aware.
+     * on the cinema rates until that evidence is fps-aware. NTSC 23.976/29.97
+     * reuse the same sensor mode.
      */
-    private val tenBitFrameRates = listOf(24, 25, 30)
+    private val tenBitNominalRates = setOf(24, 25, 30)
+    private val tenBitFrameRates = buildList {
+        listOf(24, 25, 30).forEach { nominal ->
+            add(FrameRate(nominal))
+            FrameRate.ntscSibling(nominal)?.let(::add)
+        }
+    }
 
     /** Ignore thumbnail/analysis sizes that are not real recording modes. */
     private const val MIN_DYNAMIC_HEIGHT = 720
@@ -256,15 +306,15 @@ object RecordingModeCatalog {
 
         sizes.forEach { size ->
             val rates = frameRatesFor(size, cameras)
-            rates.forEach { fps ->
-                encodingsFor(fps).forEach { encoding ->
+            rates.forEach { rate ->
+                encodingsFor(rate.nominal).forEach { encoding ->
                     val reasons = cameras.mapNotNull { (caps, verifier) ->
                         reasonFor(
                             caps,
                             verifier,
                             encoderVerifier,
                             size,
-                            fps,
+                            rate,
                             encoding,
                         )?.let {
                             "${caps.cameraId}: $it"
@@ -279,18 +329,20 @@ object RecordingModeCatalog {
                         id = id(
                             size.width,
                             size.height,
-                            fps,
+                            rate.label,
                             encoding.bitDepth,
                             encoding.codec,
                             encoding.transfer,
                         ),
                         resolution = size.resolution,
                         aspect = size.aspect,
-                        fps = fps,
+                        fps = rate.nominal,
+                        fpsLabel = rate.label,
+                        ntsc = rate.ntsc,
                         bitrate = RecordingBitrate.forPixels(
                             size.width,
                             size.height,
-                            fps,
+                            rate.nominal,
                             encoding.bitDepth.bits,
                             encoding.codec,
                         ),
@@ -308,11 +360,34 @@ object RecordingModeCatalog {
 
         return modes.sortedWith(
             compareByDescending<RecordingMode> { it.enabled }
+                .thenBy { familyRank(it.resolution) }
+                .thenBy { if (isNominal1080(it)) 0 else 1 }
                 .thenByDescending { it.width * it.height }
-                .thenBy { it.fps }
+                .thenBy { if (it.ntsc) it.fps * 1000.0 / 1001.0 else it.fps.toDouble() }
                 .thenByDescending { it.bitDepth.bits },
         )
     }
+
+    /** Largest family first, matching the previous pixel-area ordering. */
+    private fun familyRank(resolution: RecordingResolution): Int = when (resolution) {
+        RecordingResolution.UHD_8K -> 0
+        RecordingResolution.UHD_4K -> 1
+        RecordingResolution.QHD_1440 -> 2
+        RecordingResolution.FHD_1080 -> 3
+        RecordingResolution.HD_720 -> 4
+    }
+
+    /**
+     * The nominal 1080 stream. Vendors may expose a larger size in the same
+     * family (the POCO X6 Pro offers 2304×1296 as "1080"); the size behind the
+     * operator's label wins over the larger vendor stream when both exist.
+     */
+    private fun isNominal1080(mode: RecordingMode): Boolean =
+        mode.resolution == RecordingResolution.FHD_1080 &&
+            when (mode.aspect) {
+                RecordingAspect.WIDE_16_9 -> mode.width == 1920 && mode.height == 1080
+                RecordingAspect.OPEN_4_3 -> mode.width == 1440 && mode.height == 1080
+            }
 
     /**
      * Baseline sizes plus every live stream size that is a real 16:9 or 4:3
@@ -348,21 +423,21 @@ object RecordingModeCatalog {
     private fun frameRatesFor(
         size: Canonical,
         cameras: List<Pair<CameraCapabilities, TenBitVerifier>>,
-    ): List<Int> {
-        val supported = mutableSetOf<Int>()
+    ): List<FrameRate> {
+        val supported = mutableSetOf<FrameRate>()
         val baseline = canonicalSizes.any {
             it.width == size.width && it.height == size.height
         }
         if (baseline) supported += tenBitFrameRates
-        eightBitFrameRates.forEach { fps ->
+        eightBitFrameRates.forEach { rate ->
             if (cameras.any { (caps, _) ->
-                    caps.supportsFrameRate(size.width, size.height, fps)
+                    caps.supportsFrameRate(size.width, size.height, rate.nominal)
                 }
             ) {
-                supported += fps
+                supported += rate
             }
         }
-        return supported.sorted()
+        return supported.sortedBy { it.value }
     }
 
     private fun reasonFor(
@@ -370,26 +445,26 @@ object RecordingModeCatalog {
         verifier: TenBitVerifier,
         encoderVerifier: EncoderVerifier,
         size: Canonical,
-        fps: Int,
+        rate: FrameRate,
         encoding: Encoding,
     ): String? {
         if (!caps.supports(size.width, size.height)) {
             return "camera does not offer ${size.width}×${size.height}"
         }
-        if (!caps.supportsFrameRate(size.width, size.height, fps)) {
-            return "$fps fps is not supported at ${size.width}×${size.height}"
+        if (!caps.supportsFrameRate(size.width, size.height, rate.nominal)) {
+            return "${rate.label} fps is not supported at ${size.width}×${size.height}"
         }
         if (encoding.bitDepth == RecordingBitDepth.TEN) {
             if (!caps.tenBitClaimed) return "camera does not advertise 10-bit"
             // The same per-size Main10 evidence gates SDR and HLG. HLG also
             // needs the camera HLG10 session, which the probe includes in that
             // verdict; SDR only reuses the encoder half.
-            verifier(size.width, size.height, fps)?.let { return it }
+            verifier(size.width, size.height, rate.nominal)?.let { return it }
         }
         encoderVerifier(
             size.width,
             size.height,
-            fps,
+            rate.nominal,
             encoding.bitDepth.bits,
             encoding.codec,
         )?.let { return it }
@@ -399,10 +474,10 @@ object RecordingModeCatalog {
     fun id(
         width: Int,
         height: Int,
-        fps: Int,
+        fpsLabel: String,
         bitDepth: RecordingBitDepth,
         codec: VideoCodec,
         transfer: VideoTransfer,
-    ): String = "${width}x${height}@${fps}/${bitDepth.bits}-" +
+    ): String = "${width}x${height}@${fpsLabel}/${bitDepth.bits}-" +
         "${transfer.wireValue}-${codec.wireValue}"
 }

@@ -34,8 +34,13 @@ class _CaptureScreenState extends State<CaptureScreen>
 
   bool _sheetOpen = false;
   bool _showGuides = false;
+  GuideType _guideType = GuideType.thirds;
   bool _showHistogram = false;
   bool _showWaveform = false;
+  bool _showLevel = false;
+  final ValueNotifier<LevelTelemetry?> _level = ValueNotifier(null);
+  double _monitorScale = 1.0;
+  double _monitorOpacity = 1.0;
   bool _showVlogProfiles = false;
   bool _sensorPreview = false;
   final ValueNotifier<CameraTelemetry?> _telemetry =
@@ -70,7 +75,9 @@ class _CaptureScreenState extends State<CaptureScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    SlateCamFlutterApi.setUp(_StateListener(_onState, _onTelemetry, _onAudio));
+    SlateCamFlutterApi.setUp(
+      _StateListener(_onState, _onTelemetry, _onAudio, _onLevel),
+    );
     _autoOpenTimer = Timer(const Duration(milliseconds: 600), _autoOpen);
   }
 
@@ -82,6 +89,7 @@ class _CaptureScreenState extends State<CaptureScreen>
     _takeCueTimer?.cancel();
     _telemetry.dispose();
     _audio.dispose();
+    _level.dispose();
     _takeCue.dispose();
     _stateNotifier.dispose();
     super.dispose();
@@ -130,6 +138,7 @@ class _CaptureScreenState extends State<CaptureScreen>
 
   void _onState(CameraState state) {
     if (!mounted) return;
+    _showLevel = state.levelVisible;
     final wasReportRunning = _wasReportRunning;
     _wasReportRunning = state.deviceReportRunning;
     setState(() => _state = state);
@@ -147,6 +156,7 @@ class _CaptureScreenState extends State<CaptureScreen>
     final state = _state;
     if (!mounted || state == null) return;
     final wasRecording = state.isRecording;
+    final wasPaused = state.isRecordingPaused;
     final wasSeconds = state.recordingSeconds;
     state.iso = telemetry.iso;
     state.shutterNs = telemetry.shutterNs;
@@ -157,6 +167,7 @@ class _CaptureScreenState extends State<CaptureScreen>
     state.whiteBalanceTint = telemetry.whiteBalanceTint;
     state.zoomRatio = telemetry.zoomRatio;
     state.isRecording = telemetry.isRecording;
+    state.isRecordingPaused = telemetry.isRecordingPaused;
     state.recordingSeconds = telemetry.recordingSeconds;
     state.clipPath = telemetry.clipPath;
     state.recordingError = telemetry.recordingError;
@@ -181,6 +192,7 @@ class _CaptureScreenState extends State<CaptureScreen>
     // The sheet only needs a rebuild when record state or the clock changes;
     // ISO/shutter/zoom already arrive through [_telemetry] builders.
     if (state.isRecording != wasRecording ||
+        state.isRecordingPaused != wasPaused ||
         state.recordingSeconds != wasSeconds) {
       _stateNotifier.publish(state);
     }
@@ -189,6 +201,10 @@ class _CaptureScreenState extends State<CaptureScreen>
 
   /// The audio meter is deliberately separate from camera telemetry so the
   /// 10 Hz update only rebuilds the meter, not the console or the viewfinder.
+  void _onLevel(LevelTelemetry level) {
+    _level.value = level;
+  }
+
   void _onAudio(AudioTelemetry audio) {
     if (!mounted) return;
     _audio.value = audio;
@@ -511,10 +527,24 @@ class _CaptureScreenState extends State<CaptureScreen>
           },
           showGuides: _showGuides,
           onGuidesChanged: (value) => setState(() => _showGuides = value),
+          guideType: _guideType,
+          onGuideTypeChanged: (value) => setState(() => _guideType = value),
           showHistogram: _showHistogram,
+          monitorScale: _monitorScale,
+          onMonitorScaleChanged: (value) =>
+              setState(() => _monitorScale = value),
+          monitorOpacity: _monitorOpacity,
+          onMonitorOpacityChanged: (value) =>
+              setState(() => _monitorOpacity = value),
           onHistogramChanged: (value) {
             setState(() => _showHistogram = value);
             _host.setAnalysisOverlayVisible(value || _showWaveform);
+          },
+          showLevel: _showLevel,
+          onLevelChanged: (value) {
+            setState(() => _showLevel = value);
+            _host.setLevelOverlayVisible(value);
+            if (!value) _level.value = null;
           },
           showWaveform: _showWaveform,
           onWaveformChanged: (value) {
@@ -1156,6 +1186,22 @@ class _CaptureScreenState extends State<CaptureScreen>
                     : () => _host.setCameraId(_otherFacingCamera(state)!),
               ),
               const Spacer(),
+              if (state.isRecording) ...[
+                _mcTool(
+                  key: UiKeys.pause,
+                  icon: state.isRecordingPaused
+                      ? Icons.play_arrow
+                      : Icons.pause,
+                  label: state.isRecordingPaused
+                      ? 'Resume recording'
+                      : 'Pause recording',
+                  size: tool,
+                  onTap: state.isRecordingPaused
+                      ? () => _host.resumeRecording()
+                      : () => _host.pauseRecording(),
+                ),
+                const SizedBox(width: 6),
+              ],
               Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -1174,14 +1220,18 @@ class _CaptureScreenState extends State<CaptureScreen>
                       key: UiKeys.recBadge,
                       child: Text(
                         state.isRecording
-                            ? formatDuration(state.recordingSeconds)
+                            ? (state.isRecordingPaused
+                                  ? 'PAUSED'
+                                  : formatDuration(state.recordingSeconds))
                             : 'STANDBY',
                         style: TextStyle(
                           fontSize: 9,
                           fontWeight: FontWeight.w800,
                           letterSpacing: 0.8,
                           fontFeatures: UiTokens.tabular,
-                          color: state.isRecording
+                          color: state.isRecordingPaused
+                              ? UiTokens.accent
+                              : state.isRecording
                               ? UiTokens.danger
                               : UiTokens.muted,
                         ),
@@ -1424,7 +1474,7 @@ class _CaptureScreenState extends State<CaptureScreen>
     };
     return mode == null
         ? '${state.previewWidth}×${state.previewHeight} · ${state.frameRate}p'
-        : '${sizeLabel ?? mode.resolution} · ${mode.fps.toInt()}p';
+        : '${sizeLabel ?? mode.resolution} · ${mode.fpsLabel}p';
   }
 
   Widget _takeCueCard(_TakeCue cue) {
@@ -1972,7 +2022,29 @@ class _CaptureScreenState extends State<CaptureScreen>
               },
             ),
             if (_showGuides)
-              IgnorePointer(child: CustomPaint(painter: GuidesPainter())),
+              IgnorePointer(
+                child: CustomPaint(painter: GuidesPainter(_guideType)),
+              ),
+            if (_showLevel)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: ValueListenableBuilder<LevelTelemetry?>(
+                    valueListenable: _level,
+                    builder: (context, level, _) => CustomPaint(
+                      painter: LevelPainter(
+                        level?.rollDegrees ?? 0,
+                        available: level?.available ?? false,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            if (state.falseColor)
+              const Positioned(
+                top: 8,
+                right: 8,
+                child: IgnorePointer(child: FalseColorLegend()),
+              ),
             // Silent take feedback, centred on the frame. An overlay instead
             // of a sound keeps the cue out of the recorded mic and independent
             // of the ringer/silent mode.
@@ -2058,16 +2130,24 @@ class _CaptureScreenState extends State<CaptureScreen>
           Positioned(
             left: 8,
             bottom: 8,
-            width: size.height < 360
-                ? (size.width *
-                          ((_showHistogram && _showWaveform) ? 0.5 : 0.25))
-                      .clamp(110.0, 260.0)
-                : (size.width * 0.36).clamp(120.0, 190.0),
+            width:
+                ((size.height < 360
+                            ? (size.width *
+                                      ((_showHistogram && _showWaveform)
+                                          ? 0.5
+                                          : 0.25))
+                                  .clamp(110.0, 260.0)
+                            : (size.width * 0.36).clamp(120.0, 190.0)) *
+                        _monitorScale)
+                    .clamp(90.0, size.width * 0.55),
             child: IgnorePointer(
-              child: ValueListenableBuilder<CameraTelemetry?>(
-                valueListenable: _telemetry,
-                builder: (context, _, _) =>
-                    _monitorOverlay(state, compact: size.height < 360),
+              child: Opacity(
+                opacity: _monitorOpacity.clamp(0.3, 1.0),
+                child: ValueListenableBuilder<CameraTelemetry?>(
+                  valueListenable: _telemetry,
+                  builder: (context, _, _) =>
+                      _monitorOverlay(state, compact: size.height < 360),
+                ),
               ),
             ),
           ),
@@ -2108,7 +2188,7 @@ class _CaptureScreenState extends State<CaptureScreen>
   }
 
   Widget _monitorOverlay(CameraState state, {bool compact = false}) {
-    final chartHeight = compact ? 30.0 : 44.0;
+    final chartHeight = (compact ? 30.0 : 44.0) * _monitorScale;
     final histogram = _monitorCard(
       'HISTOGRAM',
       SizedBox(
@@ -2188,11 +2268,17 @@ class _CaptureScreenState extends State<CaptureScreen>
 }
 
 class _StateListener implements SlateCamFlutterApi {
-  _StateListener(this._onState, this._onTelemetry, this._onAudio);
+  _StateListener(
+    this._onState,
+    this._onTelemetry,
+    this._onAudio,
+    this._onLevel,
+  );
 
   final void Function(CameraState) _onState;
   final void Function(CameraTelemetry) _onTelemetry;
   final void Function(AudioTelemetry) _onAudio;
+  final void Function(LevelTelemetry) _onLevel;
 
   @override
   Future<void> onState(CameraState state) async => _onState(state);
@@ -2203,6 +2289,9 @@ class _StateListener implements SlateCamFlutterApi {
 
   @override
   Future<void> onAudio(AudioTelemetry audio) async => _onAudio(audio);
+
+  @override
+  Future<void> onLevel(LevelTelemetry level) async => _onLevel(level);
 }
 
 /// A single centre-frame recording confirmation.

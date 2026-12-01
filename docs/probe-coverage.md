@@ -39,6 +39,7 @@ Status legend: ✅ covered · ⬜ missing · 🕒 only knowable at session time.
 | ✅ Lock availability (1.3.0) | `CONTROL_AE_LOCK_AVAILABLE`, `CONTROL_AWB_LOCK_AVAILABLE` | Whether a WB/exposure lock button is honest |
 | ✅ Metering/focus regions (1.3.0) | `CONTROL_MAX_REGIONS_AE/AF/AWB` | Tap-to-focus needs a region count, not an assumption |
 | ✅ Zoom ratio (1.3.0) | `CONTROL_ZOOM_RATIO_RANGE` | Digital zoom alone ignores logical multi-camera switching |
+| ✅ AVC recorded verdict (1.13.0) | hardware H.264 encode at 1920×1080 + SPS | `avc_encode`; `encoders[].avc_verified` |
 | ✅ Logical zoom stops (1.12.0) | physical IDs + intrinsic ratios + zoom range | Discovery and `logicalZoomHandoff` stream verdict (prober 1.11.0) |
 | ✅ Dual-session switch (1.12.0) | concurrent exposed pair + joined stream boundary | `dualSessionSwitch_c<A>_c<B>` verdict; mode compatibility is checked at runtime |
 | ✅ Focus calibration (1.3.0) | `LENS_INFO_FOCUS_DISTANCE_CALIBRATION` | Whether dioptre values map to real distances |

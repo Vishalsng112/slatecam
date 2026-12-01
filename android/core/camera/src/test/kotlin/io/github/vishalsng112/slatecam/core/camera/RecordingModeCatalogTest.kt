@@ -180,6 +180,44 @@ class RecordingModeCatalogTest {
     }
 
     @Test
+    fun `ntsc siblings share the nominal sensor rate`() {
+        val modes = RecordingModeCatalog.modesFor(
+            caps("0", listOf(1920 to 1080), exact = setOf(24, 30)),
+            verifiedAll,
+        )
+        val ntsc2997 = modes.first { it.id == "1920x1080@29.97/8-sdr-hevc" }
+        assertEquals(30, ntsc2997.fps)
+        assertTrue(ntsc2997.ntsc)
+        assertEquals("29.97", ntsc2997.fpsLabel)
+
+        val ntsc2398 = modes.first { it.id == "1920x1080@23.976/8-sdr-hevc" }
+        assertEquals(24, ntsc2398.fps)
+        assertTrue(ntsc2398.ntsc)
+
+        val integer30 = modes.first { it.id == "1920x1080@30/8-sdr-hevc" }
+        assertFalse(integer30.ntsc)
+        assertTrue(modes.none { it.fps == 25 && it.ntsc })
+    }
+
+    @Test
+    fun `nominal 1080 wins over a larger vendor stream`() {
+        val modes = RecordingModeCatalog.modesFor(
+            caps("0", listOf(2304 to 1296, 1920 to 1080), exact = setOf(30)),
+            verifiedAll,
+        )
+        val wide = modes.filter {
+            it.enabled && it.resolution == RecordingResolution.FHD_1080 &&
+                it.aspect == RecordingAspect.WIDE_16_9 && it.fps == 30
+        }
+        assertTrue(wide.isNotEmpty())
+        assertEquals(1920, wide.first().width)
+        assertEquals(1080, wide.first().height)
+        val nominal = modes.indexOfFirst { it.id == "1920x1080@30/8-sdr-hevc" }
+        val vendor = modes.indexOfFirst { it.id == "2304x1296@30/8-sdr-hevc" }
+        assertTrue(nominal in 0 until vendor)
+    }
+
+    @Test
     fun `encoder limit disables a camera mode with a reason`() {
         val modes = RecordingModeCatalog.modesFor(
             caps("0", listOf(4096 to 3072)),

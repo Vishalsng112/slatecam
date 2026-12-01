@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-24
-- **Updated by:** ADR 0020 (tone math and SlateLog)
+- **Updated by:** ADR 0020 (tone math and SlateLog), ADR 0047 (HAL tone map stays default)
 - **Phase:** 4/5/7 (colour)
 - **Depends on:** ADR 0005 (colour pipeline), ADR 0009 (lens shading)
 

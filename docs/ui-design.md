@@ -114,7 +114,8 @@ the canvas; the preview is letterboxed and never cropped.
    camera switcher. Centre: the recording configuration pill
    (`1080p · 30p · SINGLE` or `1080p · 30p · VLOG 2`).
    Right: the record/stop circle with `STANDBY` or the take timer below it.
-   Safe-area aware.
+   While recording, a pause/resume button sits to its left; the badge reads
+   `PAUSED` and the timer freezes. Safe-area aware.
 6. **Controls deck** — portrait: bottom sheet; landscape: full-height right
    panel. Semi-transparent neutral surface (the viewfinder stays visible) with
    opaque amber section headers and translucent card bodies. The top/bottom
@@ -316,13 +317,14 @@ aliasing on phones in landscape.
 | Bitrate | VBR (system) or CBR 20/40/60/80/100 Mbps | `setRecordingBitrate` |
 
 Rows with only one possible value are hidden; the active format is always in
-the deck header. Frame rates are grouped as standard (`24/25/30`), slow motion
-(`48/50/60`) and high speed (`100/120/200/240`), with a divider between groups.
-Every canonical rate is shown; a rate the active resolution/aspect cannot
-record is disabled and red with a “not supported at this resolution” tooltip.
-A resolution or depth change that removes the active rate falls back to
-`30 → 25 → 24`, never to a high-speed mode. High-speed chips carry an 8-bit /
-resolution note.
+the deck header. Frame rates are grouped as standard (`23.976/24/25/29.97/30`),
+slow motion (`48/50/59.94/60`) and high speed (`100/120/200/240`), with a
+divider between groups. Every canonical rate is shown; a rate the active
+resolution/aspect cannot record is disabled and red with a “not supported at
+this resolution” tooltip. A resolution or depth change that removes the active
+rate falls back to `30 → 25 → 24`, never to a high-speed mode. High-speed chips
+carry an 8-bit / resolution note. NTSC chips name their 1000/1001 timing in the
+tooltip.
 
 A resolution is a family, not a fixed size. 4K 16:9 is 3840×2160; 4K 4:3 picks
 the first enabled size from 3840×2880, 4096×3072 and 2880×2160. The native
@@ -393,7 +395,7 @@ manual diopter value.
 | Shutter floor indicator | core `ExposureLimits` (1/50 s or 1/60 s, flicker-derived) | Current |
 | Shutter range | sensor minimum up to the ghost floor, logarithmic slider | Current |
 | Exposure compensation / EV wheel | not in the Pigeon contract | Future |
-| Zebra threshold for exposure | `setZebra` only takes on/off | Future |
+| Zebra threshold for exposure | `setZebraThreshold`, 70/80/90/95/100 IRE chips | Current |
 
 Metering pattern and meter speed are no longer operator controls. P uses a
 fixed multi/centre-weighted pattern and a fixed response speed; AE is stock HAL
@@ -571,25 +573,32 @@ only the preview EGL surface and viewport change.
 | Element | Native call | Status |
 |---|---|---|
 | Framing guides | Dart overlay | Current |
-| Zebra | `setZebra` | Current |
+| Zebra + threshold | `setZebra`, `setZebraThreshold` | Current |
 | False colour | `setFalseColor` | Current |
 | Focus peaking on/off | `setPeaking` | Current |
 | Peaking sensitivity | `setPeaking` | Current |
 | Peaking strength | `setPeaking` | Current |
 | Histogram visibility | Dart overlay from state bins | Current |
 | Waveform visibility | Dart overlay from state bins | Current |
-| Guide types (thirds, centre, safe area, crosshair) | not wired | Future |
-| Level / horizon | not wired | Future |
+| Guide types (thirds, centre, safe area, crosshair) | Monitoring card chips | Current |
+| Level / horizon | Monitoring card toggle; rotation-vector roll with a green level state | Current |
 | Peaking temporal decay | shader ping-pong buffer | Future |
-| False-colour legend | UI only | Future |
-| Monitor size/opacity settings | UI only | Future |
+| False-colour legend | Shader bands with IRE labels, top-right of the viewfinder | Current |
+| Monitor size/opacity settings | 75–125% size and 30–100% opacity sliders when a monitor is on | Current |
 
 All monitor toggles live in the Controls sheet's Monitoring card. Overlays render
 over the preview, and the histogram/waveform cards stack at the bottom-left of
 the image frame only while enabled.
-Framing guides draw only the thirds grid lines, confined to the displayed image
-rectangle, so they stay aligned with the recorded aspect when the preview is
-letterboxed.
+Framing guides draw one selected type, confined to the displayed image
+rectangle: thirds, centre cross, a 5% safe-area inset, or a gapped crosshair.
+They stay aligned with the recorded aspect when the preview is letterboxed.
+The false-colour legend sits at the top-right of the viewfinder and names the
+six shader bands (0–2, 2–15, 15–40, 40–55, 55–75, 75+ IRE). The Monitoring
+card carries `Monitor size` (75–125%) and `Monitor opacity` (30–100%) sliders
+for the histogram/waveform cards; both are preview-only. The `Level` toggle
+draws a gravity horizon at the frame centre: fixed reference ticks plus a line
+that rotates with roll and turns green within 0.4°. Devices without a rotation
+sensor show the toggle disabled.
 
 ### 5.8 Capture tab
 
@@ -695,7 +704,7 @@ they are the preferred selector for widget tests and AI traversal.
 | `capture.rotate` / `capture.vf-quality` | Orientation / viewfinder-quality menu |
 | `capture.report.prompt` / `.prompt.scan` / `.prompt.skip` | First-run scan dialog |
 | `capture.report.scan` | Full-screen scan progress overlay |
-| `capture.record` / `capture.gallery` / `capture.flip` | Rail actions |
+| `capture.record` / `capture.pause` / `capture.gallery` / `capture.flip` | Rail actions |
 | `capture.controls` | Open the Controls deck |
 | `capture.zoom` / `capture.monitors` | Rail zoom / analysis cards |
 | `deck` / `deck.handle` / `deck.close` | Sheet surface / grip / close |

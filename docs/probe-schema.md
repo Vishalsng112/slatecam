@@ -1,7 +1,7 @@
 # Probe report schema
 
 - **Schema id:** `slatecam.probe`
-- **Version:** `1.12.0`
+- **Version:** `1.13.0`
 - **Status:** draft for Phase 1
 - **Owner:** `:core:probe`
 
@@ -45,12 +45,12 @@ field — do not work around it by shipping `full` dumps.
 ```json
 {
   "schema": "slatecam.probe",
-  "schema_version": "1.12.0",
+  "schema_version": "1.13.0",
   "kind": "summary",
   "report": {
     "id": "0f3c9a52-7d1e-4b2a-9c55-2f6a1d8e4b11",
     "created_at": "2026-11-23T09:41:00Z",
-    "prober_version": "1.13.0",
+    "prober_version": "1.14.0",
     "app_version": "1.0.0",
     "duration_ms": 4820,
     "locale": "en-IN"
@@ -535,6 +535,7 @@ run. The UI must render these as distinct states. "Your phone lacks 10-bit" and
     ],
     "main10_claimed": true,
     "main10_verified": "pass",
+    "avc_verified": "not_run",
     "max_instances": 2,
     "hdr_editing": true,
     "p010_input": true,
@@ -564,7 +565,8 @@ run. The UI must render these as distinct states. "Your phone lacks 10-bit" and
 ```
 
 `main10_verified` is one of `pass`, `fail`, `not_run`. A pass requires a real
-short encode; the claim alone never sets it.
+short encode; the claim alone never sets it. `avc_verified` uses the same values
+and is set on `video/avc` encoders by the `avc_encode` check at 1920×1080.
 
 `hdr_editing` mirrors `FEATURE_HdrEditing`. `p010_input` means the encoder
 accepts `COLOR_FormatYUVP010` buffers; surface input is reported separately.
@@ -626,6 +628,7 @@ Known check ids:
 
 | id | Proves |
 |---|---|
+| `avc_encode` | A hardware H.264 encoder produced a real 1920×1080 stream and a parseable SPS |
 | `hevc_main10_encode` | The device produced a 10-bit Main10 stream at UHD |
 | `hevc_main10_encode_fhd` | The same, at 1920×1080 |
 | `hevc_main10_encode_fhd43` | The same, at 1440×1080 (4:3) |
@@ -746,6 +749,9 @@ first) instead of the fixed UHD/FHD/1440×1080 list with an assumed 1920×1080
 fallback. The cinema tier passes when any claimed size passed both halves on the
 primary camera, so an FHD-only or 4:3-only P010 path is no longer blocked. The
 report shape is unchanged.
+
+Schema 1.13.0 adds `encoders[].avc_verified` and the `avc_encode` check:
+a recorded H.264 verdict at 1920×1080 with the profile/level read from the SPS.
 
 Schema 1.12.0 adds `cameras[].logical_zoom`: discovery for driving lens
 handoff through `CONTROL_ZOOM_RATIO` on a logical multi-camera (ADR 0029).

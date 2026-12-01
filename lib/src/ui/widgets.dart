@@ -597,7 +597,7 @@ String recordingModeBadge(RecordingMode mode) {
     _ => mode.resolution,
   };
   final depth = mode.bitDepth == 10 ? ' · 10-bit' : '';
-  return '$size ${mode.aspect} · ${mode.fps.toInt()}p$depth';
+  return '$size ${mode.aspect} · ${mode.fpsLabel}p$depth';
 }
 
 String humanizeWireValue(String value) =>
@@ -664,4 +664,73 @@ String lensFocalLabel(LensSetLens lens) {
   if (match != null) return '${match.group(1)}mm';
   final digits = RegExp(r'\d+').firstMatch(lens.label)?.group(0);
   return digits != null ? '${digits}mm' : lens.role;
+}
+
+/// The false-colour bands painted by the shader, with the same RGB values.
+/// It is preview-only and never reaches the encoder.
+class FalseColorLegend extends StatelessWidget {
+  const FalseColorLegend({super.key});
+
+  static const bands = <(String, Color)>[
+    ('0–2', Color(0xFF590080)),
+    ('2–15', Color(0xFF001AE6)),
+    ('15–40', Color(0xFF00CC00)),
+    ('40–55', Color(0xFFE6E600)),
+    ('55–75', Color(0xFFFF6600)),
+    ('75+', Color(0xFFFF0000)),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(6, 4, 6, 5),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.62),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: UiTokens.border),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'FALSE COLOUR · IRE',
+            style: TextStyle(
+              fontSize: 7,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.6,
+              color: UiTokens.muted,
+            ),
+          ),
+          const SizedBox(height: 3),
+          for (final (label, color) in bands)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 1),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 9,
+                    height: 7,
+                    decoration: BoxDecoration(
+                      color: color,
+                      borderRadius: BorderRadius.circular(1),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      fontSize: 8,
+                      fontWeight: FontWeight.w600,
+                      color: UiTokens.text,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }

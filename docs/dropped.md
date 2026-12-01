@@ -21,6 +21,7 @@ authority below — not with a pull request that quietly reintroduces it.
 | The metering pattern selector and response-speed control | Removed in build 2216; only the fixed multi pattern remains. No ADR records that removal yet — see [`backlog.md`](backlog.md) | [`../CHANGELOG.md`](../CHANGELOG.md), ADR 0011 |
 | Accounts, ads, app telemetry, cloud processing | Not part of the product; the app is local and offline | [`../README.md`](../README.md), [`../PRIVACY.md`](../PRIVACY.md) |
 | Hidden macro lenses exposed as selectable cameras | Their activation destabilises the session and the camera list | ADR 0029, [`backlog.md`](backlog.md) |
+| Forcing a camera tone-map or gamma mode (`TONEMAP_MODE_GAMMA_VALUE`, `TONEMAP_MODE_FAST`) | The bench does not advertise `gamma_value`; forcing FAST made the ultra-wide render blue against the stock camera; a forced curve is risky with HLG10. The HAL default is the colour baseline | ADR 0016, ADR 0047 |
 
 ## Not on this list (still wanted)
 

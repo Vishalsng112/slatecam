@@ -17,7 +17,10 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.Choreographer
 import android.view.Surface
+import io.github.vishalsng112.slatecam.core.common.EncoderPauseOffset
 import io.github.vishalsng112.slatecam.core.common.ExposureSmoothing
+import io.github.vishalsng112.slatecam.core.common.NtscFramePacer
+import io.github.vishalsng112.slatecam.core.common.LutAtlas
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
@@ -87,9 +90,13 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
     private var uLut = 0
     private var uLutEnabled = 0
     private var uLutSize = 0
+    private var uLutCols = 0
+    private var uLutRows = 0
 
     private var lutTexture = 0
     private var lutSize = 0f
+    private var lutCols = 0f
+    private var lutRows = 0f
     private var lutEnabled = false
     private var pendingLutSize = 0
     private var pendingLutData: FloatArray? = null
@@ -116,6 +123,14 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
 
     /** Called on the GL thread with histogram, waveform and metering grid. */
     var onAnalysis: ((FrameAnalysis) -> Unit)? = null
+
+    /**
+     * Called once per take after the first frame is submitted to the encoder.
+     * The bridge records the wall-clock instant so audio captured before the
+     * frame is trimmed instead of shifting the whole track late.
+     */
+    var onFirstEncoderFrame: (() -> Unit)? = null
+    private var firstEncoderFrameReported = false
     private var aPosition = 0
     private var aTexCoord = 0
     private var texMatrix = FloatArray(16)
@@ -183,6 +198,12 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
      * t=0. The original camera timestamp is still recorded for gyro alignment.
      */
     private var encoderBaseTimestampNs = -1L
+
+    /** Restores the 1000/1001 cadence when the take requests an NTSC rate. */
+    private val ntscPacer = NtscFramePacer()
+
+    /** Removes paused intervals from the encoder presentation timeline. */
+    private val pauseOffset = EncoderPauseOffset()
 
     @Volatile private var blackLevel = 0f
     @Volatile private var gammaPower = 1f
@@ -345,11 +366,37 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
         encoderRotation = ((degrees % 360) + 360) % 360
     }
 
+    /**
+     * Sets the take's nominal rate and whether it is on the 1000/1001 grid.
+     * The pacer measures the sensor cadence and only drops encoder frames when
+     * the sensor actually runs at the integer rate.
+     */
+    fun setEncoderFrameRate(nominalFps: Int, ntsc: Boolean) {
+        handler.post { ntscPacer.configure(nominalFps, ntsc) }
+    }
+
+    /**
+     * Stops submitting frames to the encoder while keeping preview and
+     * analysis live. The next resumed frame follows the last encoded one
+     * without a gap.
+     */
+    fun setEncoderPaused(paused: Boolean) {
+        handler.post {
+            if (paused) {
+                pauseOffset.pause(SystemClock.elapsedRealtimeNanos())
+            } else {
+                pauseOffset.resume(SystemClock.elapsedRealtimeNanos())
+            }
+        }
+    }
+
     /** Records the timestamp submitted with each encoded frame. */
     fun startEncoderTimestampCapture() {
         synchronized(encoderTimestamps) {
             encoderTimestamps.clear()
             encoderBaseTimestampNs = -1L
+            firstEncoderFrameReported = false
+            pauseOffset.reset()
             captureEncoderTimestamps = true
         }
     }
@@ -379,22 +426,14 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
         lutEnabled = false
         if (data == null || size <= 1) return
 
-        val n = size
-        val pixels = IntArray(n * n * n)
-        for (b in 0 until n) {
-            for (g in 0 until n) {
-                for (r in 0 until n) {
-                    val source = ((b * n + g) * n + r) * 3
-                    val red = (data[source] * 255f).toInt().coerceIn(0, 255)
-                    val green = (data[source + 1] * 255f).toInt().coerceIn(0, 255)
-                    val blue = (data[source + 2] * 255f).toInt().coerceIn(0, 255)
-                    pixels[g * n * n + b * n + r] =
-                        (0xFF shl 24) or (red shl 16) or (green shl 8) or blue
-                }
-            }
-        }
-
-        val bitmap = Bitmap.createBitmap(pixels, n * n, n, Bitmap.Config.ARGB_8888)
+        val layout = LutAtlas.layout(size)
+        val pixels = LutAtlas.pack(size, data)
+        val bitmap = Bitmap.createBitmap(
+            pixels,
+            layout.width,
+            layout.height,
+            Bitmap.Config.ARGB_8888,
+        )
         val ids = IntArray(1)
         GLES20.glGenTextures(1, ids, 0)
         lutTexture = ids[0]
@@ -422,9 +461,15 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
         GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bitmap, 0)
         bitmap.recycle()
 
-        lutSize = n.toFloat()
+        lutSize = size.toFloat()
+        lutCols = layout.cols.toFloat()
+        lutRows = layout.rows.toFloat()
         lutEnabled = true
-        Log.i(TAG, "LUT uploaded: ${n}x${n}x$n")
+        Log.i(
+            TAG,
+            "LUT uploaded: ${size}x${size}x$size atlas ${layout.width}x${layout.height} " +
+                "(${layout.cols}x${layout.rows} tiles)",
+        )
     }
 
     /** Surface the camera must target. Available after [start]. */
@@ -700,6 +745,12 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
 
     private fun detachEncoderInternal() {
         if (encoderEglSurface != EGL14.EGL_NO_SURFACE) {
+            if (ntscPacer.isNtsc) {
+                Log.i(
+                    TAG,
+                    "ntsc cadence=${ntscPacer.cadenceLabel()} dropped=${ntscPacer.droppedFrames()}",
+                )
+            }
             EGL14.eglMakeCurrent(
                 display,
                 EGL14.EGL_NO_SURFACE,
@@ -844,6 +895,8 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
         uLut = GLES20.glGetUniformLocation(program, "uLut")
         uLutEnabled = GLES20.glGetUniformLocation(program, "uLutEnabled")
         uLutSize = GLES20.glGetUniformLocation(program, "uLutSize")
+        uLutCols = GLES20.glGetUniformLocation(program, "uLutCols")
+        uLutRows = GLES20.glGetUniformLocation(program, "uLutRows")
 
         GLES20.glDeleteShader(vertex)
         GLES20.glDeleteShader(fragment)
@@ -1023,16 +1076,28 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
             overlay = true,
             frameTimestampNs = frameTimestampNs,
         )
-        val encoderTimestampNs = synchronized(encoderTimestamps) {
-            if (encoderBaseTimestampNs < 0L) {
-                encoderBaseTimestampNs = frameTimestampNs
-                0L
-            } else {
-                (frameTimestampNs - encoderBaseTimestampNs).coerceAtLeast(0L)
+        if (encoderActive && !pauseOffset.isPaused &&
+            ntscPacer.shouldEncode(frameTimestampNs)
+        ) {
+            var firstFrameNs = 0L
+            val encoderTimestampNs = synchronized(encoderTimestamps) {
+                if (encoderBaseTimestampNs < 0L) {
+                    encoderBaseTimestampNs = frameTimestampNs
+                    if (!firstEncoderFrameReported) {
+                        firstEncoderFrameReported = true
+                        firstFrameNs = frameTimestampNs
+                    }
+                    0L
+                } else {
+                    (frameTimestampNs - encoderBaseTimestampNs - pauseOffset.offsetNs())
+                        .coerceAtLeast(0L)
+                }
             }
+            renderEncoder(encoderTimestampNs, frameTimestampNs)
+            // Start audio after the first video frame is submitted so the call
+            // cannot delay the frame that defines the take origin.
+            if (firstFrameNs != 0L) onFirstEncoderFrame?.invoke()
         }
-        renderEncoder(encoderTimestampNs, frameTimestampNs)
-
         frameCounter++
         if (analysisEnabled && frameCounter % ANALYSIS_INTERVAL == 0) {
             runAnalysis()
@@ -1059,6 +1124,8 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
         GLES20.glUniform1i(uLut, 1)
         GLES20.glUniform1i(uLutEnabled, if (lutEnabled) 1 else 0)
         GLES20.glUniform1f(uLutSize, if (lutSize > 0f) lutSize else 2f)
+        GLES20.glUniform1f(uLutCols, if (lutCols > 0f) lutCols else 1f)
+        GLES20.glUniform1f(uLutRows, if (lutRows > 0f) lutRows else 1f)
         GLES20.glUniform1i(uInputHlg, if (tenBitSource) 1 else 0)
         GLES20.glUniform1i(uOutputHlg, if (!isPreview && tenBitSource) 1 else 0)
         GLES20.glUniform1i(uIsPreview, if (isPreview) 1 else 0)
@@ -1682,6 +1749,8 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
             uniform sampler2D uLut;
             uniform int uLutEnabled;
             uniform float uLutSize;
+            uniform float uLutCols;
+            uniform float uLutRows;
 
             float luma2020(vec3 c) {
                 return dot(c, vec3(0.2627, 0.6780, 0.0593));
@@ -1829,17 +1898,26 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
                 return clamp(g, 0.0, 1.0);
             }
 
+            vec3 lutSlice(float slice, vec3 c) {
+                float n = uLutSize;
+                float tileX = mod(slice, uLutCols);
+                float tileY = floor(slice / uLutCols);
+                float red = clamp(c.r, 0.0, 1.0) * (n - 1.0) + 0.5;
+                float green = clamp(c.g, 0.0, 1.0) * (n - 1.0) + 0.5;
+                vec2 uv = vec2(
+                    (tileX * n + red) / (n * uLutCols),
+                    (tileY * n + green) / (n * uLutRows)
+                );
+                return texture2D(uLut, uv).rgb;
+            }
+
             vec3 applyLut(vec3 c) {
                 float n = uLutSize;
                 float slice = clamp(c.b, 0.0, 1.0) * (n - 1.0);
                 float b0 = floor(slice);
                 float b1 = min(b0 + 1.0, n - 1.0);
                 float blend = slice - b0;
-                float red = clamp(c.r, 0.0, 1.0) * (n - 1.0);
-                float y = (clamp(c.g, 0.0, 1.0) * (n - 1.0) + 0.5) / n;
-                vec2 uv0 = vec2((b0 * n + red + 0.5) / (n * n), y);
-                vec2 uv1 = vec2((b1 * n + red + 0.5) / (n * n), y);
-                return mix(texture2D(uLut, uv0).rgb, texture2D(uLut, uv1).rgb, blend);
+                return mix(lutSlice(b0, c), lutSlice(b1, c), blend);
             }
 
             void main() {

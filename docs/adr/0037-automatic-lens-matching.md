@@ -1,7 +1,8 @@
 # ADR 0037 — Automatic lens matching, not user calibration
 
-- **Status:** Accepted
+- **Status:** Superseded in part
 - **Date:** 2026-11-26
+- **Superseded in part by:** ADR 0047 (HAL tone map and colour-correction mode stay default)
 - **Phase:** 5.5 (shoot profiles / lens set)
 - **Depends on:** ADR 0033 (recording-mode model), ADR 0030 (dual-session switch)
 - **Supersedes:** the "measured ColorChecker matrices" exit criterion as a

@@ -4,29 +4,40 @@ This is the canonical phase plan. Update it whenever phase order, scope or
 status changes. Shipped details live in [`CHANGELOG.md`](../CHANGELOG.md);
 detailed remaining work lives in [`backlog.md`](backlog.md).
 
-**Last updated:** 2026-11-30
+**Last updated:** 2026-12-01
+
+## Implementation queue
+
+Phases 0, 1 and 7 are closed. The remaining work is implemented in this order,
+and a phase closes only when its exit criteria are met on the current bench:
+
+```
+Phase 4 → 5 → 5.5 → 8.1 → 8.2 → 9 → 10
+```
+
+Phase 6 (AI) is optional and may run in parallel once Phase 5 is closed.
 
 ## Status
 
 | Phase | Theme | Status |
 |---|---|---|
 | 0 | Foundation | Done |
-| 1 | Prober | Done (schema 1.12.0, prober 1.13.0) |
-| 2 | Camera core + preview | Done |
-| 3 | Recording | Done on Pad 3 and POCO X6 Pro; audio input selection, pre-roll metering and gain ship (ADR 0028) |
-| 4 | GPU + profiles | Done; scene-linear shader, picture profiles, FP16 encoder intermediate and dither shipped |
-| 5 | Advanced capture | Mostly done: shutter angle, gyro, focus shift, concurrent verification, metering patterns, AE response speed, software focus and manual white balance. Phase-detect/hybrid AF has no Camera2 control |
-| **5.5** | **Shoot profiles / Lens set** | **Complete: exposure-only lens trim; each lens keeps independent AWB (ADR 0037)** |
+| 1 | Prober | Done (schema 1.13.0, prober 1.14.0) |
+| 2 | Camera core + preview | Done; tone-map pin closed by ADR 0047 |
+| 3 | Recording, frame rate and audio | Closed — recording core; deferrals tracked by phase |
+| 4 | GPU, colour and monitoring | In progress — core shipped; log, LUT and monitor depth open |
+| 5 | Advanced capture and focus | Partial — core shipped; focus workflow, photo and gyro open |
+| 5.5 | Shoot profiles / Lens set | Core complete; focus workflow and lens calibration follow-ups open |
 | 6 | AI (optional) | Contract only |
-| 7 | Device database | Done |
-| 8 | Quality | In progress — automated POCO pass done; 1.0 UI redesign and the mcpro24fps studio rebuild landed (ADR 0039, ADR 0041) |
-| 9 | Release | In progress: signed GitHub release published, user docs and F-Droid metadata ready; F-Droid merge request pending |
-| 10 | Maintenance | Not started |
+| 7 | Device database | Done; matrix growth continues |
+| 8.1 | Correctness and reliability | In progress |
+| 8.2 | Media, storage and workflow | In progress |
+| 9 | Release and product shell | In progress |
+| 10 | Maintenance and pro depth | Not started |
 
-**Current test bench:** Xiaomi Pad 6 + POCO X6 Pro. The Phase 3/5.5 evidence
-originally captured on the OnePlus Pad 3 is retained in
-[`evidence/test-devices.md`](evidence/test-devices.md) as historical evidence; the Xiaomi Pad 6 is
-8-bit-only and re-verifies the tablet layout and honest degradation path.
+**Current test bench:** POCO X6 Pro and Xiaomi Pad 6. The OnePlus Pad 3
+evidence in [`evidence/test-devices.md`](evidence/test-devices.md) is retained
+as historical evidence; the Pad 6 is the 8-bit-only degradation bench.
 
 ## Phase table
 
@@ -35,37 +46,228 @@ originally captured on the OnePlus Pad 3 is retained in
 | 0 | Name, licence, repository, module layout, test phones |
 | 1 | Capability prober running on real devices; verified feature dictionary |
 | 2 | Camera2 session, Pigeon bridge, texture preview, manual ISO/shutter/focus/WB, P/S/M |
-| 3 | 8-bit and 10-bit HLG HEVC with audio, MediaStore, recording modes, thermal guard |
-| 4 | picture profiles, LUTs, shader histogram/zebra/false colour/waveform/peaking/guides |
-| 5 | RAW burst, shutter angle, gyro metadata/alignment, focus shift, metering/AE response, software contrast AF |
-| 5.5 | Per-camera capability modes, Lens set common mode, switch while recording, per-camera exposure trim |
+| 3 | 8-bit and 10-bit HLG HEVC with audio, MediaStore, recording modes, thermal guard, complete frame-rate and audio lineup |
+| 4 | Picture profiles, LUTs, shader scopes, colour management, monitoring depth, anamorphic support |
+| 5 | RAW burst, shutter angle, gyro metadata/stabilisation, focus lock and pulls, stills, timelapse |
+| 5.5 | Per-camera capability modes, lens set common mode, switch while recording, per-camera exposure trim, focus workflow |
 | 6 | LiteRT subject tracking and focus assist; optional local assistant |
 | 7 | Opt-in reports, device table, quirks, calibration data |
-| 8 | Real-device stress tests, profiling, multi-version checks, startup stability |
-| 9 | Signed APKs, F-Droid, user docs, beta feedback |
-| 10 | New Android APIs, device database growth |
+| 8.1 | Correctness, gate honesty, recovery and stress on real devices |
+| 8.2 | Media library, storage destinations, playback and export workflow |
+| 9 | Settings shell, localisation, signed APKs, F-Droid, user docs, beta feedback |
+| 10 | New Android APIs, device database growth, post-release pro depth |
+
+## Feature ownership
+
+A feature belongs to the phase that owns its concern. **Done** ships today,
+**Partial** ships in part, **Planned** is not started, **Decision** is blocked
+on a product choice recorded in [`backlog.md`](backlog.md), **Blocked** has no
+platform control.
+
+Detailed tasks, notes and priorities are in [`backlog.md`](backlog.md).
+
+### Phase 2 — Camera core + preview
+
+| Area | Status |
+|---|---|
+| Camera2 session, Pigeon bridge, texture preview | Done |
+| Manual ISO, shutter, focus and white balance; P/S/M exposure | Done |
+| Camera tone-map pinning (`TONEMAP_MODE_GAMMA_VALUE`) | Rejected (ADR 0047); HAL default is the colour baseline |
+
+### Phase 3 — Recording, frame rate and audio
+
+| Area | Status |
+|---|---|
+| HEVC 8-bit SDR and probe-gated 10-bit HLG | Done |
+| 24–240 integer frame-rate ladder | Done |
+| NTSC fractional rates (23.976 / 29.97 / 59.94) | Done — timing pack; 29.97 device-verified |
+| 60 fps evidence on a device that advertises it | Moved to 8.1 |
+| Resolution family exact-size preference | Done — nominal `1920×1080`; device-verified on the POCO |
+| Recording pause / resume into one clip | Done — one muxer, paused time compressed |
+| True 10-bit GL intermediate and encoder input | Moved to 4 |
+| Per-(size, fps) 10-bit verification | Moved to 4 |
+| HDR10 / recommended ten-bit dynamic-range profile | Moved to 4 |
+| Declared transfer and colour-space menu | Moved to 4 |
+| AVC probe verdict | Done — `avc_encode` at 1080p; High@4.0 on the POCO |
+| Encoder bitrate clamp to `bitrateRange` | Done — selected encoder's range; presets use its endpoints |
+| AAC audio, input selection, gain, limiter, stereo meter | Done |
+| Video/audio take-start alignment | Done — first submitted frame is the shared origin |
+| Headphone monitoring | Moved to 8.1 |
+| 24-bit / 96 kHz audio capture | Moved to 10 |
+| AGC/limiter mode, per-input trim, audio metadata in MP4 | Moved to 10 |
+| Bluetooth SCO warning and USB/Bluetooth hot-plug | Moved to 8.1 |
+| Thermal guard | Done |
+
+### Phase 4 — GPU, colour and monitoring
+
+| Area | Status |
+|---|---|
+| Scene-linear shader, picture profiles, FP16 intermediate, dither | Done |
+| Recordable log / gamut delivery | Decision |
+| Creative LUT picker and live preview | Done — SAF import, selection, reload |
+| Preview-only monitoring LUT | Planned |
+| Creative vignette | Planned |
+| 65³ LUT support | Done — tiled 585×520 atlas |
+| Picture-profile detail controls | Planned |
+| Continuous auto knee | Planned |
+| Zebra threshold | Done — 70–100 IRE chips, persisted |
+| Guide types (thirds, centre, safe area, crosshair) | Done |
+| Level / horizon | Done — rotation-vector/accelerometer roll, preview-only |
+| False-colour legend | Done — six shader bands with IRE labels |
+| Monitor size / opacity | Done — 75–125% size, 30–100% opacity |
+| Peaking temporal decay | Planned |
+| Analysis payload off the UI thread | Planned |
+| GPU/EGL capability collection | Planned |
+| Anamorphic desqueeze preview and recording tag | Planned |
+| Maintainer-captured colour matrices | Ongoing |
+
+### Phase 5 — Advanced capture and focus
+
+| Area | Status |
+|---|---|
+| Shutter angle, flicker floor, metering patterns, AE response | Done |
+| CAF / AF / MF / SAF-C focus with tap-to-focus and peaking | Done |
+| Phase-detect / hybrid AF | Blocked (no Camera2 control) |
+| RAW burst → DNG sequence | Planned |
+| Photo mode | Decision |
+| Timelapse / intervalometer | Planned |
+| Gyro sidecar recording | Done |
+| Gyro metadata embedded in the container | Planned |
+| Gyro stabilisation engine | Planned |
+| Per-physical streams | Planned |
+
+### Phase 5.5 — Shoot profiles and lens set
+
+| Area | Status |
+|---|---|
+| Per-camera modes, common lens-set mode, validated switching | Done |
+| Dual-session switch with `dualSessionSwitch` verdict | Done |
+| Per-lens exposure trim and automatic lens matching | Done |
+| Named shoot profiles (save/apply/rename/delete) | Done |
+| Focus / AE lock | Planned |
+| Marked focus pull A→B (rack focus) | Planned |
+| Hidden logical lens stability | Planned |
+| Logical handoff FOV calibration | Planned |
+| Lens-role heuristics for unusual phones | Planned |
+| User calibration workflow | Rejected (ADR 0037) |
+
+### Phase 6 — AI (optional)
+
+| Area | Status |
+|---|---|
+| `AiEngine`, `AiConfig`, `AiFrame`, `AiFrameGate` contracts | Done |
+| LiteRT engine, model assets, thermal budget | Planned |
+| Subject tracking overlay and focus assist | Planned |
+| Local assistant | Planned |
+
+### Phase 7 — Device database
+
+| Area | Status |
+|---|---|
+| Database, quirks, overrides, opt-in reports and loader | Done |
+| Maintainer-captured ColorChecker matrices | Ongoing |
+| New quirk entries from real reports | Ongoing |
+
+### Phase 8.1 — Correctness and reliability
+
+| Area | Status |
+|---|---|
+| Gate reason shown next to every disabled control | Planned |
+| Storage-full and low-battery recovery | Planned |
+| Incoming call / audio-focus interruption | Planned |
+| Background and foreground recovery | Planned |
+| Rotation during preview and recording | Planned |
+| USB microphone and Bluetooth hot-plug | Planned |
+| Crash/ANR soak and 20-minute thermal run | Planned |
+| Visual colour/focus/stabilisation review | Planned |
+| Third-device fragmentation matrix | Planned |
+
+### Phase 8.2 — Media, storage and workflow
+
+| Area | Status |
+|---|---|
+| Clip library, playback, share and single delete | Done |
+| Batch select / delete, rename and album | Planned |
+| Frame-accurate scrubbing and frame step | Planned |
+| Proxy / transcode for sharing | Planned |
+| Media query and thumbnails off the platform thread | Planned |
+| Playback scopes and LUT preview | Planned |
+| SD card / USB-C SSD destination | Planned |
+| Pre-record free-space guard | Planned |
+| Embedded gyro and clip metadata | Planned |
+
+### Phase 9 — Release and product shell
+
+| Area | Status |
+|---|---|
+| Signed GitHub release and F-Droid metadata | Done |
+| F-Droid merge request | In progress |
+| Settings, About, Help and gesture help | Planned |
+| Localisation | Decision |
+| README, screenshots and docs match the shipped build | Planned |
+| Published device matrix | Planned |
+
+### Phase 10 — Maintenance and pro depth
+
+| Area | Status |
+|---|---|
+| New Android API tracking | Planned |
+| Device database growth | Ongoing |
+| Quirk editor | Planned |
+| Theme / accent choice | Planned |
+| Post-release pro depth (new codecs, monitoring, workflow) | Planned |
 
 ## Dependencies
 
 ```
-Phase 1 probe ──► Phase 3 verification (10-bit/HLG, movie profile evidence)
+Phase 1 probe ──► Phase 3 verification (10-bit/HLG, per-fps depth)
+Phase 3 recording ──► Phase 8.1 recovery and stress
 Phase 4 colour ─┐
 Phase 5 capture ─┼─► Phase 5.5 shoot profiles
 Phase 7 DB ─────┘
 Phase 3 + 5.5 ──► Phase 6 AI (advisory frames/results)
-Phase 5.5 ──────► Phase 8 quality (cross-device stress)
+Phase 8.1 + 8.2 ──► Phase 9 release candidate
+Phase 5.5 ──────► Phase 8.1 cross-device stress
 ```
 
-## Phase 3 exit criteria
+## Exit criteria
+
+### Phase 3 — core (met)
 
 - 8-bit and 10-bit HLG HEVC with AAC, upright pixels, MediaStore, thermal guard.
+- Audio and video start on the same origin; both tracks report `start_time = 0`
+  and the audio timeline is sample-count based (ADR 0049).
+- A recorded take pauses and resumes into one clip with continuous timestamps
+  and no second muxer (ADR 0050).
+- NTSC rates 23.976 / 29.97 / 59.94 are added; a 29.97 device take confirms
+  the 1000/1001 cadence and no progressive drift.
+- The 1080 family prefers the nominal `1920×1080` / `1440×1080` size and was
+  device-verified on the POCO.
 - Recording modes are probe-gated per camera.
 - 60-second run with no dropped frames and thermal status 0.
 - **Pad 3:** met.
-- **POCO:** met — 4K/4:3/1080p 8-bit, 60 s at 1859 frames, 10-bit withheld by quirk
-  and the SPS Main/8-bit verdict.
+- **POCO:** met — 4K/4:3/1080p 8-bit, 60 s at 1859 frames, 10-bit withheld by
+  quirk and the SPS Main/8-bit verdict.
 
-## Phase 5.5 exit criteria
+### Phase 3 — deferred (closed)
+
+Recording core is complete. The remaining items are re-homed, not dropped:
+
+| Item | New phase | Reason |
+|---|---|---|
+| 60 fps evidence | 8.1 | Needs a device that advertises 60 at the selected size |
+| True 10-bit GL/encoder input | 4 | Driver-dependent colour/depth work |
+| Per-(size, fps) 10-bit verdict | 4 | Probe extension before 10-bit at 60 |
+| HDR10 / recommended profile | 4 | Colour-format work |
+| Declared transfer/colour-space menu | 4 | Ships with the depth work |
+| Headphone monitoring | 8.1 | Routing/feedback policy and hardware |
+| 24-bit / 96 kHz | 10 | Per-input capability; PCM16 ships |
+| AGC/limiter, per-input trim, audio metadata, multi-channel metering | 10 | Pro-audio depth |
+| Bluetooth SCO warning, USB/BT hot-plug | 8.1 | Reliability and recovery |
+| SD / USB-C SSD destination | 8.2 | Media workflow |
+| Gyro sidecar across pause | 5 | Gyro timeline work |
+
+### Phase 5.5 — core (met)
 
 - Modes are read per camera; no global mode list.
 - Invalid size/fps/bit-depth/AF configurations cannot reach Camera2.
@@ -98,13 +300,63 @@ Phase 5.5 ──────► Phase 8 quality (cross-device stress)
 - Dual-session switch: implemented and gated on a per-pair `dualSessionSwitch`
   verdict (ADR 0030); Pad 3 front↔back verified.
 
-## Next phase
+### Phase 5.5 — remaining (open)
 
-Phase 5.5 is complete for the current feature set. Phase 8 is in progress using
-[`quality-checklist.md`](quality-checklist.md): regression matrix, thermal and
-startup stability. Phase 9 release follows: signed APK and F-Droid packaging.
-Phase 5's hybrid AF has no Camera2 control and Phase 6 AI is optional; neither
-should delay shipping a stable build.
+- Focus and AE lock independent of each other, with the locked state visible.
+- A marked A→B focus pull runs in the requested time without overshoot.
+- A hidden logical lens survives a front→back→front round trip, or is kept
+  excluded with a verdict.
+- Logical handoff thresholds are calibrated per device.
+- Lens-role heuristics classify wide phones and cameras without physical size.
+
+### Phase 8.1 — correctness and reliability (open)
+
+- Every disabled control states its gate reason next to the control.
+- A storage-full take stops cleanly with a reason and leaves no corrupt clip.
+- A low-battery take stops cleanly before the system kills the process.
+- An incoming call or audio-focus loss does not corrupt the clip.
+- Backgrounding and returning restores a usable preview.
+- Rotation during preview and recording produces upright pixels.
+- USB microphone and Bluetooth headset plug/unplug recover without restart.
+- A 20-minute 1080p30 10-bit run keeps thermal status 0 and drops no frames.
+- A 30-minute soak produces no ANR, FATAL or Flutter error.
+- Visual colour/focus/stabilisation review is signed off by a human.
+- A third device completes the probe and a short recording matrix.
+
+### Phase 8.2 — media, storage and workflow (open)
+
+- Batch select/delete, rename and album work on a real clip set.
+- Scrubbing shows the exact frame; frame step moves one frame at a time.
+- A proxy is produced for sharing without touching the original.
+- Media listing and thumbnails run off the platform thread with no jank.
+- An SD card or USB-C SSD is selectable, records, and indexes in the library.
+- A take below the free-space threshold is refused with a reason.
+- Embedded gyro/metadata survives share and export.
+
+### Phase 9 — release (open)
+
+- Settings, About, Help and gesture help are complete.
+- The localisation decision is implemented.
+- README, screenshots and docs match the shipped rates, version and UI.
+- F-Droid listing is live.
+- The device matrix is published from evidence.
+
+## Decisions recorded
+
+| Decision | Choice | Date |
+|---|---|---|
+| Target audience | Phone filmmakers, pro rig/cinema and YouTube vloggers; keep the current balance, log deferred | 2026-12-01 |
+| NTSC rates | Add 23.976 / 29.97 / 59.94 with a timing pack (ADR 0048) | 2026-12-01 |
+| Recordable log | Look profiles only for 1.x; revisit after release | 2026-12-01 |
+| 1080 exact size | Prefer nominal `1920×1080` (and `1440×1080` open gate) | 2026-12-01 |
+| Camera tone map | Leave `COLOR_CORRECTION_MODE` and `TONEMAP_MODE` at the HAL default | 2026-12-01 |
+
+## Decisions open
+
+| Decision | Blocks | Recorded in |
+|---|---|---|
+| Photo mode in scope or not | Phase 5 | backlog, Phase 5 |
+| Localisation languages and scope | Phase 9 | backlog, Phase 9 |
 
 ## Change policy
 

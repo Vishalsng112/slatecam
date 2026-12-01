@@ -37,6 +37,9 @@ class ClipRecorder(private val context: Context) {
     private var running = false
 
     @Volatile
+    private var paused = false
+
+    @Volatile
     var lastError: String? = null
         private set
 
@@ -102,14 +105,26 @@ class ClipRecorder(private val context: Context) {
     private var pendingSps: ByteArray? = null
     private var pendingPps: ByteArray? = null
 
-    /** Audio PTS is normalised to the first audio buffer of this clip. */
+    /** Audio timing is derived from captured samples, not the read wall clock. */
     @Volatile
-    private var audioBaseUs = 0L
+    private var audioOriginNs = 0L
+
+    /** First encoded video frame in the camera clock; set by the bridge. */
+    @Volatile
+    private var videoOriginNs = 0L
+
+    private var audioFramesRead = 0L
+    private var audioSampleRate = AudioSpec.SAMPLE_RATE
+    private var audioChannels = AudioSpec.CHANNELS
+
+    /** True when camera timestamps come from `elapsedRealtimeNanos`. */
+    private var timerRealtime = false
 
     /** Clockwise playback rotation written to the MP4 container. */
     private var orientationHint = 0
 
     val isRecording: Boolean get() = running
+    val isPaused: Boolean get() = paused
 
     /**
      * CBR is only requested when this encoder advertises it; otherwise the
@@ -154,9 +169,12 @@ class ClipRecorder(private val context: Context) {
         orientationHint: Int = 0,
         audio: AudioConfig = AudioConfig(),
         constantBitrate: Boolean = false,
+        timerRealtime: Boolean = false,
+        encoderName: String? = null,
     ): Surface {
         check(!running) { "already recording" }
         lastError = null
+        paused = false
         audioStarted = false
         audioFormat = null
         audioInputKey = audio.inputKey
@@ -174,8 +192,11 @@ class ClipRecorder(private val context: Context) {
         pendingVps = null
         pendingSps = null
         pendingPps = null
-        audioBaseUs = 0L
+        audioOriginNs = 0L
+        videoOriginNs = 0L
+        audioFramesRead = 0L
         this.orientationHint = ((orientationHint % 360) + 360) % 360
+        this.timerRealtime = timerRealtime
         this.muxer = muxer
 
         val format = MediaFormat.createVideoFormat(
@@ -220,7 +241,11 @@ class ClipRecorder(private val context: Context) {
             }
         }
 
-        val video = MediaCodec.createEncoderByType(videoCodec.mimeType)
+        val video = if (encoderName != null) {
+            MediaCodec.createByCodecName(encoderName)
+        } else {
+            MediaCodec.createEncoderByType(videoCodec.mimeType)
+        }
         android.util.Log.i("SlateCam", "video encoder=${video.name} (${videoCodec.label})")
         video.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
         val inputSurface = video.createInputSurface()
@@ -232,7 +257,7 @@ class ClipRecorder(private val context: Context) {
         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
         ) {
-            runCatching { startAudio() }
+            runCatching { prepareAudio() }
                 .onFailure { lastError = "audio start failed: ${it.message}" }
         }
 
@@ -246,6 +271,7 @@ class ClipRecorder(private val context: Context) {
     fun stop(): Boolean {
         if (!running && drainThread == null) return false
         running = false
+        paused = false
         audioStarted = false
         audioSource = null
         audioFormat = null
@@ -275,7 +301,7 @@ class ClipRecorder(private val context: Context) {
         return finalized
     }
 
-    private fun startAudio() {
+    private fun prepareAudio() {
         // Negotiate the input first: the AAC encoder must be configured for the
         // rate/channel count the device actually accepted.
         val capture = AudioInputs.openCapture(context, audioInputKey)
@@ -293,7 +319,9 @@ class ClipRecorder(private val context: Context) {
             setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16_384)
         }
 
-        audioBaseUs = System.nanoTime() / 1_000
+        audioSampleRate = negotiated.sampleRate
+        audioChannels = negotiated.channels
+        audioFramesRead = 0L
 
         val encoder = runCatching {
             MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC).also {
@@ -305,9 +333,9 @@ class ClipRecorder(private val context: Context) {
             throw error
         }
         audioEncoder = encoder
-
-        record.startRecording()
         audioRecord = record
+        record.startRecording()
+        audioOriginNs = takeClockNs()
         audioSource = capture.source
         audioFormat = negotiated
         audioStarted = true
@@ -325,11 +353,91 @@ class ClipRecorder(private val context: Context) {
         audioLimiterEnabled = enabled
     }
 
+    /** Freezes the take without closing the encoder or the muxer. */
+    fun pause() {
+        if (running) paused = true
+    }
+
+    /** Continues the same take after [pause]. */
+    fun resume() {
+        paused = false
+    }
+
+    /**
+     * First encoded video frame, in the same clock as the camera timestamps.
+     * Audio reads are held until this is known, then the pre-roll before the
+     * frame is dropped so both tracks start together.
+     */
+    fun setVideoOrigin(timestampNs: Long) {
+        if (timestampNs > 0L) videoOriginNs = timestampNs
+    }
+
+    private fun takeClockNs(): Long =
+        if (timerRealtime) {
+            android.os.SystemClock.elapsedRealtimeNanos()
+        } else {
+            System.nanoTime()
+        }
+
     private fun audioLoop() {
         val encoder = audioEncoder ?: return
         val record = audioRecord ?: return
         val pcm = ByteArray(4096)
         var lastLevelMs = 0L
+        val bytesPerFrame = 2 * audioChannels
+        val pending = ArrayDeque<ByteArray>()
+        var pendingBytes = 0
+        val startedMs = android.os.SystemClock.elapsedRealtime()
+
+        fun queue(data: ByteArray, length: Int) {
+            var offset = 0
+            while (offset < length) {
+                val index = encoder.dequeueInputBuffer(10_000)
+                if (index < 0) {
+                    // Keep the timeline honest if the encoder is briefly full:
+                    // the frames are lost, not shifted earlier.
+                    audioFramesRead += (length - offset) / bytesPerFrame
+                    break
+                }
+                val input = encoder.getInputBuffer(index)
+                if (input == null) {
+                    audioFramesRead += (length - offset) / bytesPerFrame
+                    break
+                }
+                input.clear()
+                val size = minOf(input.remaining(), length - offset)
+                val frames = size / bytesPerFrame
+                val ptsUs = AudioTimeline.ptsUs(
+                    audioOriginNs,
+                    videoOriginNs,
+                    audioFramesRead,
+                    audioSampleRate,
+                )
+                val durationUs = (frames * 1_000_000L) / audioSampleRate
+                audioFramesRead += frames
+                if (ptsUs + durationUs <= 0L) {
+                    offset += size
+                    continue
+                }
+                input.put(data, offset, size)
+                encoder.queueInputBuffer(
+                    index,
+                    0,
+                    size,
+                    ptsUs.coerceAtLeast(0L),
+                    0,
+                )
+                offset += size
+            }
+        }
+
+        fun drainPending() {
+            while (pending.isNotEmpty()) {
+                val chunk = pending.removeFirst()
+                pendingBytes -= chunk.size
+                queue(chunk, chunk.size)
+            }
+        }
 
         try {
             while (running) {
@@ -339,6 +447,12 @@ class ClipRecorder(private val context: Context) {
                     break
                 }
                 if (read == 0) continue
+                if (paused) {
+                    // Keep the input drained without advancing the clip
+                    // timeline. The next resumed sample continues from the
+                    // last queued frame.
+                    continue
+                }
 
                 val level = AudioMeter.process(
                     pcm,
@@ -353,32 +467,40 @@ class ClipRecorder(private val context: Context) {
                     onAudioLevel?.invoke(level)
                 }
 
-                var offset = 0
-                while (offset < read) {
-                    val index = encoder.dequeueInputBuffer(10_000)
-                    if (index < 0) break
-                    val input = encoder.getInputBuffer(index) ?: break
-                    input.clear()
-                    val size = minOf(input.remaining(), read - offset)
-                    input.put(pcm, offset, size)
-                    encoder.queueInputBuffer(
-                        index,
-                        0,
-                        size,
-                        audioPresentationUs(),
-                        0,
-                    )
-                    offset += size
+                if (videoOriginNs == 0L) {
+                    // Hold the pre-roll as copies; the read buffer is reused.
+                    pending.addLast(pcm.copyOf(read))
+                    pendingBytes += read
+                    if (now - startedMs > 3_000L) {
+                        // No video frame arrived (attach failed); timestamp from
+                        // the audio origin rather than buffering forever.
+                        videoOriginNs = audioOriginNs
+                    }
+                    while (pendingBytes > MAX_PENDING_BYTES && pending.isNotEmpty()) {
+                        val dropped = pending.removeFirst()
+                        pendingBytes -= dropped.size
+                        audioFramesRead += dropped.size / bytesPerFrame
+                    }
+                    continue
                 }
+
+                drainPending()
+                queue(pcm, read)
             }
 
+            drainPending()
             val index = encoder.dequeueInputBuffer(10_000)
             if (index >= 0) {
                 encoder.queueInputBuffer(
                     index,
                     0,
                     0,
-                    audioPresentationUs(),
+                    AudioTimeline.ptsUs(
+                        audioOriginNs,
+                        videoOriginNs,
+                        audioFramesRead,
+                        audioSampleRate,
+                    ).coerceAtLeast(0L),
                     MediaCodec.BUFFER_FLAG_END_OF_STREAM,
                 )
             }
@@ -386,12 +508,6 @@ class ClipRecorder(private val context: Context) {
             lastError = "audio: ${t.message}"
             onAudioFailure?.invoke(lastError ?: "audio failed")
         }
-    }
-
-    private fun audioPresentationUs(): Long {
-        val base = audioBaseUs
-        if (base <= 0L) return 0L
-        return (System.nanoTime() / 1_000 - base).coerceAtLeast(0L)
     }
 
     private fun drainLoop() {
@@ -681,5 +797,6 @@ class ClipRecorder(private val context: Context) {
 
     private companion object {
         const val AUDIO_BITRATE = 256_000
+        const val MAX_PENDING_BYTES = 384_000
     }
 }

@@ -122,7 +122,7 @@ The source of truth stays `pigeon/slatecam.dart`.
   `shareDeviceReport`; state carries `deviceReportReady`, `deviceReportAtMs`
   and `deviceReportPromptDismissed`. The newest report is local setup; opt-in
   only controls archived history.
-- **Probe JSON:** schema 1.12.0, `docs/probe-schema.md`.
+- **Probe JSON:** schema 1.13.0, `docs/probe-schema.md`.
 - **Media API:** `listMediaClips`, `mediaStorageInfo`, `mediaClipThumbnail`,
   `deleteMediaClip`, `shareMediaClip` in `pigeon/slatecam.dart`; MediaStore
   ownership is in `:core:storage` (ADR 0026).

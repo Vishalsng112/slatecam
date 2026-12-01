@@ -239,6 +239,8 @@ class RecordingMode {
     required this.width,
     required this.height,
     required this.fps,
+    required this.fpsLabel,
+    required this.ntsc,
     required this.bitrate,
     required this.bitDepth,
     required this.codec,
@@ -262,6 +264,12 @@ class RecordingMode {
   int height;
 
   int fps;
+
+  /// Operator-facing rate label: 24, 23.976, 29.97, 59.94.
+  String fpsLabel;
+
+  /// True for the 1000/1001 NTSC family.
+  bool ntsc;
 
   /// Encoder bitrate in bits per second.
   int bitrate;
@@ -289,6 +297,8 @@ class RecordingMode {
       width,
       height,
       fps,
+      fpsLabel,
+      ntsc,
       bitrate,
       bitDepth,
       codec,
@@ -312,12 +322,14 @@ class RecordingMode {
       width: result[4]! as int,
       height: result[5]! as int,
       fps: result[6]! as int,
-      bitrate: result[7]! as int,
-      bitDepth: result[8]! as int,
-      codec: result[9]! as String,
-      transfer: result[10]! as String,
-      enabled: result[11]! as bool,
-      reason: result[12]! as String,
+      fpsLabel: result[7]! as String,
+      ntsc: result[8]! as bool,
+      bitrate: result[9]! as int,
+      bitDepth: result[10]! as int,
+      codec: result[11]! as String,
+      transfer: result[12]! as String,
+      enabled: result[13]! as bool,
+      reason: result[14]! as String,
     );
   }
 
@@ -337,6 +349,8 @@ class RecordingMode {
         _deepEquals(width, other.width) &&
         _deepEquals(height, other.height) &&
         _deepEquals(fps, other.fps) &&
+        _deepEquals(fpsLabel, other.fpsLabel) &&
+        _deepEquals(ntsc, other.ntsc) &&
         _deepEquals(bitrate, other.bitrate) &&
         _deepEquals(bitDepth, other.bitDepth) &&
         _deepEquals(codec, other.codec) &&
@@ -351,7 +365,7 @@ class RecordingMode {
 
   @override
   String toString() {
-    return 'RecordingMode(id: $id, label: $label, resolution: $resolution, aspect: $aspect, width: $width, height: $height, fps: $fps, bitrate: $bitrate, bitDepth: $bitDepth, codec: $codec, transfer: $transfer, enabled: $enabled, reason: $reason)';
+    return 'RecordingMode(id: $id, label: $label, resolution: $resolution, aspect: $aspect, width: $width, height: $height, fps: $fps, fpsLabel: $fpsLabel, ntsc: $ntsc, bitrate: $bitrate, bitDepth: $bitDepth, codec: $codec, transfer: $transfer, enabled: $enabled, reason: $reason)';
   }
 }
 
@@ -1014,6 +1028,7 @@ class CameraState {
     required this.hlgAvailable,
     required this.hlgReason,
     required this.isRecording,
+    required this.isRecordingPaused,
     required this.recordingSeconds,
     this.clipPath,
     this.recordingError,
@@ -1025,7 +1040,12 @@ class CameraState {
     required this.profileSettings,
     required this.creativeLut,
     required this.creativeLuts,
+    required this.lutImporting,
+    this.lutError,
     required this.zebra,
+    required this.zebraThreshold,
+    required this.levelSupported,
+    required this.levelVisible,
     required this.falseColor,
     required this.peaking,
     required this.peakingSensitivity,
@@ -1216,6 +1236,8 @@ class CameraState {
 
   bool isRecording;
 
+  bool isRecordingPaused;
+
   int recordingSeconds;
 
   String? clipPath;
@@ -1241,7 +1263,22 @@ class CameraState {
   /// LUTs available on this device, including `none`.
   List<String> creativeLuts;
 
+  /// True while a document picker/import is running.
+  bool lutImporting;
+
+  /// Import error, or null.
+  String? lutError;
+
   bool zebra;
+
+  /// Zebra exposure threshold, 0.0-1.0 luma (0.7 = 70 IRE).
+  double zebraThreshold;
+
+  /// True when the device has a rotation-vector or accelerometer sensor.
+  bool levelSupported;
+
+  /// True while the gravity level overlay is running.
+  bool levelVisible;
 
   bool falseColor;
 
@@ -1433,6 +1470,7 @@ class CameraState {
       hlgAvailable,
       hlgReason,
       isRecording,
+      isRecordingPaused,
       recordingSeconds,
       clipPath,
       recordingError,
@@ -1444,7 +1482,12 @@ class CameraState {
       profileSettings,
       creativeLut,
       creativeLuts,
+      lutImporting,
+      lutError,
       zebra,
+      zebraThreshold,
+      levelSupported,
+      levelVisible,
       falseColor,
       peaking,
       peakingSensitivity,
@@ -1563,74 +1606,80 @@ class CameraState {
       hlgAvailable: result[50]! as bool,
       hlgReason: result[51]! as String,
       isRecording: result[52]! as bool,
-      recordingSeconds: result[53]! as int,
-      clipPath: result[54] as String?,
-      recordingError: result[55] as String?,
-      shutterAngle: result[56]! as double,
-      frameRate: result[57]! as int,
-      gyroSampleCount: result[58]! as int,
-      profile: result[59]! as String,
-      pictureProfiles: (result[60]! as List<Object?>)
+      isRecordingPaused: result[53]! as bool,
+      recordingSeconds: result[54]! as int,
+      clipPath: result[55] as String?,
+      recordingError: result[56] as String?,
+      shutterAngle: result[57]! as double,
+      frameRate: result[58]! as int,
+      gyroSampleCount: result[59]! as int,
+      profile: result[60]! as String,
+      pictureProfiles: (result[61]! as List<Object?>)
           .cast<PictureProfileInfo>(),
-      profileSettings: result[61]! as ProfileSettings,
-      creativeLut: result[62]! as String,
-      creativeLuts: (result[63]! as List<Object?>).cast<String>(),
-      zebra: result[64]! as bool,
-      falseColor: result[65]! as bool,
-      peaking: result[66]! as bool,
-      peakingSensitivity: result[67]! as double,
-      peakingStrength: result[68]! as double,
-      edgeMode: result[69]! as String,
-      edgeModes: (result[70]! as List<Object?>).cast<String>(),
-      noiseReduction: result[71]! as String,
-      noiseReductionModes: (result[72]! as List<Object?>).cast<String>(),
-      hotPixelMode: result[73]! as String,
-      hotPixelModes: (result[74]! as List<Object?>).cast<String>(),
-      aberrationMode: result[75]! as String,
-      aberrationModes: (result[76]! as List<Object?>).cast<String>(),
-      distortionMode: result[77]! as String,
-      distortionModes: (result[78]! as List<Object?>).cast<String>(),
-      antibanding: result[79]! as String,
-      antibandingModes: (result[80]! as List<Object?>).cast<String>(),
-      shadingCorrection: result[81]! as bool,
-      shadingSupported: result[82]! as bool,
-      oisSupported: result[83]! as bool,
-      oisEnabled: result[84]! as bool,
-      eisSupported: result[85]! as bool,
-      eisEnabled: result[86]! as bool,
-      torchAvailable: result[87]! as bool,
-      torchEnabled: result[88]! as bool,
-      torchMode: result[89]! as String,
-      stabilizationMode: result[90]! as String,
-      stabilizationModes: (result[91]! as List<Object?>).cast<String>(),
-      exposureMode: result[92]! as String,
-      exposureModes: (result[93]! as List<Object?>).cast<String>(),
-      deviceKey: result[94]! as String,
-      deviceQuirks: (result[95]! as List<Object?>).cast<String>(),
-      deviceCalibrationActive: result[96]! as bool,
-      deviceCalibrationSource: result[97] as String?,
-      deviceDatabaseVersion: result[98]! as int,
-      deviceReportOptIn: result[99]! as bool,
-      deviceReportRunning: result[100]! as bool,
-      deviceReportReady: result[101]! as bool,
-      deviceReportAtMs: result[102] as int?,
-      deviceReportPromptDismissed: result[103]! as bool,
-      deviceReportPath: result[104] as String?,
-      deviceReportError: result[105] as String?,
-      audioInputs: (result[106]! as List<Object?>).cast<AudioInputOption>(),
-      audioInputKey: result[107]! as String,
-      audioGainDb: result[108]! as double,
-      audioLimiter: result[109]! as bool,
-      audioPermissionGranted: result[110]! as bool,
-      audioAvailable: result[111]! as bool,
-      audioError: result[112] as String?,
-      audioSource: result[113] as String?,
-      audioSampleRate: result[114]! as int,
-      audioChannels: result[115]! as int,
-      histogram: (result[116]! as List<Object?>).cast<int>(),
-      waveform: (result[117]! as List<Object?>).cast<int>(),
-      waveformColumns: result[118]! as int,
-      waveformBins: result[119]! as int,
+      profileSettings: result[62]! as ProfileSettings,
+      creativeLut: result[63]! as String,
+      creativeLuts: (result[64]! as List<Object?>).cast<String>(),
+      lutImporting: result[65]! as bool,
+      lutError: result[66] as String?,
+      zebra: result[67]! as bool,
+      zebraThreshold: result[68]! as double,
+      levelSupported: result[69]! as bool,
+      levelVisible: result[70]! as bool,
+      falseColor: result[71]! as bool,
+      peaking: result[72]! as bool,
+      peakingSensitivity: result[73]! as double,
+      peakingStrength: result[74]! as double,
+      edgeMode: result[75]! as String,
+      edgeModes: (result[76]! as List<Object?>).cast<String>(),
+      noiseReduction: result[77]! as String,
+      noiseReductionModes: (result[78]! as List<Object?>).cast<String>(),
+      hotPixelMode: result[79]! as String,
+      hotPixelModes: (result[80]! as List<Object?>).cast<String>(),
+      aberrationMode: result[81]! as String,
+      aberrationModes: (result[82]! as List<Object?>).cast<String>(),
+      distortionMode: result[83]! as String,
+      distortionModes: (result[84]! as List<Object?>).cast<String>(),
+      antibanding: result[85]! as String,
+      antibandingModes: (result[86]! as List<Object?>).cast<String>(),
+      shadingCorrection: result[87]! as bool,
+      shadingSupported: result[88]! as bool,
+      oisSupported: result[89]! as bool,
+      oisEnabled: result[90]! as bool,
+      eisSupported: result[91]! as bool,
+      eisEnabled: result[92]! as bool,
+      torchAvailable: result[93]! as bool,
+      torchEnabled: result[94]! as bool,
+      torchMode: result[95]! as String,
+      stabilizationMode: result[96]! as String,
+      stabilizationModes: (result[97]! as List<Object?>).cast<String>(),
+      exposureMode: result[98]! as String,
+      exposureModes: (result[99]! as List<Object?>).cast<String>(),
+      deviceKey: result[100]! as String,
+      deviceQuirks: (result[101]! as List<Object?>).cast<String>(),
+      deviceCalibrationActive: result[102]! as bool,
+      deviceCalibrationSource: result[103] as String?,
+      deviceDatabaseVersion: result[104]! as int,
+      deviceReportOptIn: result[105]! as bool,
+      deviceReportRunning: result[106]! as bool,
+      deviceReportReady: result[107]! as bool,
+      deviceReportAtMs: result[108] as int?,
+      deviceReportPromptDismissed: result[109]! as bool,
+      deviceReportPath: result[110] as String?,
+      deviceReportError: result[111] as String?,
+      audioInputs: (result[112]! as List<Object?>).cast<AudioInputOption>(),
+      audioInputKey: result[113]! as String,
+      audioGainDb: result[114]! as double,
+      audioLimiter: result[115]! as bool,
+      audioPermissionGranted: result[116]! as bool,
+      audioAvailable: result[117]! as bool,
+      audioError: result[118] as String?,
+      audioSource: result[119] as String?,
+      audioSampleRate: result[120]! as int,
+      audioChannels: result[121]! as int,
+      histogram: (result[122]! as List<Object?>).cast<int>(),
+      waveform: (result[123]! as List<Object?>).cast<int>(),
+      waveformColumns: result[124]! as int,
+      waveformBins: result[125]! as int,
     );
   }
 
@@ -1699,6 +1748,7 @@ class CameraState {
         _deepEquals(hlgAvailable, other.hlgAvailable) &&
         _deepEquals(hlgReason, other.hlgReason) &&
         _deepEquals(isRecording, other.isRecording) &&
+        _deepEquals(isRecordingPaused, other.isRecordingPaused) &&
         _deepEquals(recordingSeconds, other.recordingSeconds) &&
         _deepEquals(clipPath, other.clipPath) &&
         _deepEquals(recordingError, other.recordingError) &&
@@ -1710,7 +1760,12 @@ class CameraState {
         _deepEquals(profileSettings, other.profileSettings) &&
         _deepEquals(creativeLut, other.creativeLut) &&
         _deepEquals(creativeLuts, other.creativeLuts) &&
+        _deepEquals(lutImporting, other.lutImporting) &&
+        _deepEquals(lutError, other.lutError) &&
         _deepEquals(zebra, other.zebra) &&
+        _deepEquals(zebraThreshold, other.zebraThreshold) &&
+        _deepEquals(levelSupported, other.levelSupported) &&
+        _deepEquals(levelVisible, other.levelVisible) &&
         _deepEquals(falseColor, other.falseColor) &&
         _deepEquals(peaking, other.peaking) &&
         _deepEquals(peakingSensitivity, other.peakingSensitivity) &&
@@ -1777,12 +1832,69 @@ class CameraState {
 
   @override
   String toString() {
-    return 'CameraState(isOpen: $isOpen, error: $error, cameraId: $cameraId, activePhysicalCameraId: $activePhysicalCameraId, cameraIds: $cameraIds, cameraLabels: $cameraLabels, iso: $iso, isoMin: $isoMin, isoMax: $isoMax, shutterNs: $shutterNs, shutterMinNs: $shutterMinNs, shutterMaxNs: $shutterMaxNs, focusDiopters: $focusDiopters, focusMin: $focusMin, focusMax: $focusMax, focusShiftSpeed: $focusShiftSpeed, whiteBalanceMode: $whiteBalanceMode, whiteBalanceModes: $whiteBalanceModes, whiteBalanceKelvin: $whiteBalanceKelvin, whiteBalanceTint: $whiteBalanceTint, manualWhiteBalanceSupported: $manualWhiteBalanceSupported, autoExposure: $autoExposure, autoFocus: $autoFocus, autoFocusSupported: $autoFocusSupported, focusMode: $focusMode, focusModes: $focusModes, focusShiftSensitivity: $focusShiftSensitivity, focusTransitionSpeed: $focusTransitionSpeed, previewWidth: $previewWidth, previewHeight: $previewHeight, previewOutputWidth: $previewOutputWidth, previewOutputHeight: $previewOutputHeight, previewQuality: $previewQuality, previewRotationDegrees: $previewRotationDegrees, recordingOrientationHint: $recordingOrientationHint, previewQuarterTurns: $previewQuarterTurns, zoomRatio: $zoomRatio, zoomMin: $zoomMin, zoomMax: $zoomMax, lenses: $lenses, recordingMode: $recordingMode, recordingModes: $recordingModes, bitrateMode: $bitrateMode, bitrateTarget: $bitrateTarget, bitratePresets: $bitratePresets, lensSetMode: $lensSetMode, lensSetLenses: $lensSetLenses, shootProfiles: $shootProfiles, activeShootProfile: $activeShootProfile, tenBit: $tenBit, hlgAvailable: $hlgAvailable, hlgReason: $hlgReason, isRecording: $isRecording, recordingSeconds: $recordingSeconds, clipPath: $clipPath, recordingError: $recordingError, shutterAngle: $shutterAngle, frameRate: $frameRate, gyroSampleCount: $gyroSampleCount, profile: $profile, pictureProfiles: $pictureProfiles, profileSettings: $profileSettings, creativeLut: $creativeLut, creativeLuts: $creativeLuts, zebra: $zebra, falseColor: $falseColor, peaking: $peaking, peakingSensitivity: $peakingSensitivity, peakingStrength: $peakingStrength, edgeMode: $edgeMode, edgeModes: $edgeModes, noiseReduction: $noiseReduction, noiseReductionModes: $noiseReductionModes, hotPixelMode: $hotPixelMode, hotPixelModes: $hotPixelModes, aberrationMode: $aberrationMode, aberrationModes: $aberrationModes, distortionMode: $distortionMode, distortionModes: $distortionModes, antibanding: $antibanding, antibandingModes: $antibandingModes, shadingCorrection: $shadingCorrection, shadingSupported: $shadingSupported, oisSupported: $oisSupported, oisEnabled: $oisEnabled, eisSupported: $eisSupported, eisEnabled: $eisEnabled, torchAvailable: $torchAvailable, torchEnabled: $torchEnabled, torchMode: $torchMode, stabilizationMode: $stabilizationMode, stabilizationModes: $stabilizationModes, exposureMode: $exposureMode, exposureModes: $exposureModes, deviceKey: $deviceKey, deviceQuirks: $deviceQuirks, deviceCalibrationActive: $deviceCalibrationActive, deviceCalibrationSource: $deviceCalibrationSource, deviceDatabaseVersion: $deviceDatabaseVersion, deviceReportOptIn: $deviceReportOptIn, deviceReportRunning: $deviceReportRunning, deviceReportReady: $deviceReportReady, deviceReportAtMs: $deviceReportAtMs, deviceReportPromptDismissed: $deviceReportPromptDismissed, deviceReportPath: $deviceReportPath, deviceReportError: $deviceReportError, audioInputs: $audioInputs, audioInputKey: $audioInputKey, audioGainDb: $audioGainDb, audioLimiter: $audioLimiter, audioPermissionGranted: $audioPermissionGranted, audioAvailable: $audioAvailable, audioError: $audioError, audioSource: $audioSource, audioSampleRate: $audioSampleRate, audioChannels: $audioChannels, histogram: $histogram, waveform: $waveform, waveformColumns: $waveformColumns, waveformBins: $waveformBins)';
+    return 'CameraState(isOpen: $isOpen, error: $error, cameraId: $cameraId, activePhysicalCameraId: $activePhysicalCameraId, cameraIds: $cameraIds, cameraLabels: $cameraLabels, iso: $iso, isoMin: $isoMin, isoMax: $isoMax, shutterNs: $shutterNs, shutterMinNs: $shutterMinNs, shutterMaxNs: $shutterMaxNs, focusDiopters: $focusDiopters, focusMin: $focusMin, focusMax: $focusMax, focusShiftSpeed: $focusShiftSpeed, whiteBalanceMode: $whiteBalanceMode, whiteBalanceModes: $whiteBalanceModes, whiteBalanceKelvin: $whiteBalanceKelvin, whiteBalanceTint: $whiteBalanceTint, manualWhiteBalanceSupported: $manualWhiteBalanceSupported, autoExposure: $autoExposure, autoFocus: $autoFocus, autoFocusSupported: $autoFocusSupported, focusMode: $focusMode, focusModes: $focusModes, focusShiftSensitivity: $focusShiftSensitivity, focusTransitionSpeed: $focusTransitionSpeed, previewWidth: $previewWidth, previewHeight: $previewHeight, previewOutputWidth: $previewOutputWidth, previewOutputHeight: $previewOutputHeight, previewQuality: $previewQuality, previewRotationDegrees: $previewRotationDegrees, recordingOrientationHint: $recordingOrientationHint, previewQuarterTurns: $previewQuarterTurns, zoomRatio: $zoomRatio, zoomMin: $zoomMin, zoomMax: $zoomMax, lenses: $lenses, recordingMode: $recordingMode, recordingModes: $recordingModes, bitrateMode: $bitrateMode, bitrateTarget: $bitrateTarget, bitratePresets: $bitratePresets, lensSetMode: $lensSetMode, lensSetLenses: $lensSetLenses, shootProfiles: $shootProfiles, activeShootProfile: $activeShootProfile, tenBit: $tenBit, hlgAvailable: $hlgAvailable, hlgReason: $hlgReason, isRecording: $isRecording, isRecordingPaused: $isRecordingPaused, recordingSeconds: $recordingSeconds, clipPath: $clipPath, recordingError: $recordingError, shutterAngle: $shutterAngle, frameRate: $frameRate, gyroSampleCount: $gyroSampleCount, profile: $profile, pictureProfiles: $pictureProfiles, profileSettings: $profileSettings, creativeLut: $creativeLut, creativeLuts: $creativeLuts, lutImporting: $lutImporting, lutError: $lutError, zebra: $zebra, zebraThreshold: $zebraThreshold, levelSupported: $levelSupported, levelVisible: $levelVisible, falseColor: $falseColor, peaking: $peaking, peakingSensitivity: $peakingSensitivity, peakingStrength: $peakingStrength, edgeMode: $edgeMode, edgeModes: $edgeModes, noiseReduction: $noiseReduction, noiseReductionModes: $noiseReductionModes, hotPixelMode: $hotPixelMode, hotPixelModes: $hotPixelModes, aberrationMode: $aberrationMode, aberrationModes: $aberrationModes, distortionMode: $distortionMode, distortionModes: $distortionModes, antibanding: $antibanding, antibandingModes: $antibandingModes, shadingCorrection: $shadingCorrection, shadingSupported: $shadingSupported, oisSupported: $oisSupported, oisEnabled: $oisEnabled, eisSupported: $eisSupported, eisEnabled: $eisEnabled, torchAvailable: $torchAvailable, torchEnabled: $torchEnabled, torchMode: $torchMode, stabilizationMode: $stabilizationMode, stabilizationModes: $stabilizationModes, exposureMode: $exposureMode, exposureModes: $exposureModes, deviceKey: $deviceKey, deviceQuirks: $deviceQuirks, deviceCalibrationActive: $deviceCalibrationActive, deviceCalibrationSource: $deviceCalibrationSource, deviceDatabaseVersion: $deviceDatabaseVersion, deviceReportOptIn: $deviceReportOptIn, deviceReportRunning: $deviceReportRunning, deviceReportReady: $deviceReportReady, deviceReportAtMs: $deviceReportAtMs, deviceReportPromptDismissed: $deviceReportPromptDismissed, deviceReportPath: $deviceReportPath, deviceReportError: $deviceReportError, audioInputs: $audioInputs, audioInputKey: $audioInputKey, audioGainDb: $audioGainDb, audioLimiter: $audioLimiter, audioPermissionGranted: $audioPermissionGranted, audioAvailable: $audioAvailable, audioError: $audioError, audioSource: $audioSource, audioSampleRate: $audioSampleRate, audioChannels: $audioChannels, histogram: $histogram, waveform: $waveform, waveformColumns: $waveformColumns, waveformBins: $waveformBins)';
   }
 }
 
 /// High-frequency camera readouts. Pushed much more often than [CameraState];
 /// keep it small so the preview presentation thread is not blocked.
+/// Roll/pitch snapshot for the level overlay, pushed at ~30 Hz while visible.
+class LevelTelemetry {
+  LevelTelemetry({
+    required this.available,
+    required this.rollDegrees,
+    required this.pitchDegrees,
+  });
+
+  bool available;
+
+  /// Roll around the screen normal, in degrees. 0 is level.
+  double rollDegrees;
+
+  /// Pitch around the screen horizontal, in degrees.
+  double pitchDegrees;
+
+  List<Object?> _toList() {
+    return <Object?>[available, rollDegrees, pitchDegrees];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static LevelTelemetry decode(Object result) {
+    result as List<Object?>;
+    return LevelTelemetry(
+      available: result[0]! as bool,
+      rollDegrees: result[1]! as double,
+      pitchDegrees: result[2]! as double,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! LevelTelemetry || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(available, other.available) &&
+        _deepEquals(rollDegrees, other.rollDegrees) &&
+        _deepEquals(pitchDegrees, other.pitchDegrees);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'LevelTelemetry(available: $available, rollDegrees: $rollDegrees, pitchDegrees: $pitchDegrees)';
+  }
+}
+
 class CameraTelemetry {
   CameraTelemetry({
     required this.iso,
@@ -1794,6 +1906,7 @@ class CameraTelemetry {
     required this.whiteBalanceTint,
     required this.zoomRatio,
     required this.isRecording,
+    required this.isRecordingPaused,
     required this.recordingSeconds,
     this.clipPath,
     this.recordingError,
@@ -1832,6 +1945,8 @@ class CameraTelemetry {
   double zoomRatio;
 
   bool isRecording;
+
+  bool isRecordingPaused;
 
   int recordingSeconds;
 
@@ -1883,6 +1998,7 @@ class CameraTelemetry {
       whiteBalanceTint,
       zoomRatio,
       isRecording,
+      isRecordingPaused,
       recordingSeconds,
       clipPath,
       recordingError,
@@ -1921,25 +2037,26 @@ class CameraTelemetry {
       whiteBalanceTint: result[6]! as int,
       zoomRatio: result[7]! as double,
       isRecording: result[8]! as bool,
-      recordingSeconds: result[9]! as int,
-      clipPath: result[10] as String?,
-      recordingError: result[11] as String?,
-      frameRate: result[12]! as int,
-      gyroSampleCount: result[13]! as int,
-      exposureMode: result[14]! as String,
-      zebra: result[15]! as bool,
-      falseColor: result[16]! as bool,
-      peaking: result[17]! as bool,
-      peakingSensitivity: result[18]! as double,
-      peakingStrength: result[19]! as double,
-      tenBit: result[20]! as bool,
-      hlgAvailable: result[21]! as bool,
-      hlgReason: result[22]! as String,
-      activePhysicalCameraId: result[23] as String?,
-      histogram: (result[24]! as List<Object?>).cast<int>(),
-      waveform: (result[25]! as List<Object?>).cast<int>(),
-      waveformColumns: result[26]! as int,
-      waveformBins: result[27]! as int,
+      isRecordingPaused: result[9]! as bool,
+      recordingSeconds: result[10]! as int,
+      clipPath: result[11] as String?,
+      recordingError: result[12] as String?,
+      frameRate: result[13]! as int,
+      gyroSampleCount: result[14]! as int,
+      exposureMode: result[15]! as String,
+      zebra: result[16]! as bool,
+      falseColor: result[17]! as bool,
+      peaking: result[18]! as bool,
+      peakingSensitivity: result[19]! as double,
+      peakingStrength: result[20]! as double,
+      tenBit: result[21]! as bool,
+      hlgAvailable: result[22]! as bool,
+      hlgReason: result[23]! as String,
+      activePhysicalCameraId: result[24] as String?,
+      histogram: (result[25]! as List<Object?>).cast<int>(),
+      waveform: (result[26]! as List<Object?>).cast<int>(),
+      waveformColumns: result[27]! as int,
+      waveformBins: result[28]! as int,
     );
   }
 
@@ -1961,6 +2078,7 @@ class CameraTelemetry {
         _deepEquals(whiteBalanceTint, other.whiteBalanceTint) &&
         _deepEquals(zoomRatio, other.zoomRatio) &&
         _deepEquals(isRecording, other.isRecording) &&
+        _deepEquals(isRecordingPaused, other.isRecordingPaused) &&
         _deepEquals(recordingSeconds, other.recordingSeconds) &&
         _deepEquals(clipPath, other.clipPath) &&
         _deepEquals(recordingError, other.recordingError) &&
@@ -1988,7 +2106,7 @@ class CameraTelemetry {
 
   @override
   String toString() {
-    return 'CameraTelemetry(iso: $iso, shutterNs: $shutterNs, shutterAngle: $shutterAngle, focusDiopters: $focusDiopters, whiteBalanceMode: $whiteBalanceMode, whiteBalanceKelvin: $whiteBalanceKelvin, whiteBalanceTint: $whiteBalanceTint, zoomRatio: $zoomRatio, isRecording: $isRecording, recordingSeconds: $recordingSeconds, clipPath: $clipPath, recordingError: $recordingError, frameRate: $frameRate, gyroSampleCount: $gyroSampleCount, exposureMode: $exposureMode, zebra: $zebra, falseColor: $falseColor, peaking: $peaking, peakingSensitivity: $peakingSensitivity, peakingStrength: $peakingStrength, tenBit: $tenBit, hlgAvailable: $hlgAvailable, hlgReason: $hlgReason, activePhysicalCameraId: $activePhysicalCameraId, histogram: $histogram, waveform: $waveform, waveformColumns: $waveformColumns, waveformBins: $waveformBins)';
+    return 'CameraTelemetry(iso: $iso, shutterNs: $shutterNs, shutterAngle: $shutterAngle, focusDiopters: $focusDiopters, whiteBalanceMode: $whiteBalanceMode, whiteBalanceKelvin: $whiteBalanceKelvin, whiteBalanceTint: $whiteBalanceTint, zoomRatio: $zoomRatio, isRecording: $isRecording, isRecordingPaused: $isRecordingPaused, recordingSeconds: $recordingSeconds, clipPath: $clipPath, recordingError: $recordingError, frameRate: $frameRate, gyroSampleCount: $gyroSampleCount, exposureMode: $exposureMode, zebra: $zebra, falseColor: $falseColor, peaking: $peaking, peakingSensitivity: $peakingSensitivity, peakingStrength: $peakingStrength, tenBit: $tenBit, hlgAvailable: $hlgAvailable, hlgReason: $hlgReason, activePhysicalCameraId: $activePhysicalCameraId, histogram: $histogram, waveform: $waveform, waveformColumns: $waveformColumns, waveformBins: $waveformBins)';
   }
 }
 
@@ -2032,8 +2150,11 @@ class _PigeonCodec extends StandardMessageCodec {
     } else if (value is CameraState) {
       buffer.putUint8(139);
       writeValue(buffer, value.encode());
-    } else if (value is CameraTelemetry) {
+    } else if (value is LevelTelemetry) {
       buffer.putUint8(140);
+      writeValue(buffer, value.encode());
+    } else if (value is CameraTelemetry) {
+      buffer.putUint8(141);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -2066,6 +2187,8 @@ class _PigeonCodec extends StandardMessageCodec {
       case 139:
         return CameraState.decode(readValue(buffer)!);
       case 140:
+        return LevelTelemetry.decode(readValue(buffer)!);
+      case 141:
         return CameraTelemetry.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
@@ -2327,6 +2450,26 @@ class SlateCamHostApi {
   Future<void> setAnalysisOverlayVisible(bool visible) async {
     final pigeonVar_channelName =
         'dev.flutter.pigeon.slatecam.SlateCamHostApi.setAnalysisOverlayVisible$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[visible],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+  }
+
+  /// Runs the rotation sensor only while the level overlay is visible.
+  Future<void> setLevelOverlayVisible(bool visible) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.slatecam.SlateCamHostApi.setLevelOverlayVisible$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -2718,6 +2861,43 @@ class SlateCamHostApi {
     );
   }
 
+  /// Freezes the take without finalizing it. Video and audio stop advancing
+  /// while preview keeps running.
+  Future<void> pauseRecording() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.slatecam.SlateCamHostApi.pauseRecording$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+  }
+
+  /// Continues the same take after [pauseRecording].
+  Future<void> resumeRecording() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.slatecam.SlateCamHostApi.resumeRecording$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+  }
+
   Future<void> stopRecording() async {
     final pigeonVar_channelName =
         'dev.flutter.pigeon.slatecam.SlateCamHostApi.stopRecording$pigeonVar_messageChannelSuffix';
@@ -2902,6 +3082,44 @@ class SlateCamHostApi {
     );
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
       <Object?>[enabled],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+  }
+
+  /// Launches the system document picker for a `.cube` LUT.
+  Future<void> importLut() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.slatecam.SlateCamHostApi.importLut$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+  }
+
+  /// Zebra threshold as luma 0.0-1.0; clamped to 0.5-1.0.
+  Future<void> setZebraThreshold(double threshold) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.slatecam.SlateCamHostApi.setZebraThreshold$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[threshold],
     );
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
@@ -3449,6 +3667,9 @@ abstract class SlateCamFlutterApi {
   /// Audio meter snapshot, pushed at ~10 Hz.
   void onAudio(AudioTelemetry audio);
 
+  /// Level snapshot, pushed at ~30 Hz while the overlay is visible.
+  void onLevel(LevelTelemetry level);
+
   static void setUp(
     SlateCamFlutterApi? api, {
     BinaryMessenger? binaryMessenger,
@@ -3521,6 +3742,31 @@ abstract class SlateCamFlutterApi {
           final AudioTelemetry arg_audio = args[0]! as AudioTelemetry;
           try {
             api.onAudio(arg_audio);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.slatecam.SlateCamFlutterApi.onLevel$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final LevelTelemetry arg_level = args[0]! as LevelTelemetry;
+          try {
+            api.onLevel(arg_level);
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);

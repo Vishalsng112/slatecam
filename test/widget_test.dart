@@ -18,6 +18,9 @@ void main() {
 
   test('automation keys are namespaced and stable', () {
     expect(UiKeys.record, const ValueKey('capture.record'));
+    expect(UiKeys.pause, const ValueKey('capture.pause'));
+    expect(UiKeys.monitorSize, const ValueKey('capture.monitor.size'));
+    expect(UiKeys.monitorOpacity, const ValueKey('capture.monitor.opacity'));
     expect(UiKeys.controls, const ValueKey('capture.controls'));
     expect(UiKeys.lens('2'), const ValueKey('capture.lens.2'));
     expect(UiKeys.shootCard, const ValueKey('capture.shoot.card'));
@@ -36,6 +39,14 @@ void main() {
       UiKeys.chip('hot-pixel', 'fast'),
       const ValueKey('deck.chip.hot-pixel.fast'),
     );
+  });
+
+  testWidgets('false colour legend lists the shader bands', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: FalseColorLegend())),
+    );
+    expect(find.text('FALSE COLOUR · IRE'), findsOneWidget);
+    expect(find.text('75+'), findsOneWidget);
   });
 
   testWidgets('swipe up detector opens on a vertical upward drag only', (
