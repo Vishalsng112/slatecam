@@ -24,6 +24,20 @@ class _LockHost extends _FakeHost {
   Future<void> setFocusLock(bool locked) async => focusLock = locked;
 }
 
+class _LutHost extends _FakeHost {
+  String? monitorLut;
+
+  @override
+  Future<void> setMonitorLut(String lutId) async => monitorLut = lutId;
+}
+
+class _StorageHost extends _FakeHost {
+  String? destination;
+
+  @override
+  Future<void> setStorageDestination(String id) async => destination = id;
+}
+
 ControlDeck _deck({
   VoidCallback? onClose,
   CameraState? state,
@@ -115,6 +129,7 @@ void main() {
     expect(find.text('RECORDING MODE'), findsNothing);
     expect(find.text('Aspect ratio'), findsOneWidget);
     expect(find.text('Dynamic range'), findsOneWidget);
+    expect(find.text('Colour space BT.709 · limited range'), findsOneWidget);
     expect(find.text('Shutter speed'), findsOneWidget);
     expect(find.text('SHUTTER ANGLE'), findsOneWidget);
     expect(find.textContaining('Shutter limit'), findsOneWidget);
@@ -195,6 +210,7 @@ void main() {
         bitDepth: 8,
         codec: 'hevc',
         transfer: 'sdr',
+        colorSpace: 'bt709',
         enabled: true,
         reason: '',
       ),
@@ -212,6 +228,7 @@ void main() {
         bitDepth: 8,
         codec: 'hevc',
         transfer: 'sdr',
+        colorSpace: 'bt709',
         enabled: true,
         reason: '',
       ),
@@ -229,6 +246,7 @@ void main() {
         bitDepth: 8,
         codec: 'hevc',
         transfer: 'sdr',
+        colorSpace: 'bt709',
         enabled: true,
         reason: '',
       ),
@@ -256,19 +274,137 @@ void main() {
     expect(disabledNtsc.onSelected, isNull);
   });
 
+  testWidgets('recommended ten-bit profile is shown as an honest downgrade', (
+    tester,
+  ) async {
+    final state = cameraStateFixture();
+    state.tenBitRecommendedProfile = 'hdr10';
+    await _pumpDeck(tester, _deck(state: state));
+
+    expect(
+      find.text('Device recommends HDR10 · SlateCam records HLG10 or SDR'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('timelapse shows the interval and video-only note', (
+    tester,
+  ) async {
+    final state = cameraStateFixture();
+    state.timelapseIntervalMs = 2000;
+    await _pumpDeck(tester, _deck(state: state));
+
+    expect(
+      find.text('Timelapse records video only; audio is off.'),
+      findsOneWidget,
+    );
+    final chip = tester.widget<ChoiceChip>(
+      find.widgetWithText(ChoiceChip, '2s'),
+    );
+    expect(chip.selected, isTrue);
+  });
+
+  testWidgets('focus pull shows marked points and start control', (
+    tester,
+  ) async {
+    final state = cameraStateFixture();
+    state.focusMode = 'manual';
+    state.focusPullA = 1.0;
+    state.focusPullB = 4.0;
+    await _pumpDeck(tester, _deck(state: state));
+
+    expect(find.text('FOCUS PULL'), findsOneWidget);
+    expect(find.text('Start pull'), findsOneWidget);
+    expect(find.text('A 1.00 D'), findsOneWidget);
+    expect(find.text('B 4.00 D'), findsOneWidget);
+  });
+
+  testWidgets('blocked 10-bit states its gate reason', (tester) async {
+    final state = cameraStateFixture();
+    state.recordingMode = '1080p30-8-sdr-hevc';
+    final index = state.recordingModes.indexWhere(
+      (mode) => mode.id == '1080p30-10-sdr-hevc',
+    );
+    state.recordingModes[index].enabled = false;
+    state.recordingModes[index].reason = '10-bit path not verified';
+    final hlgIndex = state.recordingModes.indexWhere(
+      (mode) => mode.id == '1080p30-10-hlg-hevc',
+    );
+    state.recordingModes[hlgIndex].enabled = false;
+    state.recordingModes[hlgIndex].reason = '10-bit path not verified';
+    await _pumpDeck(tester, _deck(state: state));
+
+    expect(
+      find.text('10-bit unavailable · 10-bit path not verified'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('blocked HLG states the feature gate reason', (tester) async {
+    final state = cameraStateFixture();
+    state.hlgReason = 'HLG10 session failed';
+    final index = state.recordingModes.indexWhere(
+      (mode) => mode.id == '1080p30-10-hlg-hevc',
+    );
+    state.recordingModes[index].enabled = false;
+    state.recordingModes[index].reason = 'HLG10 session failed';
+    await _pumpDeck(tester, _deck(state: state));
+
+    expect(find.text('HLG unavailable · HLG10 session failed'), findsOneWidget);
+  });
+
+  testWidgets('unsupported stabilization states a reason', (tester) async {
+    final state = cameraStateFixture();
+    state.oisSupported = false;
+    state.stabilizationModes = const ['off', 'eis'];
+    await _pumpDeck(tester, _deck(state: state));
+
+    expect(find.text('OIS'), findsOneWidget);
+    expect(find.byTooltip('This lens does not advertise OIS'), findsOneWidget);
+  });
+
+  testWidgets('storage destination lists volumes and reports free space', (
+    tester,
+  ) async {
+    final host = _StorageHost();
+    final state = cameraStateFixture();
+    state.storageDestinations = [
+      StorageDestination(
+        id: 'external_primary',
+        label: 'Internal',
+        freeBytes: 200000000000,
+        totalBytes: 512000000000,
+        removable: false,
+      ),
+      StorageDestination(
+        id: 'usb-1',
+        label: 'USB drive',
+        freeBytes: 64000000000,
+        totalBytes: 128000000000,
+        removable: true,
+      ),
+    ];
+    await _pumpDeck(tester, _deck(state: state, host: host));
+
+    expect(find.text('Recording to Internal · 186 GB free'), findsOneWidget);
+    await tester.tap(find.text('USB drive'));
+    await tester.pump();
+    expect(host.destination, 'usb-1');
+  });
+
   testWidgets('creative LUTs list and import on a look profile', (
     tester,
   ) async {
     final state = cameraStateFixture();
     state.profile = 'slatelook';
-    state.creativeLuts = const ['none', 'lut:Warm'];
     state.creativeLut = 'lut:Warm';
+    state.luts = const ['none', 'lut:Warm'];
     await _pumpDeck(tester, _deck(state: state));
 
     expect(find.text('CREATIVE LUT'), findsOneWidget);
     expect(find.text('Import .cube'), findsOneWidget);
     final warm = tester.widget<ChoiceChip>(
-      find.widgetWithText(ChoiceChip, 'Warm'),
+      find.byKey(UiKeys.chip('creative-lut', 'lut:Warm')),
     );
     expect(warm.selected, isTrue);
     expect(warm.onSelected, isNotNull);
@@ -277,15 +413,39 @@ void main() {
   testWidgets('creative LUTs are disabled under Standard', (tester) async {
     final state = cameraStateFixture();
     state.profile = 'standard';
-    state.creativeLuts = const ['none', 'lut:Warm'];
+    state.luts = const ['none', 'lut:Warm'];
     state.creativeLut = 'none';
     await _pumpDeck(tester, _deck(state: state));
 
     final warm = tester.widget<ChoiceChip>(
-      find.widgetWithText(ChoiceChip, 'Warm'),
+      find.byKey(UiKeys.chip('creative-lut', 'lut:Warm')),
     );
     expect(warm.onSelected, isNull);
     expect(find.textContaining('Pick a look profile'), findsOneWidget);
+  });
+
+  testWidgets('monitor LUT stays available under Standard', (tester) async {
+    final host = _LutHost();
+    final state = cameraStateFixture();
+    state.profile = 'standard';
+    state.luts = const ['none', 'lut:Warm'];
+    state.creativeLut = 'none';
+    state.monitorLut = 'lut:Warm';
+    await _pumpDeck(tester, _deck(state: state, host: host));
+
+    final warm = tester.widget<ChoiceChip>(
+      find.byKey(UiKeys.chip('monitor-lut', 'lut:Warm')),
+    );
+    expect(warm.selected, isTrue);
+    expect(warm.onSelected, isNotNull);
+    expect(
+      find.text('Preview only. The recording keeps the creative LUT.'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(UiKeys.chip('monitor-lut', 'none')));
+    await tester.pump();
+    expect(host.monitorLut, 'none');
   });
 
   testWidgets('level toggle reflects the overlay and sensor support', (

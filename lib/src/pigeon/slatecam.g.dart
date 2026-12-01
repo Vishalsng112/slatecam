@@ -10,9 +10,9 @@ import 'package:flutter/services.dart';
 import 'package:meta/meta.dart' show immutable, protected, visibleForTesting;
 
 Object? _extractReplyValueOrThrow(
-  List<Object?>? replyList,
-  String channelName, {
-  required bool isNullValid,
+    List<Object?>? replyList,
+    String channelName, {
+    required bool isNullValid,
 }) {
   if (replyList == null) {
     throw PlatformException(
@@ -34,11 +34,8 @@ Object? _extractReplyValueOrThrow(
   return replyList.firstOrNull;
 }
 
-List<Object?> wrapResponse({
-  Object? result,
-  PlatformException? error,
-  bool empty = false,
-}) {
+
+List<Object?> wrapResponse({Object? result, PlatformException? error, bool empty = false}) {
   if (empty) {
     return <Object?>[];
   }
@@ -47,7 +44,6 @@ List<Object?> wrapResponse({
   }
   return <Object?>[error.code, error.message, error.details];
 }
-
 bool _deepEquals(Object? a, Object? b) {
   if (identical(a, b)) {
     return true;
@@ -60,9 +56,8 @@ bool _deepEquals(Object? a, Object? b) {
   }
   if (a is List && b is List) {
     return a.length == b.length &&
-        a.indexed.every(
-          ((int, dynamic) item) => _deepEquals(item.$2, b[item.$1]),
-        );
+        a.indexed
+            .every(((int, dynamic) item) => _deepEquals(item.$2, b[item.$1]));
   }
   if (a is Map && b is Map) {
     if (a.length != b.length) {
@@ -110,6 +105,7 @@ int _deepHash(Object? value) {
   }
   return value.hashCode;
 }
+
 
 class LensOption {
   LensOption({
@@ -165,8 +161,7 @@ class LensOption {
   }
 
   Object encode() {
-    return _toList();
-  }
+    return _toList();  }
 
   static LensOption decode(Object result) {
     result as List<Object?>;
@@ -194,17 +189,7 @@ class LensOption {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(id, other.id) &&
-        _deepEquals(label, other.label) &&
-        _deepEquals(role, other.role) &&
-        _deepEquals(facing, other.facing) &&
-        _deepEquals(zoomRatio, other.zoomRatio) &&
-        _deepEquals(focalLength35mm, other.focalLength35mm) &&
-        _deepEquals(openable, other.openable) &&
-        _deepEquals(exposed, other.exposed) &&
-        _deepEquals(logical, other.logical) &&
-        _deepEquals(stopRatio, other.stopRatio) &&
-        _deepEquals(physicalCameraId, other.physicalCameraId);
+    return _deepEquals(id, other.id) && _deepEquals(label, other.label) && _deepEquals(role, other.role) && _deepEquals(facing, other.facing) && _deepEquals(zoomRatio, other.zoomRatio) && _deepEquals(focalLength35mm, other.focalLength35mm) && _deepEquals(openable, other.openable) && _deepEquals(exposed, other.exposed) && _deepEquals(logical, other.logical) && _deepEquals(stopRatio, other.stopRatio) && _deepEquals(physicalCameraId, other.physicalCameraId);
   }
 
   @override
@@ -232,6 +217,7 @@ class RecordingMode {
     required this.bitDepth,
     required this.codec,
     required this.transfer,
+    required this.colorSpace,
     required this.enabled,
     required this.reason,
   });
@@ -262,6 +248,8 @@ class RecordingMode {
 
   String transfer;
 
+  String colorSpace;
+
   bool enabled;
 
   String reason;
@@ -281,14 +269,14 @@ class RecordingMode {
       bitDepth,
       codec,
       transfer,
+      colorSpace,
       enabled,
       reason,
     ];
   }
 
   Object encode() {
-    return _toList();
-  }
+    return _toList();  }
 
   static RecordingMode decode(Object result) {
     result as List<Object?>;
@@ -306,8 +294,9 @@ class RecordingMode {
       bitDepth: result[10]! as int,
       codec: result[11]! as String,
       transfer: result[12]! as String,
-      enabled: result[13]! as bool,
-      reason: result[14]! as String,
+      colorSpace: result[13]! as String,
+      enabled: result[14]! as bool,
+      reason: result[15]! as String,
     );
   }
 
@@ -320,21 +309,7 @@ class RecordingMode {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(id, other.id) &&
-        _deepEquals(label, other.label) &&
-        _deepEquals(resolution, other.resolution) &&
-        _deepEquals(aspect, other.aspect) &&
-        _deepEquals(width, other.width) &&
-        _deepEquals(height, other.height) &&
-        _deepEquals(fps, other.fps) &&
-        _deepEquals(fpsLabel, other.fpsLabel) &&
-        _deepEquals(ntsc, other.ntsc) &&
-        _deepEquals(bitrate, other.bitrate) &&
-        _deepEquals(bitDepth, other.bitDepth) &&
-        _deepEquals(codec, other.codec) &&
-        _deepEquals(transfer, other.transfer) &&
-        _deepEquals(enabled, other.enabled) &&
-        _deepEquals(reason, other.reason);
+    return _deepEquals(id, other.id) && _deepEquals(label, other.label) && _deepEquals(resolution, other.resolution) && _deepEquals(aspect, other.aspect) && _deepEquals(width, other.width) && _deepEquals(height, other.height) && _deepEquals(fps, other.fps) && _deepEquals(fpsLabel, other.fpsLabel) && _deepEquals(ntsc, other.ntsc) && _deepEquals(bitrate, other.bitrate) && _deepEquals(bitDepth, other.bitDepth) && _deepEquals(codec, other.codec) && _deepEquals(transfer, other.transfer) && _deepEquals(colorSpace, other.colorSpace) && _deepEquals(enabled, other.enabled) && _deepEquals(reason, other.reason);
   }
 
   @override
@@ -343,12 +318,16 @@ class RecordingMode {
 
   @override
   String toString() {
-    return 'RecordingMode(id: $id, label: $label, resolution: $resolution, aspect: $aspect, width: $width, height: $height, fps: $fps, fpsLabel: $fpsLabel, ntsc: $ntsc, bitrate: $bitrate, bitDepth: $bitDepth, codec: $codec, transfer: $transfer, enabled: $enabled, reason: $reason)';
+    return 'RecordingMode(id: $id, label: $label, resolution: $resolution, aspect: $aspect, width: $width, height: $height, fps: $fps, fpsLabel: $fpsLabel, ntsc: $ntsc, bitrate: $bitrate, bitDepth: $bitDepth, codec: $codec, transfer: $transfer, colorSpace: $colorSpace, enabled: $enabled, reason: $reason)';
   }
 }
 
 class ShootProfile {
-  ShootProfile({required this.id, required this.name, required this.lensCount});
+  ShootProfile({
+    required this.id,
+    required this.name,
+    required this.lensCount,
+  });
 
   String id;
 
@@ -357,12 +336,15 @@ class ShootProfile {
   int lensCount;
 
   List<Object?> _toList() {
-    return <Object?>[id, name, lensCount];
+    return <Object?>[
+      id,
+      name,
+      lensCount,
+    ];
   }
 
   Object encode() {
-    return _toList();
-  }
+    return _toList();  }
 
   static ShootProfile decode(Object result) {
     result as List<Object?>;
@@ -382,9 +364,7 @@ class ShootProfile {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(id, other.id) &&
-        _deepEquals(name, other.name) &&
-        _deepEquals(lensCount, other.lensCount);
+    return _deepEquals(id, other.id) && _deepEquals(name, other.name) && _deepEquals(lensCount, other.lensCount);
   }
 
   @override
@@ -417,12 +397,17 @@ class LensSetLens {
   bool selected;
 
   List<Object?> _toList() {
-    return <Object?>[id, label, facing, role, selected];
+    return <Object?>[
+      id,
+      label,
+      facing,
+      role,
+      selected,
+    ];
   }
 
   Object encode() {
-    return _toList();
-  }
+    return _toList();  }
 
   static LensSetLens decode(Object result) {
     result as List<Object?>;
@@ -444,11 +429,7 @@ class LensSetLens {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(id, other.id) &&
-        _deepEquals(label, other.label) &&
-        _deepEquals(facing, other.facing) &&
-        _deepEquals(role, other.role) &&
-        _deepEquals(selected, other.selected);
+    return _deepEquals(id, other.id) && _deepEquals(label, other.label) && _deepEquals(facing, other.facing) && _deepEquals(role, other.role) && _deepEquals(selected, other.selected);
   }
 
   @override
@@ -543,8 +524,7 @@ class ProfileSettings {
   }
 
   Object encode() {
-    return _toList();
-  }
+    return _toList();  }
 
   static ProfileSettings decode(Object result) {
     result as List<Object?>;
@@ -579,24 +559,7 @@ class ProfileSettings {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(blackLevel, other.blackLevel) &&
-        _deepEquals(gamma, other.gamma) &&
-        _deepEquals(blackGammaRange, other.blackGammaRange) &&
-        _deepEquals(blackGammaLevel, other.blackGammaLevel) &&
-        _deepEquals(kneeMode, other.kneeMode) &&
-        _deepEquals(kneeAutoMaxPoint, other.kneeAutoMaxPoint) &&
-        _deepEquals(kneeAutoSensitivity, other.kneeAutoSensitivity) &&
-        _deepEquals(kneePoint, other.kneePoint) &&
-        _deepEquals(kneeSlope, other.kneeSlope) &&
-        _deepEquals(colorMode, other.colorMode) &&
-        _deepEquals(saturation, other.saturation) &&
-        _deepEquals(colorPhase, other.colorPhase) &&
-        _deepEquals(colorDepthR, other.colorDepthR) &&
-        _deepEquals(colorDepthG, other.colorDepthG) &&
-        _deepEquals(colorDepthB, other.colorDepthB) &&
-        _deepEquals(colorDepthC, other.colorDepthC) &&
-        _deepEquals(colorDepthM, other.colorDepthM) &&
-        _deepEquals(colorDepthY, other.colorDepthY);
+    return _deepEquals(blackLevel, other.blackLevel) && _deepEquals(gamma, other.gamma) && _deepEquals(blackGammaRange, other.blackGammaRange) && _deepEquals(blackGammaLevel, other.blackGammaLevel) && _deepEquals(kneeMode, other.kneeMode) && _deepEquals(kneeAutoMaxPoint, other.kneeAutoMaxPoint) && _deepEquals(kneeAutoSensitivity, other.kneeAutoSensitivity) && _deepEquals(kneePoint, other.kneePoint) && _deepEquals(kneeSlope, other.kneeSlope) && _deepEquals(colorMode, other.colorMode) && _deepEquals(saturation, other.saturation) && _deepEquals(colorPhase, other.colorPhase) && _deepEquals(colorDepthR, other.colorDepthR) && _deepEquals(colorDepthG, other.colorDepthG) && _deepEquals(colorDepthB, other.colorDepthB) && _deepEquals(colorDepthC, other.colorDepthC) && _deepEquals(colorDepthM, other.colorDepthM) && _deepEquals(colorDepthY, other.colorDepthY);
   }
 
   @override
@@ -623,12 +586,15 @@ class PictureProfileInfo {
   bool builtIn;
 
   List<Object?> _toList() {
-    return <Object?>[id, name, builtIn];
+    return <Object?>[
+      id,
+      name,
+      builtIn,
+    ];
   }
 
   Object encode() {
-    return _toList();
-  }
+    return _toList();  }
 
   static PictureProfileInfo decode(Object result) {
     result as List<Object?>;
@@ -648,9 +614,7 @@ class PictureProfileInfo {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(id, other.id) &&
-        _deepEquals(name, other.name) &&
-        _deepEquals(builtIn, other.builtIn);
+    return _deepEquals(id, other.id) && _deepEquals(name, other.name) && _deepEquals(builtIn, other.builtIn);
   }
 
   @override
@@ -666,6 +630,7 @@ class PictureProfileInfo {
 class MediaClip {
   MediaClip({
     required this.id,
+    required this.volume,
     required this.name,
     required this.uri,
     required this.durationMs,
@@ -676,6 +641,8 @@ class MediaClip {
   });
 
   String id;
+
+  String volume;
 
   String name;
 
@@ -694,6 +661,7 @@ class MediaClip {
   List<Object?> _toList() {
     return <Object?>[
       id,
+      volume,
       name,
       uri,
       durationMs,
@@ -705,20 +673,20 @@ class MediaClip {
   }
 
   Object encode() {
-    return _toList();
-  }
+    return _toList();  }
 
   static MediaClip decode(Object result) {
     result as List<Object?>;
     return MediaClip(
       id: result[0]! as String,
-      name: result[1]! as String,
-      uri: result[2]! as String,
-      durationMs: result[3]! as int,
-      sizeBytes: result[4]! as int,
-      width: result[5]! as int,
-      height: result[6]! as int,
-      dateAddedMs: result[7]! as int,
+      volume: result[1]! as String,
+      name: result[2]! as String,
+      uri: result[3]! as String,
+      durationMs: result[4]! as int,
+      sizeBytes: result[5]! as int,
+      width: result[6]! as int,
+      height: result[7]! as int,
+      dateAddedMs: result[8]! as int,
     );
   }
 
@@ -731,14 +699,7 @@ class MediaClip {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(id, other.id) &&
-        _deepEquals(name, other.name) &&
-        _deepEquals(uri, other.uri) &&
-        _deepEquals(durationMs, other.durationMs) &&
-        _deepEquals(sizeBytes, other.sizeBytes) &&
-        _deepEquals(width, other.width) &&
-        _deepEquals(height, other.height) &&
-        _deepEquals(dateAddedMs, other.dateAddedMs);
+    return _deepEquals(id, other.id) && _deepEquals(volume, other.volume) && _deepEquals(name, other.name) && _deepEquals(uri, other.uri) && _deepEquals(durationMs, other.durationMs) && _deepEquals(sizeBytes, other.sizeBytes) && _deepEquals(width, other.width) && _deepEquals(height, other.height) && _deepEquals(dateAddedMs, other.dateAddedMs);
   }
 
   @override
@@ -747,24 +708,29 @@ class MediaClip {
 
   @override
   String toString() {
-    return 'MediaClip(id: $id, name: $name, uri: $uri, durationMs: $durationMs, sizeBytes: $sizeBytes, width: $width, height: $height, dateAddedMs: $dateAddedMs)';
+    return 'MediaClip(id: $id, volume: $volume, name: $name, uri: $uri, durationMs: $durationMs, sizeBytes: $sizeBytes, width: $width, height: $height, dateAddedMs: $dateAddedMs)';
   }
 }
 
 class MediaStorageInfo {
-  MediaStorageInfo({required this.freeBytes, required this.totalBytes});
+  MediaStorageInfo({
+    required this.freeBytes,
+    required this.totalBytes,
+  });
 
   int freeBytes;
 
   int totalBytes;
 
   List<Object?> _toList() {
-    return <Object?>[freeBytes, totalBytes];
+    return <Object?>[
+      freeBytes,
+      totalBytes,
+    ];
   }
 
   Object encode() {
-    return _toList();
-  }
+    return _toList();  }
 
   static MediaStorageInfo decode(Object result) {
     result as List<Object?>;
@@ -783,8 +749,7 @@ class MediaStorageInfo {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(freeBytes, other.freeBytes) &&
-        _deepEquals(totalBytes, other.totalBytes);
+    return _deepEquals(freeBytes, other.freeBytes) && _deepEquals(totalBytes, other.totalBytes);
   }
 
   @override
@@ -794,6 +759,71 @@ class MediaStorageInfo {
   @override
   String toString() {
     return 'MediaStorageInfo(freeBytes: $freeBytes, totalBytes: $totalBytes)';
+  }
+}
+
+class StorageDestination {
+  StorageDestination({
+    required this.id,
+    required this.label,
+    required this.freeBytes,
+    required this.totalBytes,
+    required this.removable,
+  });
+
+  String id;
+
+  String label;
+
+  int freeBytes;
+
+  int totalBytes;
+
+  bool removable;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      id,
+      label,
+      freeBytes,
+      totalBytes,
+      removable,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static StorageDestination decode(Object result) {
+    result as List<Object?>;
+    return StorageDestination(
+      id: result[0]! as String,
+      label: result[1]! as String,
+      freeBytes: result[2]! as int,
+      totalBytes: result[3]! as int,
+      removable: result[4]! as bool,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! StorageDestination || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(id, other.id) && _deepEquals(label, other.label) && _deepEquals(freeBytes, other.freeBytes) && _deepEquals(totalBytes, other.totalBytes) && _deepEquals(removable, other.removable);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'StorageDestination(id: $id, label: $label, freeBytes: $freeBytes, totalBytes: $totalBytes, removable: $removable)';
   }
 }
 
@@ -814,12 +844,16 @@ class AudioInputOption {
   String detail;
 
   List<Object?> _toList() {
-    return <Object?>[key, name, type, detail];
+    return <Object?>[
+      key,
+      name,
+      type,
+      detail,
+    ];
   }
 
   Object encode() {
-    return _toList();
-  }
+    return _toList();  }
 
   static AudioInputOption decode(Object result) {
     result as List<Object?>;
@@ -840,10 +874,7 @@ class AudioInputOption {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(key, other.key) &&
-        _deepEquals(name, other.name) &&
-        _deepEquals(type, other.type) &&
-        _deepEquals(detail, other.detail);
+    return _deepEquals(key, other.key) && _deepEquals(name, other.name) && _deepEquals(type, other.type) && _deepEquals(detail, other.detail);
   }
 
   @override
@@ -879,12 +910,18 @@ class AudioTelemetry {
   bool active;
 
   List<Object?> _toList() {
-    return <Object?>[peakDbL, peakDbR, rmsDbL, rmsDbR, clipped, active];
+    return <Object?>[
+      peakDbL,
+      peakDbR,
+      rmsDbL,
+      rmsDbR,
+      clipped,
+      active,
+    ];
   }
 
   Object encode() {
-    return _toList();
-  }
+    return _toList();  }
 
   static AudioTelemetry decode(Object result) {
     result as List<Object?>;
@@ -907,12 +944,7 @@ class AudioTelemetry {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(peakDbL, other.peakDbL) &&
-        _deepEquals(peakDbR, other.peakDbR) &&
-        _deepEquals(rmsDbL, other.rmsDbL) &&
-        _deepEquals(rmsDbR, other.rmsDbR) &&
-        _deepEquals(clipped, other.clipped) &&
-        _deepEquals(active, other.active);
+    return _deepEquals(peakDbL, other.peakDbL) && _deepEquals(peakDbR, other.peakDbR) && _deepEquals(rmsDbL, other.rmsDbL) && _deepEquals(rmsDbR, other.rmsDbR) && _deepEquals(clipped, other.clipped) && _deepEquals(active, other.active);
   }
 
   @override
@@ -955,6 +987,10 @@ class CameraState {
     required this.focusModes,
     required this.focusLocked,
     required this.focusLockAvailable,
+    this.focusPullA,
+    this.focusPullB,
+    required this.focusPullRunning,
+    required this.focusPullProgress,
     required this.aeLocked,
     required this.aeLockAvailable,
     required this.previewWidth,
@@ -971,6 +1007,8 @@ class CameraState {
     required this.lenses,
     required this.recordingMode,
     required this.recordingModes,
+    required this.storageDestination,
+    required this.storageDestinations,
     required this.bitrateMode,
     required this.bitrateTarget,
     required this.bitratePresets,
@@ -981,6 +1019,8 @@ class CameraState {
     required this.tenBit,
     required this.hlgAvailable,
     required this.hlgReason,
+    required this.tenBitRecommendedProfile,
+    required this.timelapseIntervalMs,
     required this.isRecording,
     required this.isRecordingPaused,
     required this.recordingSeconds,
@@ -993,7 +1033,8 @@ class CameraState {
     required this.pictureProfiles,
     required this.profileSettings,
     required this.creativeLut,
-    required this.creativeLuts,
+    required this.monitorLut,
+    required this.luts,
     required this.lutImporting,
     this.lutError,
     required this.zebra,
@@ -1113,6 +1154,14 @@ class CameraState {
 
   bool focusLockAvailable;
 
+  double? focusPullA;
+
+  double? focusPullB;
+
+  bool focusPullRunning;
+
+  double focusPullProgress;
+
   bool aeLocked;
 
   bool aeLockAvailable;
@@ -1145,6 +1194,10 @@ class CameraState {
 
   List<RecordingMode> recordingModes;
 
+  String storageDestination;
+
+  List<StorageDestination> storageDestinations;
+
   String bitrateMode;
 
   int bitrateTarget;
@@ -1164,6 +1217,10 @@ class CameraState {
   bool hlgAvailable;
 
   String hlgReason;
+
+  String tenBitRecommendedProfile;
+
+  int timelapseIntervalMs;
 
   bool isRecording;
 
@@ -1189,7 +1246,9 @@ class CameraState {
 
   String creativeLut;
 
-  List<String> creativeLuts;
+  String monitorLut;
+
+  List<String> luts;
 
   bool lutImporting;
 
@@ -1305,9 +1364,9 @@ class CameraState {
 
   int audioChannels;
 
-  List<int> histogram;
+  Uint8List histogram;
 
-  List<int> waveform;
+  Uint8List waveform;
 
   int waveformColumns;
 
@@ -1343,6 +1402,10 @@ class CameraState {
       focusModes,
       focusLocked,
       focusLockAvailable,
+      focusPullA,
+      focusPullB,
+      focusPullRunning,
+      focusPullProgress,
       aeLocked,
       aeLockAvailable,
       previewWidth,
@@ -1359,6 +1422,8 @@ class CameraState {
       lenses,
       recordingMode,
       recordingModes,
+      storageDestination,
+      storageDestinations,
       bitrateMode,
       bitrateTarget,
       bitratePresets,
@@ -1369,6 +1434,8 @@ class CameraState {
       tenBit,
       hlgAvailable,
       hlgReason,
+      tenBitRecommendedProfile,
+      timelapseIntervalMs,
       isRecording,
       isRecordingPaused,
       recordingSeconds,
@@ -1381,7 +1448,8 @@ class CameraState {
       pictureProfiles,
       profileSettings,
       creativeLut,
-      creativeLuts,
+      monitorLut,
+      luts,
       lutImporting,
       lutError,
       zebra,
@@ -1447,8 +1515,7 @@ class CameraState {
   }
 
   Object encode() {
-    return _toList();
-  }
+    return _toList();  }
 
   static CameraState decode(Object result) {
     result as List<Object?>;
@@ -1481,107 +1548,115 @@ class CameraState {
       focusModes: (result[25]! as List<Object?>).cast<String>(),
       focusLocked: result[26]! as bool,
       focusLockAvailable: result[27]! as bool,
-      aeLocked: result[28]! as bool,
-      aeLockAvailable: result[29]! as bool,
-      previewWidth: result[30]! as int,
-      previewHeight: result[31]! as int,
-      previewOutputWidth: result[32]! as int,
-      previewOutputHeight: result[33]! as int,
-      previewQuality: result[34]! as String,
-      previewRotationDegrees: result[35]! as int,
-      recordingOrientationHint: result[36]! as int,
-      previewQuarterTurns: result[37]! as int,
-      zoomRatio: result[38]! as double,
-      zoomMin: result[39]! as double,
-      zoomMax: result[40]! as double,
-      lenses: (result[41]! as List<Object?>).cast<LensOption>(),
-      recordingMode: result[42]! as String,
-      recordingModes: (result[43]! as List<Object?>).cast<RecordingMode>(),
-      bitrateMode: result[44]! as String,
-      bitrateTarget: result[45]! as int,
-      bitratePresets: (result[46]! as List<Object?>).cast<int>(),
-      lensSetMode: result[47]! as String,
-      lensSetLenses: (result[48]! as List<Object?>).cast<LensSetLens>(),
-      shootProfiles: (result[49]! as List<Object?>).cast<ShootProfile>(),
-      activeShootProfile: result[50]! as String,
-      tenBit: result[51]! as bool,
-      hlgAvailable: result[52]! as bool,
-      hlgReason: result[53]! as String,
-      isRecording: result[54]! as bool,
-      isRecordingPaused: result[55]! as bool,
-      recordingSeconds: result[56]! as int,
-      clipPath: result[57] as String?,
-      recordingError: result[58] as String?,
-      shutterAngle: result[59]! as double,
-      frameRate: result[60]! as int,
-      gyroSampleCount: result[61]! as int,
-      profile: result[62]! as String,
-      pictureProfiles: (result[63]! as List<Object?>)
-          .cast<PictureProfileInfo>(),
-      profileSettings: result[64]! as ProfileSettings,
-      creativeLut: result[65]! as String,
-      creativeLuts: (result[66]! as List<Object?>).cast<String>(),
-      lutImporting: result[67]! as bool,
-      lutError: result[68] as String?,
-      zebra: result[69]! as bool,
-      zebraThreshold: result[70]! as double,
-      levelSupported: result[71]! as bool,
-      levelVisible: result[72]! as bool,
-      falseColor: result[73]! as bool,
-      peaking: result[74]! as bool,
-      peakingSensitivity: result[75]! as double,
-      peakingStrength: result[76]! as double,
-      edgeMode: result[77]! as String,
-      edgeModes: (result[78]! as List<Object?>).cast<String>(),
-      noiseReduction: result[79]! as String,
-      noiseReductionModes: (result[80]! as List<Object?>).cast<String>(),
-      hotPixelMode: result[81]! as String,
-      hotPixelModes: (result[82]! as List<Object?>).cast<String>(),
-      aberrationMode: result[83]! as String,
-      aberrationModes: (result[84]! as List<Object?>).cast<String>(),
-      distortionMode: result[85]! as String,
-      distortionModes: (result[86]! as List<Object?>).cast<String>(),
-      antibanding: result[87]! as String,
-      antibandingModes: (result[88]! as List<Object?>).cast<String>(),
-      shadingCorrection: result[89]! as bool,
-      shadingSupported: result[90]! as bool,
-      oisSupported: result[91]! as bool,
-      oisEnabled: result[92]! as bool,
-      eisSupported: result[93]! as bool,
-      eisEnabled: result[94]! as bool,
-      torchAvailable: result[95]! as bool,
-      torchEnabled: result[96]! as bool,
-      torchMode: result[97]! as String,
-      stabilizationMode: result[98]! as String,
-      stabilizationModes: (result[99]! as List<Object?>).cast<String>(),
-      exposureMode: result[100]! as String,
-      exposureModes: (result[101]! as List<Object?>).cast<String>(),
-      deviceKey: result[102]! as String,
-      deviceQuirks: (result[103]! as List<Object?>).cast<String>(),
-      deviceCalibrationActive: result[104]! as bool,
-      deviceCalibrationSource: result[105] as String?,
-      deviceDatabaseVersion: result[106]! as int,
-      deviceReportOptIn: result[107]! as bool,
-      deviceReportRunning: result[108]! as bool,
-      deviceReportReady: result[109]! as bool,
-      deviceReportAtMs: result[110] as int?,
-      deviceReportPromptDismissed: result[111]! as bool,
-      deviceReportPath: result[112] as String?,
-      deviceReportError: result[113] as String?,
-      audioInputs: (result[114]! as List<Object?>).cast<AudioInputOption>(),
-      audioInputKey: result[115]! as String,
-      audioGainDb: result[116]! as double,
-      audioLimiter: result[117]! as bool,
-      audioPermissionGranted: result[118]! as bool,
-      audioAvailable: result[119]! as bool,
-      audioError: result[120] as String?,
-      audioSource: result[121] as String?,
-      audioSampleRate: result[122]! as int,
-      audioChannels: result[123]! as int,
-      histogram: (result[124]! as List<Object?>).cast<int>(),
-      waveform: (result[125]! as List<Object?>).cast<int>(),
-      waveformColumns: result[126]! as int,
-      waveformBins: result[127]! as int,
+      focusPullA: result[28] as double?,
+      focusPullB: result[29] as double?,
+      focusPullRunning: result[30]! as bool,
+      focusPullProgress: result[31]! as double,
+      aeLocked: result[32]! as bool,
+      aeLockAvailable: result[33]! as bool,
+      previewWidth: result[34]! as int,
+      previewHeight: result[35]! as int,
+      previewOutputWidth: result[36]! as int,
+      previewOutputHeight: result[37]! as int,
+      previewQuality: result[38]! as String,
+      previewRotationDegrees: result[39]! as int,
+      recordingOrientationHint: result[40]! as int,
+      previewQuarterTurns: result[41]! as int,
+      zoomRatio: result[42]! as double,
+      zoomMin: result[43]! as double,
+      zoomMax: result[44]! as double,
+      lenses: (result[45]! as List<Object?>).cast<LensOption>(),
+      recordingMode: result[46]! as String,
+      recordingModes: (result[47]! as List<Object?>).cast<RecordingMode>(),
+      storageDestination: result[48]! as String,
+      storageDestinations: (result[49]! as List<Object?>).cast<StorageDestination>(),
+      bitrateMode: result[50]! as String,
+      bitrateTarget: result[51]! as int,
+      bitratePresets: (result[52]! as List<Object?>).cast<int>(),
+      lensSetMode: result[53]! as String,
+      lensSetLenses: (result[54]! as List<Object?>).cast<LensSetLens>(),
+      shootProfiles: (result[55]! as List<Object?>).cast<ShootProfile>(),
+      activeShootProfile: result[56]! as String,
+      tenBit: result[57]! as bool,
+      hlgAvailable: result[58]! as bool,
+      hlgReason: result[59]! as String,
+      tenBitRecommendedProfile: result[60]! as String,
+      timelapseIntervalMs: result[61]! as int,
+      isRecording: result[62]! as bool,
+      isRecordingPaused: result[63]! as bool,
+      recordingSeconds: result[64]! as int,
+      clipPath: result[65] as String?,
+      recordingError: result[66] as String?,
+      shutterAngle: result[67]! as double,
+      frameRate: result[68]! as int,
+      gyroSampleCount: result[69]! as int,
+      profile: result[70]! as String,
+      pictureProfiles: (result[71]! as List<Object?>).cast<PictureProfileInfo>(),
+      profileSettings: result[72]! as ProfileSettings,
+      creativeLut: result[73]! as String,
+      monitorLut: result[74]! as String,
+      luts: (result[75]! as List<Object?>).cast<String>(),
+      lutImporting: result[76]! as bool,
+      lutError: result[77] as String?,
+      zebra: result[78]! as bool,
+      zebraThreshold: result[79]! as double,
+      levelSupported: result[80]! as bool,
+      levelVisible: result[81]! as bool,
+      falseColor: result[82]! as bool,
+      peaking: result[83]! as bool,
+      peakingSensitivity: result[84]! as double,
+      peakingStrength: result[85]! as double,
+      edgeMode: result[86]! as String,
+      edgeModes: (result[87]! as List<Object?>).cast<String>(),
+      noiseReduction: result[88]! as String,
+      noiseReductionModes: (result[89]! as List<Object?>).cast<String>(),
+      hotPixelMode: result[90]! as String,
+      hotPixelModes: (result[91]! as List<Object?>).cast<String>(),
+      aberrationMode: result[92]! as String,
+      aberrationModes: (result[93]! as List<Object?>).cast<String>(),
+      distortionMode: result[94]! as String,
+      distortionModes: (result[95]! as List<Object?>).cast<String>(),
+      antibanding: result[96]! as String,
+      antibandingModes: (result[97]! as List<Object?>).cast<String>(),
+      shadingCorrection: result[98]! as bool,
+      shadingSupported: result[99]! as bool,
+      oisSupported: result[100]! as bool,
+      oisEnabled: result[101]! as bool,
+      eisSupported: result[102]! as bool,
+      eisEnabled: result[103]! as bool,
+      torchAvailable: result[104]! as bool,
+      torchEnabled: result[105]! as bool,
+      torchMode: result[106]! as String,
+      stabilizationMode: result[107]! as String,
+      stabilizationModes: (result[108]! as List<Object?>).cast<String>(),
+      exposureMode: result[109]! as String,
+      exposureModes: (result[110]! as List<Object?>).cast<String>(),
+      deviceKey: result[111]! as String,
+      deviceQuirks: (result[112]! as List<Object?>).cast<String>(),
+      deviceCalibrationActive: result[113]! as bool,
+      deviceCalibrationSource: result[114] as String?,
+      deviceDatabaseVersion: result[115]! as int,
+      deviceReportOptIn: result[116]! as bool,
+      deviceReportRunning: result[117]! as bool,
+      deviceReportReady: result[118]! as bool,
+      deviceReportAtMs: result[119] as int?,
+      deviceReportPromptDismissed: result[120]! as bool,
+      deviceReportPath: result[121] as String?,
+      deviceReportError: result[122] as String?,
+      audioInputs: (result[123]! as List<Object?>).cast<AudioInputOption>(),
+      audioInputKey: result[124]! as String,
+      audioGainDb: result[125]! as double,
+      audioLimiter: result[126]! as bool,
+      audioPermissionGranted: result[127]! as bool,
+      audioAvailable: result[128]! as bool,
+      audioError: result[129] as String?,
+      audioSource: result[130] as String?,
+      audioSampleRate: result[131]! as int,
+      audioChannels: result[132]! as int,
+      histogram: result[133]! as Uint8List,
+      waveform: result[134]! as Uint8List,
+      waveformColumns: result[135]! as int,
+      waveformBins: result[136]! as int,
     );
   }
 
@@ -1594,140 +1669,7 @@ class CameraState {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(isOpen, other.isOpen) &&
-        _deepEquals(error, other.error) &&
-        _deepEquals(cameraId, other.cameraId) &&
-        _deepEquals(activePhysicalCameraId, other.activePhysicalCameraId) &&
-        _deepEquals(cameraIds, other.cameraIds) &&
-        _deepEquals(cameraLabels, other.cameraLabels) &&
-        _deepEquals(iso, other.iso) &&
-        _deepEquals(isoMin, other.isoMin) &&
-        _deepEquals(isoMax, other.isoMax) &&
-        _deepEquals(shutterNs, other.shutterNs) &&
-        _deepEquals(shutterMinNs, other.shutterMinNs) &&
-        _deepEquals(shutterMaxNs, other.shutterMaxNs) &&
-        _deepEquals(focusDiopters, other.focusDiopters) &&
-        _deepEquals(focusMin, other.focusMin) &&
-        _deepEquals(focusMax, other.focusMax) &&
-        _deepEquals(focusShiftSpeed, other.focusShiftSpeed) &&
-        _deepEquals(whiteBalanceMode, other.whiteBalanceMode) &&
-        _deepEquals(whiteBalanceModes, other.whiteBalanceModes) &&
-        _deepEquals(whiteBalanceKelvin, other.whiteBalanceKelvin) &&
-        _deepEquals(whiteBalanceTint, other.whiteBalanceTint) &&
-        _deepEquals(
-          manualWhiteBalanceSupported,
-          other.manualWhiteBalanceSupported,
-        ) &&
-        _deepEquals(autoExposure, other.autoExposure) &&
-        _deepEquals(autoFocus, other.autoFocus) &&
-        _deepEquals(autoFocusSupported, other.autoFocusSupported) &&
-        _deepEquals(focusMode, other.focusMode) &&
-        _deepEquals(focusModes, other.focusModes) &&
-        _deepEquals(focusLocked, other.focusLocked) &&
-        _deepEquals(focusLockAvailable, other.focusLockAvailable) &&
-        _deepEquals(aeLocked, other.aeLocked) &&
-        _deepEquals(aeLockAvailable, other.aeLockAvailable) &&
-        _deepEquals(previewWidth, other.previewWidth) &&
-        _deepEquals(previewHeight, other.previewHeight) &&
-        _deepEquals(previewOutputWidth, other.previewOutputWidth) &&
-        _deepEquals(previewOutputHeight, other.previewOutputHeight) &&
-        _deepEquals(previewQuality, other.previewQuality) &&
-        _deepEquals(previewRotationDegrees, other.previewRotationDegrees) &&
-        _deepEquals(recordingOrientationHint, other.recordingOrientationHint) &&
-        _deepEquals(previewQuarterTurns, other.previewQuarterTurns) &&
-        _deepEquals(zoomRatio, other.zoomRatio) &&
-        _deepEquals(zoomMin, other.zoomMin) &&
-        _deepEquals(zoomMax, other.zoomMax) &&
-        _deepEquals(lenses, other.lenses) &&
-        _deepEquals(recordingMode, other.recordingMode) &&
-        _deepEquals(recordingModes, other.recordingModes) &&
-        _deepEquals(bitrateMode, other.bitrateMode) &&
-        _deepEquals(bitrateTarget, other.bitrateTarget) &&
-        _deepEquals(bitratePresets, other.bitratePresets) &&
-        _deepEquals(lensSetMode, other.lensSetMode) &&
-        _deepEquals(lensSetLenses, other.lensSetLenses) &&
-        _deepEquals(shootProfiles, other.shootProfiles) &&
-        _deepEquals(activeShootProfile, other.activeShootProfile) &&
-        _deepEquals(tenBit, other.tenBit) &&
-        _deepEquals(hlgAvailable, other.hlgAvailable) &&
-        _deepEquals(hlgReason, other.hlgReason) &&
-        _deepEquals(isRecording, other.isRecording) &&
-        _deepEquals(isRecordingPaused, other.isRecordingPaused) &&
-        _deepEquals(recordingSeconds, other.recordingSeconds) &&
-        _deepEquals(clipPath, other.clipPath) &&
-        _deepEquals(recordingError, other.recordingError) &&
-        _deepEquals(shutterAngle, other.shutterAngle) &&
-        _deepEquals(frameRate, other.frameRate) &&
-        _deepEquals(gyroSampleCount, other.gyroSampleCount) &&
-        _deepEquals(profile, other.profile) &&
-        _deepEquals(pictureProfiles, other.pictureProfiles) &&
-        _deepEquals(profileSettings, other.profileSettings) &&
-        _deepEquals(creativeLut, other.creativeLut) &&
-        _deepEquals(creativeLuts, other.creativeLuts) &&
-        _deepEquals(lutImporting, other.lutImporting) &&
-        _deepEquals(lutError, other.lutError) &&
-        _deepEquals(zebra, other.zebra) &&
-        _deepEquals(zebraThreshold, other.zebraThreshold) &&
-        _deepEquals(levelSupported, other.levelSupported) &&
-        _deepEquals(levelVisible, other.levelVisible) &&
-        _deepEquals(falseColor, other.falseColor) &&
-        _deepEquals(peaking, other.peaking) &&
-        _deepEquals(peakingSensitivity, other.peakingSensitivity) &&
-        _deepEquals(peakingStrength, other.peakingStrength) &&
-        _deepEquals(edgeMode, other.edgeMode) &&
-        _deepEquals(edgeModes, other.edgeModes) &&
-        _deepEquals(noiseReduction, other.noiseReduction) &&
-        _deepEquals(noiseReductionModes, other.noiseReductionModes) &&
-        _deepEquals(hotPixelMode, other.hotPixelMode) &&
-        _deepEquals(hotPixelModes, other.hotPixelModes) &&
-        _deepEquals(aberrationMode, other.aberrationMode) &&
-        _deepEquals(aberrationModes, other.aberrationModes) &&
-        _deepEquals(distortionMode, other.distortionMode) &&
-        _deepEquals(distortionModes, other.distortionModes) &&
-        _deepEquals(antibanding, other.antibanding) &&
-        _deepEquals(antibandingModes, other.antibandingModes) &&
-        _deepEquals(shadingCorrection, other.shadingCorrection) &&
-        _deepEquals(shadingSupported, other.shadingSupported) &&
-        _deepEquals(oisSupported, other.oisSupported) &&
-        _deepEquals(oisEnabled, other.oisEnabled) &&
-        _deepEquals(eisSupported, other.eisSupported) &&
-        _deepEquals(eisEnabled, other.eisEnabled) &&
-        _deepEquals(torchAvailable, other.torchAvailable) &&
-        _deepEquals(torchEnabled, other.torchEnabled) &&
-        _deepEquals(torchMode, other.torchMode) &&
-        _deepEquals(stabilizationMode, other.stabilizationMode) &&
-        _deepEquals(stabilizationModes, other.stabilizationModes) &&
-        _deepEquals(exposureMode, other.exposureMode) &&
-        _deepEquals(exposureModes, other.exposureModes) &&
-        _deepEquals(deviceKey, other.deviceKey) &&
-        _deepEquals(deviceQuirks, other.deviceQuirks) &&
-        _deepEquals(deviceCalibrationActive, other.deviceCalibrationActive) &&
-        _deepEquals(deviceCalibrationSource, other.deviceCalibrationSource) &&
-        _deepEquals(deviceDatabaseVersion, other.deviceDatabaseVersion) &&
-        _deepEquals(deviceReportOptIn, other.deviceReportOptIn) &&
-        _deepEquals(deviceReportRunning, other.deviceReportRunning) &&
-        _deepEquals(deviceReportReady, other.deviceReportReady) &&
-        _deepEquals(deviceReportAtMs, other.deviceReportAtMs) &&
-        _deepEquals(
-          deviceReportPromptDismissed,
-          other.deviceReportPromptDismissed,
-        ) &&
-        _deepEquals(deviceReportPath, other.deviceReportPath) &&
-        _deepEquals(deviceReportError, other.deviceReportError) &&
-        _deepEquals(audioInputs, other.audioInputs) &&
-        _deepEquals(audioInputKey, other.audioInputKey) &&
-        _deepEquals(audioGainDb, other.audioGainDb) &&
-        _deepEquals(audioLimiter, other.audioLimiter) &&
-        _deepEquals(audioPermissionGranted, other.audioPermissionGranted) &&
-        _deepEquals(audioAvailable, other.audioAvailable) &&
-        _deepEquals(audioError, other.audioError) &&
-        _deepEquals(audioSource, other.audioSource) &&
-        _deepEquals(audioSampleRate, other.audioSampleRate) &&
-        _deepEquals(audioChannels, other.audioChannels) &&
-        _deepEquals(histogram, other.histogram) &&
-        _deepEquals(waveform, other.waveform) &&
-        _deepEquals(waveformColumns, other.waveformColumns) &&
-        _deepEquals(waveformBins, other.waveformBins);
+    return _deepEquals(isOpen, other.isOpen) && _deepEquals(error, other.error) && _deepEquals(cameraId, other.cameraId) && _deepEquals(activePhysicalCameraId, other.activePhysicalCameraId) && _deepEquals(cameraIds, other.cameraIds) && _deepEquals(cameraLabels, other.cameraLabels) && _deepEquals(iso, other.iso) && _deepEquals(isoMin, other.isoMin) && _deepEquals(isoMax, other.isoMax) && _deepEquals(shutterNs, other.shutterNs) && _deepEquals(shutterMinNs, other.shutterMinNs) && _deepEquals(shutterMaxNs, other.shutterMaxNs) && _deepEquals(focusDiopters, other.focusDiopters) && _deepEquals(focusMin, other.focusMin) && _deepEquals(focusMax, other.focusMax) && _deepEquals(focusShiftSpeed, other.focusShiftSpeed) && _deepEquals(whiteBalanceMode, other.whiteBalanceMode) && _deepEquals(whiteBalanceModes, other.whiteBalanceModes) && _deepEquals(whiteBalanceKelvin, other.whiteBalanceKelvin) && _deepEquals(whiteBalanceTint, other.whiteBalanceTint) && _deepEquals(manualWhiteBalanceSupported, other.manualWhiteBalanceSupported) && _deepEquals(autoExposure, other.autoExposure) && _deepEquals(autoFocus, other.autoFocus) && _deepEquals(autoFocusSupported, other.autoFocusSupported) && _deepEquals(focusMode, other.focusMode) && _deepEquals(focusModes, other.focusModes) && _deepEquals(focusLocked, other.focusLocked) && _deepEquals(focusLockAvailable, other.focusLockAvailable) && _deepEquals(focusPullA, other.focusPullA) && _deepEquals(focusPullB, other.focusPullB) && _deepEquals(focusPullRunning, other.focusPullRunning) && _deepEquals(focusPullProgress, other.focusPullProgress) && _deepEquals(aeLocked, other.aeLocked) && _deepEquals(aeLockAvailable, other.aeLockAvailable) && _deepEquals(previewWidth, other.previewWidth) && _deepEquals(previewHeight, other.previewHeight) && _deepEquals(previewOutputWidth, other.previewOutputWidth) && _deepEquals(previewOutputHeight, other.previewOutputHeight) && _deepEquals(previewQuality, other.previewQuality) && _deepEquals(previewRotationDegrees, other.previewRotationDegrees) && _deepEquals(recordingOrientationHint, other.recordingOrientationHint) && _deepEquals(previewQuarterTurns, other.previewQuarterTurns) && _deepEquals(zoomRatio, other.zoomRatio) && _deepEquals(zoomMin, other.zoomMin) && _deepEquals(zoomMax, other.zoomMax) && _deepEquals(lenses, other.lenses) && _deepEquals(recordingMode, other.recordingMode) && _deepEquals(recordingModes, other.recordingModes) && _deepEquals(storageDestination, other.storageDestination) && _deepEquals(storageDestinations, other.storageDestinations) && _deepEquals(bitrateMode, other.bitrateMode) && _deepEquals(bitrateTarget, other.bitrateTarget) && _deepEquals(bitratePresets, other.bitratePresets) && _deepEquals(lensSetMode, other.lensSetMode) && _deepEquals(lensSetLenses, other.lensSetLenses) && _deepEquals(shootProfiles, other.shootProfiles) && _deepEquals(activeShootProfile, other.activeShootProfile) && _deepEquals(tenBit, other.tenBit) && _deepEquals(hlgAvailable, other.hlgAvailable) && _deepEquals(hlgReason, other.hlgReason) && _deepEquals(tenBitRecommendedProfile, other.tenBitRecommendedProfile) && _deepEquals(timelapseIntervalMs, other.timelapseIntervalMs) && _deepEquals(isRecording, other.isRecording) && _deepEquals(isRecordingPaused, other.isRecordingPaused) && _deepEquals(recordingSeconds, other.recordingSeconds) && _deepEquals(clipPath, other.clipPath) && _deepEquals(recordingError, other.recordingError) && _deepEquals(shutterAngle, other.shutterAngle) && _deepEquals(frameRate, other.frameRate) && _deepEquals(gyroSampleCount, other.gyroSampleCount) && _deepEquals(profile, other.profile) && _deepEquals(pictureProfiles, other.pictureProfiles) && _deepEquals(profileSettings, other.profileSettings) && _deepEquals(creativeLut, other.creativeLut) && _deepEquals(monitorLut, other.monitorLut) && _deepEquals(luts, other.luts) && _deepEquals(lutImporting, other.lutImporting) && _deepEquals(lutError, other.lutError) && _deepEquals(zebra, other.zebra) && _deepEquals(zebraThreshold, other.zebraThreshold) && _deepEquals(levelSupported, other.levelSupported) && _deepEquals(levelVisible, other.levelVisible) && _deepEquals(falseColor, other.falseColor) && _deepEquals(peaking, other.peaking) && _deepEquals(peakingSensitivity, other.peakingSensitivity) && _deepEquals(peakingStrength, other.peakingStrength) && _deepEquals(edgeMode, other.edgeMode) && _deepEquals(edgeModes, other.edgeModes) && _deepEquals(noiseReduction, other.noiseReduction) && _deepEquals(noiseReductionModes, other.noiseReductionModes) && _deepEquals(hotPixelMode, other.hotPixelMode) && _deepEquals(hotPixelModes, other.hotPixelModes) && _deepEquals(aberrationMode, other.aberrationMode) && _deepEquals(aberrationModes, other.aberrationModes) && _deepEquals(distortionMode, other.distortionMode) && _deepEquals(distortionModes, other.distortionModes) && _deepEquals(antibanding, other.antibanding) && _deepEquals(antibandingModes, other.antibandingModes) && _deepEquals(shadingCorrection, other.shadingCorrection) && _deepEquals(shadingSupported, other.shadingSupported) && _deepEquals(oisSupported, other.oisSupported) && _deepEquals(oisEnabled, other.oisEnabled) && _deepEquals(eisSupported, other.eisSupported) && _deepEquals(eisEnabled, other.eisEnabled) && _deepEquals(torchAvailable, other.torchAvailable) && _deepEquals(torchEnabled, other.torchEnabled) && _deepEquals(torchMode, other.torchMode) && _deepEquals(stabilizationMode, other.stabilizationMode) && _deepEquals(stabilizationModes, other.stabilizationModes) && _deepEquals(exposureMode, other.exposureMode) && _deepEquals(exposureModes, other.exposureModes) && _deepEquals(deviceKey, other.deviceKey) && _deepEquals(deviceQuirks, other.deviceQuirks) && _deepEquals(deviceCalibrationActive, other.deviceCalibrationActive) && _deepEquals(deviceCalibrationSource, other.deviceCalibrationSource) && _deepEquals(deviceDatabaseVersion, other.deviceDatabaseVersion) && _deepEquals(deviceReportOptIn, other.deviceReportOptIn) && _deepEquals(deviceReportRunning, other.deviceReportRunning) && _deepEquals(deviceReportReady, other.deviceReportReady) && _deepEquals(deviceReportAtMs, other.deviceReportAtMs) && _deepEquals(deviceReportPromptDismissed, other.deviceReportPromptDismissed) && _deepEquals(deviceReportPath, other.deviceReportPath) && _deepEquals(deviceReportError, other.deviceReportError) && _deepEquals(audioInputs, other.audioInputs) && _deepEquals(audioInputKey, other.audioInputKey) && _deepEquals(audioGainDb, other.audioGainDb) && _deepEquals(audioLimiter, other.audioLimiter) && _deepEquals(audioPermissionGranted, other.audioPermissionGranted) && _deepEquals(audioAvailable, other.audioAvailable) && _deepEquals(audioError, other.audioError) && _deepEquals(audioSource, other.audioSource) && _deepEquals(audioSampleRate, other.audioSampleRate) && _deepEquals(audioChannels, other.audioChannels) && _deepEquals(histogram, other.histogram) && _deepEquals(waveform, other.waveform) && _deepEquals(waveformColumns, other.waveformColumns) && _deepEquals(waveformBins, other.waveformBins);
   }
 
   @override
@@ -1736,7 +1678,7 @@ class CameraState {
 
   @override
   String toString() {
-    return 'CameraState(isOpen: $isOpen, error: $error, cameraId: $cameraId, activePhysicalCameraId: $activePhysicalCameraId, cameraIds: $cameraIds, cameraLabels: $cameraLabels, iso: $iso, isoMin: $isoMin, isoMax: $isoMax, shutterNs: $shutterNs, shutterMinNs: $shutterMinNs, shutterMaxNs: $shutterMaxNs, focusDiopters: $focusDiopters, focusMin: $focusMin, focusMax: $focusMax, focusShiftSpeed: $focusShiftSpeed, whiteBalanceMode: $whiteBalanceMode, whiteBalanceModes: $whiteBalanceModes, whiteBalanceKelvin: $whiteBalanceKelvin, whiteBalanceTint: $whiteBalanceTint, manualWhiteBalanceSupported: $manualWhiteBalanceSupported, autoExposure: $autoExposure, autoFocus: $autoFocus, autoFocusSupported: $autoFocusSupported, focusMode: $focusMode, focusModes: $focusModes, focusLocked: $focusLocked, focusLockAvailable: $focusLockAvailable, aeLocked: $aeLocked, aeLockAvailable: $aeLockAvailable, previewWidth: $previewWidth, previewHeight: $previewHeight, previewOutputWidth: $previewOutputWidth, previewOutputHeight: $previewOutputHeight, previewQuality: $previewQuality, previewRotationDegrees: $previewRotationDegrees, recordingOrientationHint: $recordingOrientationHint, previewQuarterTurns: $previewQuarterTurns, zoomRatio: $zoomRatio, zoomMin: $zoomMin, zoomMax: $zoomMax, lenses: $lenses, recordingMode: $recordingMode, recordingModes: $recordingModes, bitrateMode: $bitrateMode, bitrateTarget: $bitrateTarget, bitratePresets: $bitratePresets, lensSetMode: $lensSetMode, lensSetLenses: $lensSetLenses, shootProfiles: $shootProfiles, activeShootProfile: $activeShootProfile, tenBit: $tenBit, hlgAvailable: $hlgAvailable, hlgReason: $hlgReason, isRecording: $isRecording, isRecordingPaused: $isRecordingPaused, recordingSeconds: $recordingSeconds, clipPath: $clipPath, recordingError: $recordingError, shutterAngle: $shutterAngle, frameRate: $frameRate, gyroSampleCount: $gyroSampleCount, profile: $profile, pictureProfiles: $pictureProfiles, profileSettings: $profileSettings, creativeLut: $creativeLut, creativeLuts: $creativeLuts, lutImporting: $lutImporting, lutError: $lutError, zebra: $zebra, zebraThreshold: $zebraThreshold, levelSupported: $levelSupported, levelVisible: $levelVisible, falseColor: $falseColor, peaking: $peaking, peakingSensitivity: $peakingSensitivity, peakingStrength: $peakingStrength, edgeMode: $edgeMode, edgeModes: $edgeModes, noiseReduction: $noiseReduction, noiseReductionModes: $noiseReductionModes, hotPixelMode: $hotPixelMode, hotPixelModes: $hotPixelModes, aberrationMode: $aberrationMode, aberrationModes: $aberrationModes, distortionMode: $distortionMode, distortionModes: $distortionModes, antibanding: $antibanding, antibandingModes: $antibandingModes, shadingCorrection: $shadingCorrection, shadingSupported: $shadingSupported, oisSupported: $oisSupported, oisEnabled: $oisEnabled, eisSupported: $eisSupported, eisEnabled: $eisEnabled, torchAvailable: $torchAvailable, torchEnabled: $torchEnabled, torchMode: $torchMode, stabilizationMode: $stabilizationMode, stabilizationModes: $stabilizationModes, exposureMode: $exposureMode, exposureModes: $exposureModes, deviceKey: $deviceKey, deviceQuirks: $deviceQuirks, deviceCalibrationActive: $deviceCalibrationActive, deviceCalibrationSource: $deviceCalibrationSource, deviceDatabaseVersion: $deviceDatabaseVersion, deviceReportOptIn: $deviceReportOptIn, deviceReportRunning: $deviceReportRunning, deviceReportReady: $deviceReportReady, deviceReportAtMs: $deviceReportAtMs, deviceReportPromptDismissed: $deviceReportPromptDismissed, deviceReportPath: $deviceReportPath, deviceReportError: $deviceReportError, audioInputs: $audioInputs, audioInputKey: $audioInputKey, audioGainDb: $audioGainDb, audioLimiter: $audioLimiter, audioPermissionGranted: $audioPermissionGranted, audioAvailable: $audioAvailable, audioError: $audioError, audioSource: $audioSource, audioSampleRate: $audioSampleRate, audioChannels: $audioChannels, histogram: $histogram, waveform: $waveform, waveformColumns: $waveformColumns, waveformBins: $waveformBins)';
+    return 'CameraState(isOpen: $isOpen, error: $error, cameraId: $cameraId, activePhysicalCameraId: $activePhysicalCameraId, cameraIds: $cameraIds, cameraLabels: $cameraLabels, iso: $iso, isoMin: $isoMin, isoMax: $isoMax, shutterNs: $shutterNs, shutterMinNs: $shutterMinNs, shutterMaxNs: $shutterMaxNs, focusDiopters: $focusDiopters, focusMin: $focusMin, focusMax: $focusMax, focusShiftSpeed: $focusShiftSpeed, whiteBalanceMode: $whiteBalanceMode, whiteBalanceModes: $whiteBalanceModes, whiteBalanceKelvin: $whiteBalanceKelvin, whiteBalanceTint: $whiteBalanceTint, manualWhiteBalanceSupported: $manualWhiteBalanceSupported, autoExposure: $autoExposure, autoFocus: $autoFocus, autoFocusSupported: $autoFocusSupported, focusMode: $focusMode, focusModes: $focusModes, focusLocked: $focusLocked, focusLockAvailable: $focusLockAvailable, focusPullA: $focusPullA, focusPullB: $focusPullB, focusPullRunning: $focusPullRunning, focusPullProgress: $focusPullProgress, aeLocked: $aeLocked, aeLockAvailable: $aeLockAvailable, previewWidth: $previewWidth, previewHeight: $previewHeight, previewOutputWidth: $previewOutputWidth, previewOutputHeight: $previewOutputHeight, previewQuality: $previewQuality, previewRotationDegrees: $previewRotationDegrees, recordingOrientationHint: $recordingOrientationHint, previewQuarterTurns: $previewQuarterTurns, zoomRatio: $zoomRatio, zoomMin: $zoomMin, zoomMax: $zoomMax, lenses: $lenses, recordingMode: $recordingMode, recordingModes: $recordingModes, storageDestination: $storageDestination, storageDestinations: $storageDestinations, bitrateMode: $bitrateMode, bitrateTarget: $bitrateTarget, bitratePresets: $bitratePresets, lensSetMode: $lensSetMode, lensSetLenses: $lensSetLenses, shootProfiles: $shootProfiles, activeShootProfile: $activeShootProfile, tenBit: $tenBit, hlgAvailable: $hlgAvailable, hlgReason: $hlgReason, tenBitRecommendedProfile: $tenBitRecommendedProfile, timelapseIntervalMs: $timelapseIntervalMs, isRecording: $isRecording, isRecordingPaused: $isRecordingPaused, recordingSeconds: $recordingSeconds, clipPath: $clipPath, recordingError: $recordingError, shutterAngle: $shutterAngle, frameRate: $frameRate, gyroSampleCount: $gyroSampleCount, profile: $profile, pictureProfiles: $pictureProfiles, profileSettings: $profileSettings, creativeLut: $creativeLut, monitorLut: $monitorLut, luts: $luts, lutImporting: $lutImporting, lutError: $lutError, zebra: $zebra, zebraThreshold: $zebraThreshold, levelSupported: $levelSupported, levelVisible: $levelVisible, falseColor: $falseColor, peaking: $peaking, peakingSensitivity: $peakingSensitivity, peakingStrength: $peakingStrength, edgeMode: $edgeMode, edgeModes: $edgeModes, noiseReduction: $noiseReduction, noiseReductionModes: $noiseReductionModes, hotPixelMode: $hotPixelMode, hotPixelModes: $hotPixelModes, aberrationMode: $aberrationMode, aberrationModes: $aberrationModes, distortionMode: $distortionMode, distortionModes: $distortionModes, antibanding: $antibanding, antibandingModes: $antibandingModes, shadingCorrection: $shadingCorrection, shadingSupported: $shadingSupported, oisSupported: $oisSupported, oisEnabled: $oisEnabled, eisSupported: $eisSupported, eisEnabled: $eisEnabled, torchAvailable: $torchAvailable, torchEnabled: $torchEnabled, torchMode: $torchMode, stabilizationMode: $stabilizationMode, stabilizationModes: $stabilizationModes, exposureMode: $exposureMode, exposureModes: $exposureModes, deviceKey: $deviceKey, deviceQuirks: $deviceQuirks, deviceCalibrationActive: $deviceCalibrationActive, deviceCalibrationSource: $deviceCalibrationSource, deviceDatabaseVersion: $deviceDatabaseVersion, deviceReportOptIn: $deviceReportOptIn, deviceReportRunning: $deviceReportRunning, deviceReportReady: $deviceReportReady, deviceReportAtMs: $deviceReportAtMs, deviceReportPromptDismissed: $deviceReportPromptDismissed, deviceReportPath: $deviceReportPath, deviceReportError: $deviceReportError, audioInputs: $audioInputs, audioInputKey: $audioInputKey, audioGainDb: $audioGainDb, audioLimiter: $audioLimiter, audioPermissionGranted: $audioPermissionGranted, audioAvailable: $audioAvailable, audioError: $audioError, audioSource: $audioSource, audioSampleRate: $audioSampleRate, audioChannels: $audioChannels, histogram: $histogram, waveform: $waveform, waveformColumns: $waveformColumns, waveformBins: $waveformBins)';
   }
 }
 
@@ -1754,12 +1696,15 @@ class LevelTelemetry {
   double pitchDegrees;
 
   List<Object?> _toList() {
-    return <Object?>[available, rollDegrees, pitchDegrees];
+    return <Object?>[
+      available,
+      rollDegrees,
+      pitchDegrees,
+    ];
   }
 
   Object encode() {
-    return _toList();
-  }
+    return _toList();  }
 
   static LevelTelemetry decode(Object result) {
     result as List<Object?>;
@@ -1779,9 +1724,7 @@ class LevelTelemetry {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(available, other.available) &&
-        _deepEquals(rollDegrees, other.rollDegrees) &&
-        _deepEquals(pitchDegrees, other.pitchDegrees);
+    return _deepEquals(available, other.available) && _deepEquals(rollDegrees, other.rollDegrees) && _deepEquals(pitchDegrees, other.pitchDegrees);
   }
 
   @override
@@ -1809,6 +1752,8 @@ class CameraTelemetry {
     required this.recordingSeconds,
     this.clipPath,
     this.recordingError,
+    required this.focusPullRunning,
+    required this.focusPullProgress,
     required this.frameRate,
     required this.gyroSampleCount,
     required this.exposureMode,
@@ -1853,6 +1798,10 @@ class CameraTelemetry {
 
   String? recordingError;
 
+  bool focusPullRunning;
+
+  double focusPullProgress;
+
   int frameRate;
 
   int gyroSampleCount;
@@ -1877,9 +1826,9 @@ class CameraTelemetry {
 
   String? activePhysicalCameraId;
 
-  List<int> histogram;
+  Uint8List histogram;
 
-  List<int> waveform;
+  Uint8List waveform;
 
   int waveformColumns;
 
@@ -1900,6 +1849,8 @@ class CameraTelemetry {
       recordingSeconds,
       clipPath,
       recordingError,
+      focusPullRunning,
+      focusPullProgress,
       frameRate,
       gyroSampleCount,
       exposureMode,
@@ -1920,8 +1871,7 @@ class CameraTelemetry {
   }
 
   Object encode() {
-    return _toList();
-  }
+    return _toList();  }
 
   static CameraTelemetry decode(Object result) {
     result as List<Object?>;
@@ -1939,22 +1889,24 @@ class CameraTelemetry {
       recordingSeconds: result[10]! as int,
       clipPath: result[11] as String?,
       recordingError: result[12] as String?,
-      frameRate: result[13]! as int,
-      gyroSampleCount: result[14]! as int,
-      exposureMode: result[15]! as String,
-      zebra: result[16]! as bool,
-      falseColor: result[17]! as bool,
-      peaking: result[18]! as bool,
-      peakingSensitivity: result[19]! as double,
-      peakingStrength: result[20]! as double,
-      tenBit: result[21]! as bool,
-      hlgAvailable: result[22]! as bool,
-      hlgReason: result[23]! as String,
-      activePhysicalCameraId: result[24] as String?,
-      histogram: (result[25]! as List<Object?>).cast<int>(),
-      waveform: (result[26]! as List<Object?>).cast<int>(),
-      waveformColumns: result[27]! as int,
-      waveformBins: result[28]! as int,
+      focusPullRunning: result[13]! as bool,
+      focusPullProgress: result[14]! as double,
+      frameRate: result[15]! as int,
+      gyroSampleCount: result[16]! as int,
+      exposureMode: result[17]! as String,
+      zebra: result[18]! as bool,
+      falseColor: result[19]! as bool,
+      peaking: result[20]! as bool,
+      peakingSensitivity: result[21]! as double,
+      peakingStrength: result[22]! as double,
+      tenBit: result[23]! as bool,
+      hlgAvailable: result[24]! as bool,
+      hlgReason: result[25]! as String,
+      activePhysicalCameraId: result[26] as String?,
+      histogram: result[27]! as Uint8List,
+      waveform: result[28]! as Uint8List,
+      waveformColumns: result[29]! as int,
+      waveformBins: result[30]! as int,
     );
   }
 
@@ -1967,35 +1919,7 @@ class CameraTelemetry {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(iso, other.iso) &&
-        _deepEquals(shutterNs, other.shutterNs) &&
-        _deepEquals(shutterAngle, other.shutterAngle) &&
-        _deepEquals(focusDiopters, other.focusDiopters) &&
-        _deepEquals(whiteBalanceMode, other.whiteBalanceMode) &&
-        _deepEquals(whiteBalanceKelvin, other.whiteBalanceKelvin) &&
-        _deepEquals(whiteBalanceTint, other.whiteBalanceTint) &&
-        _deepEquals(zoomRatio, other.zoomRatio) &&
-        _deepEquals(isRecording, other.isRecording) &&
-        _deepEquals(isRecordingPaused, other.isRecordingPaused) &&
-        _deepEquals(recordingSeconds, other.recordingSeconds) &&
-        _deepEquals(clipPath, other.clipPath) &&
-        _deepEquals(recordingError, other.recordingError) &&
-        _deepEquals(frameRate, other.frameRate) &&
-        _deepEquals(gyroSampleCount, other.gyroSampleCount) &&
-        _deepEquals(exposureMode, other.exposureMode) &&
-        _deepEquals(zebra, other.zebra) &&
-        _deepEquals(falseColor, other.falseColor) &&
-        _deepEquals(peaking, other.peaking) &&
-        _deepEquals(peakingSensitivity, other.peakingSensitivity) &&
-        _deepEquals(peakingStrength, other.peakingStrength) &&
-        _deepEquals(tenBit, other.tenBit) &&
-        _deepEquals(hlgAvailable, other.hlgAvailable) &&
-        _deepEquals(hlgReason, other.hlgReason) &&
-        _deepEquals(activePhysicalCameraId, other.activePhysicalCameraId) &&
-        _deepEquals(histogram, other.histogram) &&
-        _deepEquals(waveform, other.waveform) &&
-        _deepEquals(waveformColumns, other.waveformColumns) &&
-        _deepEquals(waveformBins, other.waveformBins);
+    return _deepEquals(iso, other.iso) && _deepEquals(shutterNs, other.shutterNs) && _deepEquals(shutterAngle, other.shutterAngle) && _deepEquals(focusDiopters, other.focusDiopters) && _deepEquals(whiteBalanceMode, other.whiteBalanceMode) && _deepEquals(whiteBalanceKelvin, other.whiteBalanceKelvin) && _deepEquals(whiteBalanceTint, other.whiteBalanceTint) && _deepEquals(zoomRatio, other.zoomRatio) && _deepEquals(isRecording, other.isRecording) && _deepEquals(isRecordingPaused, other.isRecordingPaused) && _deepEquals(recordingSeconds, other.recordingSeconds) && _deepEquals(clipPath, other.clipPath) && _deepEquals(recordingError, other.recordingError) && _deepEquals(focusPullRunning, other.focusPullRunning) && _deepEquals(focusPullProgress, other.focusPullProgress) && _deepEquals(frameRate, other.frameRate) && _deepEquals(gyroSampleCount, other.gyroSampleCount) && _deepEquals(exposureMode, other.exposureMode) && _deepEquals(zebra, other.zebra) && _deepEquals(falseColor, other.falseColor) && _deepEquals(peaking, other.peaking) && _deepEquals(peakingSensitivity, other.peakingSensitivity) && _deepEquals(peakingStrength, other.peakingStrength) && _deepEquals(tenBit, other.tenBit) && _deepEquals(hlgAvailable, other.hlgAvailable) && _deepEquals(hlgReason, other.hlgReason) && _deepEquals(activePhysicalCameraId, other.activePhysicalCameraId) && _deepEquals(histogram, other.histogram) && _deepEquals(waveform, other.waveform) && _deepEquals(waveformColumns, other.waveformColumns) && _deepEquals(waveformBins, other.waveformBins);
   }
 
   @override
@@ -2004,9 +1928,10 @@ class CameraTelemetry {
 
   @override
   String toString() {
-    return 'CameraTelemetry(iso: $iso, shutterNs: $shutterNs, shutterAngle: $shutterAngle, focusDiopters: $focusDiopters, whiteBalanceMode: $whiteBalanceMode, whiteBalanceKelvin: $whiteBalanceKelvin, whiteBalanceTint: $whiteBalanceTint, zoomRatio: $zoomRatio, isRecording: $isRecording, isRecordingPaused: $isRecordingPaused, recordingSeconds: $recordingSeconds, clipPath: $clipPath, recordingError: $recordingError, frameRate: $frameRate, gyroSampleCount: $gyroSampleCount, exposureMode: $exposureMode, zebra: $zebra, falseColor: $falseColor, peaking: $peaking, peakingSensitivity: $peakingSensitivity, peakingStrength: $peakingStrength, tenBit: $tenBit, hlgAvailable: $hlgAvailable, hlgReason: $hlgReason, activePhysicalCameraId: $activePhysicalCameraId, histogram: $histogram, waveform: $waveform, waveformColumns: $waveformColumns, waveformBins: $waveformBins)';
+    return 'CameraTelemetry(iso: $iso, shutterNs: $shutterNs, shutterAngle: $shutterAngle, focusDiopters: $focusDiopters, whiteBalanceMode: $whiteBalanceMode, whiteBalanceKelvin: $whiteBalanceKelvin, whiteBalanceTint: $whiteBalanceTint, zoomRatio: $zoomRatio, isRecording: $isRecording, isRecordingPaused: $isRecordingPaused, recordingSeconds: $recordingSeconds, clipPath: $clipPath, recordingError: $recordingError, focusPullRunning: $focusPullRunning, focusPullProgress: $focusPullProgress, frameRate: $frameRate, gyroSampleCount: $gyroSampleCount, exposureMode: $exposureMode, zebra: $zebra, falseColor: $falseColor, peaking: $peaking, peakingSensitivity: $peakingSensitivity, peakingStrength: $peakingStrength, tenBit: $tenBit, hlgAvailable: $hlgAvailable, hlgReason: $hlgReason, activePhysicalCameraId: $activePhysicalCameraId, histogram: $histogram, waveform: $waveform, waveformColumns: $waveformColumns, waveformBins: $waveformBins)';
   }
 }
+
 
 class _PigeonCodec extends StandardMessageCodec {
   const _PigeonCodec();
@@ -2015,44 +1940,47 @@ class _PigeonCodec extends StandardMessageCodec {
     if (value is int) {
       buffer.putUint8(4);
       buffer.putInt64(value);
-    } else if (value is LensOption) {
+    }    else if (value is LensOption) {
       buffer.putUint8(129);
       writeValue(buffer, value.encode());
-    } else if (value is RecordingMode) {
+    }    else if (value is RecordingMode) {
       buffer.putUint8(130);
       writeValue(buffer, value.encode());
-    } else if (value is ShootProfile) {
+    }    else if (value is ShootProfile) {
       buffer.putUint8(131);
       writeValue(buffer, value.encode());
-    } else if (value is LensSetLens) {
+    }    else if (value is LensSetLens) {
       buffer.putUint8(132);
       writeValue(buffer, value.encode());
-    } else if (value is ProfileSettings) {
+    }    else if (value is ProfileSettings) {
       buffer.putUint8(133);
       writeValue(buffer, value.encode());
-    } else if (value is PictureProfileInfo) {
+    }    else if (value is PictureProfileInfo) {
       buffer.putUint8(134);
       writeValue(buffer, value.encode());
-    } else if (value is MediaClip) {
+    }    else if (value is MediaClip) {
       buffer.putUint8(135);
       writeValue(buffer, value.encode());
-    } else if (value is MediaStorageInfo) {
+    }    else if (value is MediaStorageInfo) {
       buffer.putUint8(136);
       writeValue(buffer, value.encode());
-    } else if (value is AudioInputOption) {
+    }    else if (value is StorageDestination) {
       buffer.putUint8(137);
       writeValue(buffer, value.encode());
-    } else if (value is AudioTelemetry) {
+    }    else if (value is AudioInputOption) {
       buffer.putUint8(138);
       writeValue(buffer, value.encode());
-    } else if (value is CameraState) {
+    }    else if (value is AudioTelemetry) {
       buffer.putUint8(139);
       writeValue(buffer, value.encode());
-    } else if (value is LevelTelemetry) {
+    }    else if (value is CameraState) {
       buffer.putUint8(140);
       writeValue(buffer, value.encode());
-    } else if (value is CameraTelemetry) {
+    }    else if (value is LevelTelemetry) {
       buffer.putUint8(141);
+      writeValue(buffer, value.encode());
+    }    else if (value is CameraTelemetry) {
+      buffer.putUint8(142);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -2079,14 +2007,16 @@ class _PigeonCodec extends StandardMessageCodec {
       case 136:
         return MediaStorageInfo.decode(readValue(buffer)!);
       case 137:
-        return AudioInputOption.decode(readValue(buffer)!);
+        return StorageDestination.decode(readValue(buffer)!);
       case 138:
-        return AudioTelemetry.decode(readValue(buffer)!);
+        return AudioInputOption.decode(readValue(buffer)!);
       case 139:
-        return CameraState.decode(readValue(buffer)!);
+        return AudioTelemetry.decode(readValue(buffer)!);
       case 140:
-        return LevelTelemetry.decode(readValue(buffer)!);
+        return CameraState.decode(readValue(buffer)!);
       case 141:
+        return LevelTelemetry.decode(readValue(buffer)!);
+      case 142:
         return CameraTelemetry.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
@@ -2099,21 +2029,20 @@ class SlateCamHostApi {
   /// available for dependency injection. If it is left null, the default
   /// BinaryMessenger will be used which routes to the host platform.
   SlateCamHostApi({
-    BinaryMessenger? binaryMessenger,
-    String messageChannelSuffix = '',
-  }) : pigeonVar_binaryMessenger = binaryMessenger,
-       pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty
-           ? '.$messageChannelSuffix'
-           : '';
+      BinaryMessenger? binaryMessenger, 
+      String messageChannelSuffix = '', 
+      })
+      : pigeonVar_binaryMessenger = binaryMessenger,
+        pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty ? '.$messageChannelSuffix' : '';
 
   final BinaryMessenger? pigeonVar_binaryMessenger;
   static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
 
   final String pigeonVar_messageChannelSuffix;
 
+
   Future<int> openCamera() async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.openCamera$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.openCamera$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -2122,16 +2051,16 @@ class SlateCamHostApi {
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: false,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
     return pigeonVar_replyValue! as int;
   }
 
   Future<bool> cameraPermissionGranted() async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.cameraPermissionGranted$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.cameraPermissionGranted$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -2140,16 +2069,16 @@ class SlateCamHostApi {
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: false,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
     return pigeonVar_replyValue! as bool;
   }
 
   Future<void> requestCameraPermissions() async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.requestCameraPermissions$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.requestCameraPermissions$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -2158,15 +2087,15 @@ class SlateCamHostApi {
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> closeCamera() async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.closeCamera$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.closeCamera$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -2175,319 +2104,287 @@ class SlateCamHostApi {
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> setIso(int iso) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.setIso$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setIso$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[iso],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[iso]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> setShutterNs(int nanoseconds) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.setShutterNs$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setShutterNs$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[nanoseconds],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[nanoseconds]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> setShutterAngle(double degrees) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.setShutterAngle$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setShutterAngle$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[degrees],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[degrees]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> setFocusDiopters(double diopters) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.setFocusDiopters$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setFocusDiopters$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[diopters],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[diopters]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> setWhiteBalanceMode(String mode) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.setWhiteBalanceMode$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setWhiteBalanceMode$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[mode],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[mode]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> setManualWhiteBalance(int kelvin, int tint) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.setManualWhiteBalance$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setManualWhiteBalance$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[kelvin, tint],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[kelvin, tint]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> setExposureMode(String mode) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.setExposureMode$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setExposureMode$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[mode],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[mode]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> setTorchMode(String mode) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.setTorchMode$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setTorchMode$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[mode],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[mode]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> setAnalysisOverlayVisible(bool visible) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.setAnalysisOverlayVisible$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setAnalysisOverlayVisible$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[visible],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[visible]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> setLevelOverlayVisible(bool visible) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.setLevelOverlayVisible$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setLevelOverlayVisible$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[visible],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[visible]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> setCameraId(String id) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.setCameraId$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setCameraId$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[id],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[id]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> selectLens(String id) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.selectLens$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.selectLens$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[id],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[id]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> selectLensStop(String id, double ratio) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.selectLensStop$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.selectLensStop$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[id, ratio],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[id, ratio]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> setZoom(double ratio) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.setZoom$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setZoom$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[ratio],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[ratio]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> setFocusPoint(double x, double y) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.setFocusPoint$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setFocusPoint$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[x, y],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[x, y]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> setPreviewQuality(String quality) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.setPreviewQuality$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setPreviewQuality$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[quality],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[quality]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> toggleOrientation() async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.toggleOrientation$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.toggleOrientation$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -2496,224 +2393,287 @@ class SlateCamHostApi {
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> selectRecordingMode(String id) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.selectRecordingMode$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.selectRecordingMode$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[id],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[id]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> setRecordingBitrate(String mode, int targetBps) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.setRecordingBitrate$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setRecordingBitrate$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[mode, targetBps],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[mode, targetBps]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  Future<void> setStorageDestination(String id) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setStorageDestination$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
-      isNullValid: true,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
     );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[id]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  Future<void> setTimelapseInterval(int intervalMs) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setTimelapseInterval$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[intervalMs]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> setLensSetMode(String mode) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.setLensSetMode$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setLensSetMode$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[mode],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[mode]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> setLensInSet(String id, bool selected) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.setLensInSet$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setLensInSet$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[id, selected],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[id, selected]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> saveShootProfile(String name) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.saveShootProfile$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.saveShootProfile$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[name],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[name]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> applyShootProfile(String id) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.applyShootProfile$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.applyShootProfile$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[id],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[id]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> renameShootProfile(String id, String name) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.renameShootProfile$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.renameShootProfile$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[id, name],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[id, name]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> deleteShootProfile(String id) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.deleteShootProfile$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.deleteShootProfile$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[id],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[id]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> setFocusMode(String mode) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.setFocusMode$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setFocusMode$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[mode],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[mode]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> setFocusLock(bool locked) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.setFocusLock$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setFocusLock$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[locked],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[locked]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  Future<void> setFocusPullPoint(String point) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setFocusPullPoint$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
-      isNullValid: true,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
     );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[point]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  Future<void> startFocusPull(int durationMs) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.startFocusPull$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[durationMs]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  Future<void> cancelFocusPull() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.cancelFocusPull$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> setAeLock(bool locked) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.setAeLock$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setAeLock$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[locked],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[locked]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> startRecording() async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.startRecording$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.startRecording$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -2722,15 +2682,15 @@ class SlateCamHostApi {
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> pauseRecording() async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.pauseRecording$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.pauseRecording$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -2739,15 +2699,15 @@ class SlateCamHostApi {
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> resumeRecording() async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.resumeRecording$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.resumeRecording$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -2756,15 +2716,15 @@ class SlateCamHostApi {
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> stopRecording() async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.stopRecording$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.stopRecording$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -2773,53 +2733,49 @@ class SlateCamHostApi {
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> setProfile(String profileId) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.setProfile$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setProfile$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[profileId],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[profileId]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> setProfileSettings(ProfileSettings settings) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.setProfileSettings$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setProfileSettings$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[settings],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[settings]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> resetProfile() async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.resetProfile$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.resetProfile$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -2828,130 +2784,135 @@ class SlateCamHostApi {
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> resetProfileParameter(String key) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.resetProfileParameter$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.resetProfileParameter$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[key],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[key]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<String> createPictureProfile(String name) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.createPictureProfile$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.createPictureProfile$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[name],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[name]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: false,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
     return pigeonVar_replyValue! as String;
   }
 
   Future<void> renamePictureProfile(String id, String name) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.renamePictureProfile$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.renamePictureProfile$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[id, name],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[id, name]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> deletePictureProfile(String id) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.deletePictureProfile$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.deletePictureProfile$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[id],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[id]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> setCreativeLut(String lutId) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.setCreativeLut$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setCreativeLut$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[lutId],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[lutId]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  Future<void> setMonitorLut(String lutId) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setMonitorLut$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
-      isNullValid: true,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
     );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[lutId]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> setZebra(bool enabled) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.setZebra$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setZebra$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[enabled],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[enabled]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> importLut() async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.importLut$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.importLut$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -2960,247 +2921,219 @@ class SlateCamHostApi {
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> setZebraThreshold(double threshold) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.setZebraThreshold$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setZebraThreshold$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[threshold],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[threshold]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> setFalseColor(bool enabled) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.setFalseColor$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setFalseColor$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[enabled],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[enabled]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
-  Future<void> setPeaking(
-    bool enabled,
-    double sensitivity,
-    double strength,
-  ) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.setPeaking$pigeonVar_messageChannelSuffix';
+  Future<void> setPeaking(bool enabled, double sensitivity, double strength) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setPeaking$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[enabled, sensitivity, strength],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[enabled, sensitivity, strength]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> setEdgeMode(String mode) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.setEdgeMode$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setEdgeMode$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[mode],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[mode]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> setNoiseReduction(String mode) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.setNoiseReduction$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setNoiseReduction$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[mode],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[mode]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> setHotPixelMode(String mode) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.setHotPixelMode$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setHotPixelMode$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[mode],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[mode]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> setAberrationMode(String mode) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.setAberrationMode$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setAberrationMode$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[mode],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[mode]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> setDistortionMode(String mode) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.setDistortionMode$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setDistortionMode$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[mode],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[mode]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> setAntibanding(String mode) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.setAntibanding$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setAntibanding$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[mode],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[mode]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> setShadingCorrection(bool enabled) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.setShadingCorrection$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setShadingCorrection$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[enabled],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[enabled]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> setStabilizationMode(String mode) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.setStabilizationMode$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setStabilizationMode$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[mode],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[mode]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> setDeviceReportOptIn(bool enabled) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.setDeviceReportOptIn$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setDeviceReportOptIn$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[enabled],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[enabled]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> runDeviceReport() async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.runDeviceReport$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.runDeviceReport$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -3209,15 +3142,15 @@ class SlateCamHostApi {
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> dismissDeviceReportPrompt() async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.dismissDeviceReportPrompt$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.dismissDeviceReportPrompt$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -3226,15 +3159,15 @@ class SlateCamHostApi {
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<bool> shareDeviceReport() async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.shareDeviceReport$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.shareDeviceReport$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -3243,16 +3176,16 @@ class SlateCamHostApi {
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: false,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
     return pigeonVar_replyValue! as bool;
   }
 
   Future<void> reloadDeviceDatabase() async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.reloadDeviceDatabase$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.reloadDeviceDatabase$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -3261,15 +3194,15 @@ class SlateCamHostApi {
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> reloadLuts() async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.reloadLuts$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.reloadLuts$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -3278,15 +3211,15 @@ class SlateCamHostApi {
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<bool> isProbeMode() async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.isProbeMode$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.isProbeMode$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -3295,16 +3228,16 @@ class SlateCamHostApi {
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: false,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
     return pigeonVar_replyValue! as bool;
   }
 
-  Future<List<MediaClip>> listMediaClips() async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.listMediaClips$pigeonVar_messageChannelSuffix';
+  Future<String> appVersion() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.appVersion$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -3313,16 +3246,34 @@ class SlateCamHostApi {
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-      pigeonVar_replyList,
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as String;
+  }
+
+  Future<List<MediaClip>> listMediaClips() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.listMediaClips$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
-      isNullValid: false,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
     );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
     return (pigeonVar_replyValue! as List<Object?>).cast<MediaClip>();
   }
 
   Future<MediaStorageInfo> mediaStorageInfo() async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.mediaStorageInfo$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.mediaStorageInfo$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -3331,76 +3282,106 @@ class SlateCamHostApi {
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: false,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
     return pigeonVar_replyValue! as MediaStorageInfo;
   }
 
   Future<String?> mediaClipThumbnail(String id) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.mediaClipThumbnail$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.mediaClipThumbnail$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[id],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[id]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
     return pigeonVar_replyValue as String?;
   }
 
-  Future<bool> deleteMediaClip(String id) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.deleteMediaClip$pigeonVar_messageChannelSuffix';
+  Future<double> mediaClipFrameRate(String id) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.mediaClipFrameRate$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[id],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[id]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-      pigeonVar_replyList,
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as double;
+  }
+
+  Future<bool> deleteMediaClip(String id) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.deleteMediaClip$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
-      isNullValid: false,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
     );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[id]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
     return pigeonVar_replyValue! as bool;
   }
 
-  Future<bool> shareMediaClip(String id) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.shareMediaClip$pigeonVar_messageChannelSuffix';
+  Future<String?> renameMediaClip(String id, String name) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.renameMediaClip$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[id],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[id, name]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-      pigeonVar_replyList,
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+    return pigeonVar_replyValue as String?;
+  }
+
+  Future<bool> shareMediaClip(String id) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.shareMediaClip$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
-      isNullValid: false,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
     );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[id]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
     return pigeonVar_replyValue! as bool;
   }
 
   Future<List<AudioInputOption>> listAudioInputs() async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.listAudioInputs$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.listAudioInputs$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -3409,73 +3390,67 @@ class SlateCamHostApi {
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: false,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
     return (pigeonVar_replyValue! as List<Object?>).cast<AudioInputOption>();
   }
 
   Future<void> setAudioInput(String key) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.setAudioInput$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setAudioInput$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[key],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[key]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> setAudioGain(double db) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.setAudioGain$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setAudioGain$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[db],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[db]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> setAudioLimiter(bool enabled) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.setAudioLimiter$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.setAudioLimiter$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[enabled],
-    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[enabled]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> refreshAudioInputs() async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.slatecam.SlateCamHostApi.refreshAudioInputs$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName = 'dev.flutter.pigeon.slatecam.SlateCamHostApi.refreshAudioInputs$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -3484,10 +3459,11 @@ class SlateCamHostApi {
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 }
 
@@ -3502,20 +3478,16 @@ abstract class SlateCamFlutterApi {
 
   void onLevel(LevelTelemetry level);
 
-  static void setUp(
-    SlateCamFlutterApi? api, {
+  static void setUp(SlateCamFlutterApi? api, {
     BinaryMessenger? binaryMessenger,
     String messageChannelSuffix = '',
-  }) {
-    messageChannelSuffix = messageChannelSuffix.isNotEmpty
-        ? '.$messageChannelSuffix'
-        : '';
+  }) 
+{
+    messageChannelSuffix = messageChannelSuffix.isNotEmpty ? '.$messageChannelSuffix' : '';
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
-        'dev.flutter.pigeon.slatecam.SlateCamFlutterApi.onState$messageChannelSuffix',
-        pigeonChannelCodec,
-        binaryMessenger: binaryMessenger,
-      );
+          'dev.flutter.pigeon.slatecam.SlateCamFlutterApi.onState$messageChannelSuffix', pigeonChannelCodec,
+          binaryMessenger: binaryMessenger);
       if (api == null) {
         pigeonVar_channel.setMessageHandler(null);
       } else {
@@ -3527,20 +3499,16 @@ abstract class SlateCamFlutterApi {
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
-          } catch (e) {
-            return wrapResponse(
-              error: PlatformException(code: 'error', message: e.toString()),
-            );
+          }          catch (e) {
+            return wrapResponse(error: PlatformException(code: 'error', message: e.toString()));
           }
         });
       }
     }
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
-        'dev.flutter.pigeon.slatecam.SlateCamFlutterApi.onTelemetry$messageChannelSuffix',
-        pigeonChannelCodec,
-        binaryMessenger: binaryMessenger,
-      );
+          'dev.flutter.pigeon.slatecam.SlateCamFlutterApi.onTelemetry$messageChannelSuffix', pigeonChannelCodec,
+          binaryMessenger: binaryMessenger);
       if (api == null) {
         pigeonVar_channel.setMessageHandler(null);
       } else {
@@ -3552,20 +3520,16 @@ abstract class SlateCamFlutterApi {
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
-          } catch (e) {
-            return wrapResponse(
-              error: PlatformException(code: 'error', message: e.toString()),
-            );
+          }          catch (e) {
+            return wrapResponse(error: PlatformException(code: 'error', message: e.toString()));
           }
         });
       }
     }
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
-        'dev.flutter.pigeon.slatecam.SlateCamFlutterApi.onAudio$messageChannelSuffix',
-        pigeonChannelCodec,
-        binaryMessenger: binaryMessenger,
-      );
+          'dev.flutter.pigeon.slatecam.SlateCamFlutterApi.onAudio$messageChannelSuffix', pigeonChannelCodec,
+          binaryMessenger: binaryMessenger);
       if (api == null) {
         pigeonVar_channel.setMessageHandler(null);
       } else {
@@ -3577,20 +3541,16 @@ abstract class SlateCamFlutterApi {
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
-          } catch (e) {
-            return wrapResponse(
-              error: PlatformException(code: 'error', message: e.toString()),
-            );
+          }          catch (e) {
+            return wrapResponse(error: PlatformException(code: 'error', message: e.toString()));
           }
         });
       }
     }
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
-        'dev.flutter.pigeon.slatecam.SlateCamFlutterApi.onLevel$messageChannelSuffix',
-        pigeonChannelCodec,
-        binaryMessenger: binaryMessenger,
-      );
+          'dev.flutter.pigeon.slatecam.SlateCamFlutterApi.onLevel$messageChannelSuffix', pigeonChannelCodec,
+          binaryMessenger: binaryMessenger);
       if (api == null) {
         pigeonVar_channel.setMessageHandler(null);
       } else {
@@ -3602,10 +3562,8 @@ abstract class SlateCamFlutterApi {
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
-          } catch (e) {
-            return wrapResponse(
-              error: PlatformException(code: 'error', message: e.toString()),
-            );
+          }          catch (e) {
+            return wrapResponse(error: PlatformException(code: 'error', message: e.toString()));
           }
         });
       }

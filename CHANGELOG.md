@@ -7,7 +7,202 @@ phase order/status belongs in [`docs/roadmap.md`](docs/roadmap.md).
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Build numbers
 are the APK `versionCode` used during device tests.
 
-## [Unreleased]
+## [1.3.0] - 2026-12-02
+
+### Changed — published device matrix
+
+- README now links the generated device matrix instead of maintaining a
+  hand-written device table. The matrix adds dual-session and logical-zoom
+  columns from the registry, and `docs_check` fails if README stops linking the
+  published matrix.
+
+### Changed — F-Droid metadata for 1.3.0
+
+- The F-Droid recipe, `docs/fdroid.md`, merge-request description, changelog
+  `13000.txt` and phone screenshots now target `v1.3.0` / versionCode `13000`
+  and the current feature set. Submission remains pending.
+
+### Changed — README and screenshot
+
+- README now reflects the shipped 23.976–240 ladder, timelapse, storage
+  destination, frame-step library, focus pulls, monitoring LUT and
+  settings/about/help; the landscape screenshot was refreshed with the current
+  studio chrome and settings gear. Stale microphone and recording limits were
+  corrected.
+
+### Added — settings, about and help
+
+- A gear in the top tool cluster opens a full-screen Settings route with the
+  storage destination selector, diagnostics (device key, camera, database,
+  report date, quirks, Scan/Export/Reload), About with the installed version
+  from a new `appVersion` host method, the gesture/recording Help and the
+  local-only Privacy statement. The route refuses while recording; no hollow
+  theme toggle is offered. ADR 0075.
+
+### Added — external storage destinations
+
+- Recording can target any mounted MediaStore external volume (SD card or USB-C
+  SSD) from the Video format card. The destination persists, falls back to
+  primary when removed, and the storage budget/monitor use the selected volume.
+- Clip ids now include the volume (`<volume>:<id>`); the library lists
+  `Movies/SlateCam` across all external volumes, and delete, rename, share,
+  thumbnail and frame-rate lookups stay volume-aware. ADR 0074.
+
+### Added — frame-accurate scrubbing
+
+- The player reads the clip frame rate from MediaMetadataRetriever and shows
+  `F <n> · time`. Previous/Next frame pause and seek by one frame; slider
+  release snaps to the nearest frame. The step controls stay disabled when the
+  clip has no frame-rate metadata. ADR 0073.
+
+### Added — clip rename
+
+- The player can rename a clip. Names are sanitised in Kotlin (extension,
+  invalid characters, 100-character cap), the MediaStore `DISPLAY_NAME` is
+  updated in place and the gyro sidecar moves to the new base name; the clip
+  stays in `Movies/SlateCam`. ADR 0072.
+
+### Added — batch clip selection and delete
+
+- The clip library supports Select clips / long-press selection with check
+  badges, `N selected`, Select all, Delete selected and Cancel. The batch asks
+  once with the count, loops the existing per-clip delete (MediaStore row +
+  gyro sidecar), reports partial failures, and reloads the grid. ADR 0071.
+
+### Fixed — background and foreground recovery
+
+- A backgrounded recording stops with `app backgrounded · clip saved`; the
+  camera reopen is deferred until finalization completes, so a fast return
+  cannot open while the recorder is still closing. Resume reuses the existing
+  renderer/controller state to restore lens, mode, exposure, focus and WB, and a
+  failed reopen surfaces `camera resume failed: …`. ADR 0070.
+
+### Fixed — audio interruption stops the take cleanly
+
+- Recording requests audio focus and stops with
+  `audio interrupted · clip saved` on permanent or transient focus loss; the
+  valid partial clip is finalized. Paused takes ignore focus changes and resume
+  re-requests it; timelapse is video-only and unaffected. ADR 0069.
+
+### Fixed — low-battery stop
+
+- Recording refuses to start at 5% or below while unplugged, and a running take
+  stops cleanly with `battery low: N% · clip saved`. The sticky battery receiver
+  tracks level and plugged state; charging never triggers the stop. The valid
+  partial clip is kept through the existing finalize path. ADR 0068.
+
+### Fixed — storage-full recovery
+
+- A take now refuses to start unless the destination volume has 60 seconds of
+  payload at the active bitrate plus a 256 MB reserve. During a take, the
+  one-second tick stops cleanly below a 128 MB reserve with a visible reason.
+- `ClipRecorder` exposes fatal muxer start/write/stop and stalled-drain errors;
+  the bridge abandons the pending URI/file instead of publishing a corrupt clip.
+  Audio failure remains non-fatal. ADR 0067.
+
+### Fixed — gate reasons are visible next to disabled controls
+
+- Bit depth, codec and dynamic-range options that exist in the catalog stay in
+  the Video format card when disabled, with the actual mode reason in the
+  tooltip. 10-bit and HLG also print an inline `… unavailable · reason` line,
+  preferring the probe's `hlgReason`. Frame-rate tooltips use the real mode
+  reason, and unavailable OIS/EIS chips stay visible with their lens reason.
+  ADR 0066.
+
+### Fixed — lens roles on wide phones and relative macros
+
+- A facing with no lens in the 50°–100° band now picks its narrowest wide lens
+  as the reference when the wide lenses are within 0.6 FOV of each other, so a
+  wide-phone main lens becomes the default and the ultrawide stays relative.
+  The reference is always `default`, even above 100°.
+- Macro detection is relative to the largest default sensor (≤25% of its pixel
+  count) instead of a fixed 2.5 MP cut.
+- `unknown` lenses are accepted by the lens list instead of disappearing.
+  ADR 0065.
+
+### Added — marked focus pull A→B
+
+- The Focus card now stores A and B dioptre marks from the live MF position and
+  runs a timed smoothstep rack (0.5/1/2/5 s) with Start/Cancel and a progress
+  bar. The pull uses immediate manual focus steps, cancels on focus-mode, lens,
+  AF-lock or manual-slider changes, and works during a take. ADR 0064.
+
+### Added — timelapse / intervalometer
+
+- The Video format card offers Off, 0.5 s, 1 s, 2 s, 5 s, 10 s and 30 s
+  timelapse intervals. A timelapse records one frame per interval onto a normal
+  clip timeline, so the saved clip is accelerated video; audio is off and no
+  gyro sidecar is written. The start is refused below 512 MB free or at
+  `THERMAL_STATUS_SEVERE`. ADR 0063.
+
+### Fixed — gyro sidecar across pause
+
+- A paused take now writes a frame-aligned gyro sidecar instead of skipping it.
+  Paused samples are dropped, later samples are shifted by the completed pause
+  duration, and the captured frame timestamps use the same compressed timeline
+  as the encoder. The bridge shares one pause instant with the renderer and the
+  gyro recorder so boundary frames cannot stay on the raw clock. ADR 0062.
+
+### Added — declared transfer and colour space
+
+- Every recording mode now declares its colour space: SDR is BT.709 and HLG is
+  BT.2020, both limited range. The transfer chips read `SDR · BT.709` and
+  `HLG · BT.2020`, and the Video format card shows the active colour space and
+  range. The mapping stays tied to the probe-gated mode catalog; there is no
+  independent colour-space override. ADR 0061.
+
+### Added — recommended ten-bit profile disclosure
+
+- The Video format card now reads the device's recommended ten-bit profile from
+  the probe report and shows it as `Device recommends HLG10` or `Device
+  recommends HDR10 · SlateCam records HLG10 or SDR`. HLG10 remains the honest
+  downgrade when verified; the app never labels a clip HDR10. ADR 0060.
+
+### Fixed — 10-bit verification follows the frame rate
+
+- The probe no longer hard-codes 30 fps for the Main10 encode check. It tries
+  the highest advertised 10-bit rate for each size first and falls back to a
+  lower rate only when that encode fails. A 30 fps pass can no longer promote
+  `uhd60_10bit`; a 60 fps pass covers the lower rates at the same size.
+- `verification.checks[].fps` records the rate. Schema 1.15.0, prober 1.16.0.
+  ADR 0059.
+- The encoder verifier now releases the probe thread instead of terminating the
+  process EGL display, matching the GPU collector and protecting a live renderer.
+
+### Added — GPU/EGL capability collection
+
+- The prober now creates a temporary ES2 pbuffer context and reports
+  `system.gles`, `system.gpu_capabilities` and `system.egl_capabilities`:
+  renderer strings, GLES limits and extensions, float-target support,
+  BT.2020 linear/PQ/HLG colour spaces and whether a 10-bit window config exists.
+- The probe never terminates the process EGL display, so a live renderer
+  context is not torn down. Failed collection omits the blocks and adds a
+  warning. Probe schema 1.14.0, prober 1.15.0. ADR 0058.
+
+### Changed — compact analysis-overlay payload
+
+- Histogram and waveform data now cross Pigeon as packed 16-bit little-endian
+  bytes instead of `List<Long>`. The bridge packs on the GL analysis thread and
+  the painters decode at draw time, removing the per-update boxing and list
+  mapping from the platform thread. ADR 0057.
+
+### Added — preview-only monitoring LUT
+
+- The Look card now offers a separate `MONITOR LUT` selection that applies
+  after the creative look to the preview only. The encoder and recorded file
+  never see it, so an operator can judge a display or client LUT while the take
+  keeps the creative LUT or the Standard pass-through.
+- The renderer holds creative and monitor LUT atlases independently, with one
+  shared upload path. `CameraState.luts` is the single imported catalog;
+  `creativeLut` and `monitorLut` persist separately and clear when a file is
+  removed. ADR 0056.
+
+### Fixed — viewfinder exposure readouts
+
+- The viewfinder shutter pill prints the live shutter fraction in every mode
+  instead of the `auto` placeholder, matching the ISO pill and the deck card.
+- WB and focus values in the exposure column now sit on the right edge like ISO
+  and shutter, instead of drifting toward the centre.
 
 ### Added — independent AE and focus lock
 

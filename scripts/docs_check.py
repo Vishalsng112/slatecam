@@ -606,13 +606,28 @@ def check_probe_schema(files: list[str]) -> list[Finding]:
     return findings
 
 
+def check_published_matrix() -> list[Finding]:
+    path = os.path.join(ROOT, "README.md")
+    with open(path, encoding="utf-8", errors="replace") as handle:
+        text = handle.read()
+    if "generated/device-matrix.md" not in text:
+        return [Finding(
+            "ERROR",
+            "matrix",
+            "README.md",
+            0,
+            "README must link the generated device matrix",
+        )]
+    return []
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Deterministic documentation checks for SlateCam")
     parser.add_argument("--strict", action="store_true",
                         help="exit non-zero on any WARN or ERROR")
     parser.add_argument("--json", action="store_true", help="emit JSON")
     parser.add_argument("--check", action="append", choices=[
-        "links", "structure", "adr", "paths", "symbols", "legacy", "registry", "docs", "schema",
+        "links", "structure", "adr", "paths", "symbols", "legacy", "registry", "docs", "schema", "matrix",
     ], help="run only the named check (repeatable)")
     args = parser.parse_args()
 
@@ -628,6 +643,7 @@ def main() -> int:
         "registry": lambda: check_registry(files),
         "docs": lambda: check_docs_registry(docs),
         "schema": lambda: check_probe_schema(files),
+        "matrix": check_published_matrix,
     }
     selected = args.check or list(runners)
     findings: list[Finding] = []

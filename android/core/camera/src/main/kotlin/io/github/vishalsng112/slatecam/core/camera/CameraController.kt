@@ -768,6 +768,15 @@ class CameraController(private val context: Context) {
         }
     }
 
+    fun setFocusPullDiopters(value: Float) {
+        handler.post {
+            afRegion = null
+            if (focus.setManualImmediate(value, SystemClock.elapsedRealtime())) {
+                applyAndEmit()
+            }
+        }
+    }
+
     private fun ensureFocusRamp() {
         if (!focus.isRamping || focusRampScheduled) return
         focusRampScheduled = true

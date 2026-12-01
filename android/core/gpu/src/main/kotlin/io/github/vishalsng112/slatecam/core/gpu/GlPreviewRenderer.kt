@@ -18,6 +18,7 @@ import android.util.Log
 import android.view.Choreographer
 import android.view.Surface
 import io.github.vishalsng112.slatecam.core.common.EncoderPauseOffset
+import io.github.vishalsng112.slatecam.core.common.TimelapsePacer
 import io.github.vishalsng112.slatecam.core.common.ExposureSmoothing
 import io.github.vishalsng112.slatecam.core.common.NtscFramePacer
 import io.github.vishalsng112.slatecam.core.common.LutAtlas
@@ -85,14 +86,24 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
     private var uLutSize = 0
     private var uLutCols = 0
     private var uLutRows = 0
+    private var uMonitorLut = 0
+    private var uMonitorLutEnabled = 0
+    private var uMonitorLutSize = 0
+    private var uMonitorLutCols = 0
+    private var uMonitorLutRows = 0
 
-    private var lutTexture = 0
-    private var lutSize = 0f
-    private var lutCols = 0f
-    private var lutRows = 0f
-    private var lutEnabled = false
-    private var pendingLutSize = 0
-    private var pendingLutData: FloatArray? = null
+    private class LutSlot {
+        var texture = 0
+        var size = 0f
+        var cols = 0f
+        var rows = 0f
+        var enabled = false
+        var pendingSize = 0
+        var pendingData: FloatArray? = null
+    }
+
+    private val creativeLut = LutSlot()
+    private val monitorLut = LutSlot()
 
     private var intermediateFbo = 0
     private var intermediateTexture = 0
@@ -172,6 +183,10 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
     private var encoderBaseTimestampNs = -1L
 
     private val ntscPacer = NtscFramePacer()
+    private val timelapsePacer = TimelapsePacer()
+    private var encoderNominalFps = 30
+    private var encoderNtsc = false
+    private var timelapseIntervalMs = 0
 
     private val pauseOffset = EncoderPauseOffset()
 
@@ -321,16 +336,28 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
 
 
     fun setEncoderFrameRate(nominalFps: Int, ntsc: Boolean) {
-        handler.post { ntscPacer.configure(nominalFps, ntsc) }
+        handler.post {
+            encoderNominalFps = nominalFps
+            encoderNtsc = ntsc
+            ntscPacer.configure(nominalFps, ntsc)
+            timelapsePacer.configure(timelapseIntervalMs, nominalFps, ntsc)
+        }
+    }
+
+    fun setTimelapseInterval(intervalMs: Int) {
+        handler.post {
+            timelapseIntervalMs = intervalMs.coerceAtLeast(0)
+            timelapsePacer.configure(timelapseIntervalMs, encoderNominalFps, encoderNtsc)
+        }
     }
 
 
-    fun setEncoderPaused(paused: Boolean) {
+    fun setEncoderPaused(paused: Boolean, atNs: Long) {
         handler.post {
             if (paused) {
-                pauseOffset.pause(SystemClock.elapsedRealtimeNanos())
+                pauseOffset.pause(atNs)
             } else {
-                pauseOffset.resume(SystemClock.elapsedRealtimeNanos())
+                pauseOffset.resume(atNs)
             }
         }
     }
@@ -341,6 +368,7 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
             encoderBaseTimestampNs = -1L
             firstEncoderFrameReported = false
             pauseOffset.reset()
+            timelapsePacer.reset()
             captureEncoderTimestamps = true
         }
     }
@@ -352,21 +380,25 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
         }
     }
 
-    fun setLut(size: Int, data: FloatArray?) {
-        handler.post { uploadLut(size, data) }
+    fun setCreativeLut(size: Int, data: FloatArray?) {
+        handler.post { uploadLut(creativeLut, size, data) }
     }
 
-    private fun uploadLut(size: Int, data: FloatArray?) {
+    fun setMonitorLut(size: Int, data: FloatArray?) {
+        handler.post { uploadLut(monitorLut, size, data) }
+    }
+
+    private fun uploadLut(slot: LutSlot, size: Int, data: FloatArray?) {
         if (!started) {
-            pendingLutSize = size
-            pendingLutData = data
+            slot.pendingSize = size
+            slot.pendingData = data
             return
         }
-        if (lutTexture != 0) {
-            GLES20.glDeleteTextures(1, intArrayOf(lutTexture), 0)
-            lutTexture = 0
+        if (slot.texture != 0) {
+            GLES20.glDeleteTextures(1, intArrayOf(slot.texture), 0)
+            slot.texture = 0
         }
-        lutEnabled = false
+        slot.enabled = false
         if (data == null || size <= 1) return
 
         val layout = LutAtlas.layout(size)
@@ -379,8 +411,8 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
         )
         val ids = IntArray(1)
         GLES20.glGenTextures(1, ids, 0)
-        lutTexture = ids[0]
-        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, lutTexture)
+        slot.texture = ids[0]
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, slot.texture)
         GLES20.glTexParameteri(
             GLES20.GL_TEXTURE_2D,
             GLES20.GL_TEXTURE_MIN_FILTER,
@@ -404,15 +436,29 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
         GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bitmap, 0)
         bitmap.recycle()
 
-        lutSize = size.toFloat()
-        lutCols = layout.cols.toFloat()
-        lutRows = layout.rows.toFloat()
-        lutEnabled = true
+        slot.size = size.toFloat()
+        slot.cols = layout.cols.toFloat()
+        slot.rows = layout.rows.toFloat()
+        slot.enabled = true
         Log.i(
             TAG,
             "LUT uploaded: ${size}x${size}x$size atlas ${layout.width}x${layout.height} " +
                 "(${layout.cols}x${layout.rows} tiles)",
         )
+    }
+
+    private fun applyPendingLut(slot: LutSlot) {
+        val data = slot.pendingData ?: return
+        slot.pendingData = null
+        uploadLut(slot, slot.pendingSize, data)
+    }
+
+    private fun releaseLut(slot: LutSlot) {
+        if (slot.texture != 0) {
+            GLES20.glDeleteTextures(1, intArrayOf(slot.texture), 0)
+            slot.texture = 0
+        }
+        slot.enabled = false
     }
 
     @Volatile
@@ -494,11 +540,8 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
                         "preview=${previewWidth}x$previewHeight " +
                         "previewSurface=${eglSurfaceSize(outputEglSurface)}",
                 )
-                pendingLutData?.let { data ->
-                    val size = pendingLutSize
-                    pendingLutData = null
-                    uploadLut(size, data)
-                }
+                applyPendingLut(creativeLut)
+                applyPendingLut(monitorLut)
             } catch (t: Throwable) {
                 failure = t
             } finally {
@@ -806,6 +849,11 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
         uLutSize = GLES20.glGetUniformLocation(program, "uLutSize")
         uLutCols = GLES20.glGetUniformLocation(program, "uLutCols")
         uLutRows = GLES20.glGetUniformLocation(program, "uLutRows")
+        uMonitorLut = GLES20.glGetUniformLocation(program, "uMonitorLut")
+        uMonitorLutEnabled = GLES20.glGetUniformLocation(program, "uMonitorLutEnabled")
+        uMonitorLutSize = GLES20.glGetUniformLocation(program, "uMonitorLutSize")
+        uMonitorLutCols = GLES20.glGetUniformLocation(program, "uMonitorLutCols")
+        uMonitorLutRows = GLES20.glGetUniformLocation(program, "uMonitorLutRows")
 
         GLES20.glDeleteShader(vertex)
         GLES20.glDeleteShader(fragment)
@@ -967,21 +1015,37 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
             overlay = true,
             frameTimestampNs = frameTimestampNs,
         )
-        if (encoderActive && !pauseOffset.isPaused &&
+        val timelapsePts = if (timelapseIntervalMs > 0) {
+            timelapsePacer.next(frameTimestampNs)
+        } else {
+            null
+        }
+        val shouldEncode = if (timelapseIntervalMs > 0) {
+            timelapsePts != null
+        } else {
             ntscPacer.shouldEncode(frameTimestampNs)
-        ) {
+        }
+        if (encoderActive && !pauseOffset.isPaused && shouldEncode) {
             var firstFrameNs = 0L
-            val encoderTimestampNs = synchronized(encoderTimestamps) {
-                if (encoderBaseTimestampNs < 0L) {
-                    encoderBaseTimestampNs = frameTimestampNs
-                    if (!firstEncoderFrameReported) {
-                        firstEncoderFrameReported = true
-                        firstFrameNs = frameTimestampNs
+            val encoderTimestampNs = if (timelapsePts != null) {
+                if (!firstEncoderFrameReported) {
+                    firstEncoderFrameReported = true
+                    firstFrameNs = frameTimestampNs
+                }
+                timelapsePts
+            } else {
+                synchronized(encoderTimestamps) {
+                    if (encoderBaseTimestampNs < 0L) {
+                        encoderBaseTimestampNs = frameTimestampNs
+                        if (!firstEncoderFrameReported) {
+                            firstEncoderFrameReported = true
+                            firstFrameNs = frameTimestampNs
+                        }
+                        0L
+                    } else {
+                        (frameTimestampNs - encoderBaseTimestampNs - pauseOffset.offsetNs())
+                            .coerceAtLeast(0L)
                     }
-                    0L
-                } else {
-                    (frameTimestampNs - encoderBaseTimestampNs - pauseOffset.offsetNs())
-                        .coerceAtLeast(0L)
                 }
             }
             renderEncoder(encoderTimestampNs, frameTimestampNs)
@@ -1009,12 +1073,28 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
         )
         GLES20.glUniform1i(uTexture, 0)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE1)
-        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, lutTexture)
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, creativeLut.texture)
         GLES20.glUniform1i(uLut, 1)
-        GLES20.glUniform1i(uLutEnabled, if (lutEnabled) 1 else 0)
-        GLES20.glUniform1f(uLutSize, if (lutSize > 0f) lutSize else 2f)
-        GLES20.glUniform1f(uLutCols, if (lutCols > 0f) lutCols else 1f)
-        GLES20.glUniform1f(uLutRows, if (lutRows > 0f) lutRows else 1f)
+        GLES20.glUniform1i(uLutEnabled, if (creativeLut.enabled) 1 else 0)
+        GLES20.glUniform1f(uLutSize, if (creativeLut.size > 0f) creativeLut.size else 2f)
+        GLES20.glUniform1f(uLutCols, if (creativeLut.cols > 0f) creativeLut.cols else 1f)
+        GLES20.glUniform1f(uLutRows, if (creativeLut.rows > 0f) creativeLut.rows else 1f)
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE2)
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, monitorLut.texture)
+        GLES20.glUniform1i(uMonitorLut, 2)
+        GLES20.glUniform1i(uMonitorLutEnabled, if (monitorLut.enabled) 1 else 0)
+        GLES20.glUniform1f(
+            uMonitorLutSize,
+            if (monitorLut.size > 0f) monitorLut.size else 2f,
+        )
+        GLES20.glUniform1f(
+            uMonitorLutCols,
+            if (monitorLut.cols > 0f) monitorLut.cols else 1f,
+        )
+        GLES20.glUniform1f(
+            uMonitorLutRows,
+            if (monitorLut.rows > 0f) monitorLut.rows else 1f,
+        )
         GLES20.glUniform1i(uInputHlg, if (tenBitSource) 1 else 0)
         GLES20.glUniform1i(uOutputHlg, if (!isPreview && tenBitSource) 1 else 0)
         GLES20.glUniform1i(uIsPreview, if (isPreview) 1 else 0)
@@ -1266,7 +1346,9 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
         drawCopy()
 
         if (captureEncoderTimestamps) {
-            synchronized(encoderTimestamps) { encoderTimestamps += frameTimestampNs }
+            synchronized(encoderTimestamps) {
+                encoderTimestamps += frameTimestampNs - pauseOffset.offsetNs()
+            }
         }
         EGLExt.eglPresentationTimeANDROID(display, encoderEglSurface, timestampNs)
         if (!EGL14.eglSwapBuffers(display, encoderEglSurface)) {
@@ -1421,7 +1503,9 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
 
         if (surface == encoderEglSurface) {
             if (captureEncoderTimestamps) {
-                synchronized(encoderTimestamps) { encoderTimestamps += frameTimestampNs }
+                synchronized(encoderTimestamps) {
+                    encoderTimestamps += frameTimestampNs - pauseOffset.offsetNs()
+                }
             }
             EGLExt.eglPresentationTimeANDROID(display, surface, timestampNs)
         }
@@ -1478,11 +1562,8 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
             copyProgram = 0
         }
         releaseIntermediate()
-        if (lutTexture != 0) {
-            GLES20.glDeleteTextures(1, intArrayOf(lutTexture), 0)
-            lutTexture = 0
-            lutEnabled = false
-        }
+        releaseLut(creativeLut)
+        releaseLut(monitorLut)
         if (analysisFbo != 0) {
             GLES20.glDeleteFramebuffers(1, intArrayOf(analysisFbo), 0)
             analysisFbo = 0
@@ -1586,6 +1667,11 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
             uniform float uLutSize;
             uniform float uLutCols;
             uniform float uLutRows;
+            uniform sampler2D uMonitorLut;
+            uniform int uMonitorLutEnabled;
+            uniform float uMonitorLutSize;
+            uniform float uMonitorLutCols;
+            uniform float uMonitorLutRows;
 
             float luma2020(vec3 c) {
                 return dot(c, vec3(0.2627, 0.6780, 0.0593));
@@ -1733,26 +1819,29 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
                 return clamp(g, 0.0, 1.0);
             }
 
-            vec3 lutSlice(float slice, vec3 c) {
-                float n = uLutSize;
-                float tileX = mod(slice, uLutCols);
-                float tileY = floor(slice / uLutCols);
+            vec3 lutSlice(sampler2D lut, float n, float cols, float rows,
+                          float slice, vec3 c) {
+                float tileX = mod(slice, cols);
+                float tileY = floor(slice / cols);
                 float red = clamp(c.r, 0.0, 1.0) * (n - 1.0) + 0.5;
                 float green = clamp(c.g, 0.0, 1.0) * (n - 1.0) + 0.5;
                 vec2 uv = vec2(
-                    (tileX * n + red) / (n * uLutCols),
-                    (tileY * n + green) / (n * uLutRows)
+                    (tileX * n + red) / (n * cols),
+                    (tileY * n + green) / (n * rows)
                 );
-                return texture2D(uLut, uv).rgb;
+                return texture2D(lut, uv).rgb;
             }
 
-            vec3 applyLut(vec3 c) {
-                float n = uLutSize;
+            vec3 applyLut(sampler2D lut, float n, float cols, float rows, vec3 c) {
                 float slice = clamp(c.b, 0.0, 1.0) * (n - 1.0);
                 float b0 = floor(slice);
                 float b1 = min(b0 + 1.0, n - 1.0);
                 float blend = slice - b0;
-                return mix(lutSlice(b0, c), lutSlice(b1, c), blend);
+                return mix(
+                    lutSlice(lut, n, cols, rows, b0, c),
+                    lutSlice(lut, n, cols, rows, b1, c),
+                    blend
+                );
             }
 
             void main() {
@@ -1805,7 +1894,16 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
                 // 6. Look gamma then the display-referred creative LUT.
                 c = applyGammaLook(c);
                 if (uLutEnabled == 1) {
-                    c = applyLut(c);
+                    c = applyLut(uLut, uLutSize, uLutCols, uLutRows, c);
+                }
+                if (uIsPreview == 1 && uMonitorLutEnabled == 1) {
+                    c = applyLut(
+                        uMonitorLut,
+                        uMonitorLutSize,
+                        uMonitorLutCols,
+                        uMonitorLutRows,
+                        c
+                    );
                 }
 
                 if (uZebra == 1 && luma709(c) >= uZebraThreshold) {

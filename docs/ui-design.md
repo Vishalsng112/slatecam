@@ -53,7 +53,7 @@ module owns the data.
 | Diagnostics | Device database, quirks, calibration state, reports | Controls sheet card (last) |
 | Future AI | Subject tracking, focus assist, local assistant | Reserved |
 | Media library | Clip library, playback, share/delete, free space | Clips screen |
-| Settings | Theme, help, diagnostics, privacy | Reserved |
+| Settings | Theme, help, diagnostics, privacy | Settings screen |
 
 ## 3. Final layout
 
@@ -213,10 +213,20 @@ aliasing on phones in landscape.
   The camera closes while reviewing and reopens on return.
 - Grid: newest first, thumbnail, duration, resolution, size, date, free space.
   Empty and error states are explicit; Refresh re-queries MediaStore.
-- Player: play/pause, scrub, mute, current/total time, share via the system
-  sheet, delete with confirmation. Deleting removes the MediaStore entry and the
-  gyro sidecar, then refreshes the grid.
+- Batch: Select clips (or long-press a tile) enters selection with check badges.
+  Select all, Delete selected and Cancel sit in the header; the confirmation
+  names the count and partial failures report `N of M clips deleted`. Each clip
+  removes its MediaStore row and gyro sidecar.
+- Player: play/pause, scrub, mute, previous/next frame, `F <n> · time` readout,
+  current/total time, share via the system
+  sheet, rename and delete with confirmation. Rename updates the MediaStore
+  `DISPLAY_NAME`, keeps the clip in the `Movies/SlateCam` album and renames the
+  gyro sidecar to the new base name. Deleting removes the MediaStore entry and
+  the gyro sidecar, then refreshes the grid. Frame step uses the clip's detected
+  frame rate and is disabled when the metadata has no rate.
 - Clips are app-owned in `Movies/SlateCam`; the library never uploads anything.
+  Recording targets the selected MediaStore volume (primary, SD card or USB),
+  while the library lists `Movies/SlateCam` from every external volume.
 
 ### 4.6 Audio
 
@@ -263,6 +273,23 @@ aliasing on phones in landscape.
   no lenses are known, so the setup remains reachable after Skip.
 - Completion shows a toast with the discovered lens count; errors stay visible
   in the Diagnostics card and as a dismissible snackbar.
+
+### 4.9 Settings, About and Help
+
+- A gear in the top tool cluster opens a full-screen `SETTINGS` route; it refuses
+  while recording so a take is never hidden behind it.
+- **Storage** lists every MediaStore destination with free space and lets the
+  operator select one; existing clips do not move.
+- **Diagnostics** shows device key, camera, database version, report date and
+  quirks, with Scan device, Export report and Reload database actions.
+- **About** shows the installed `versionName (versionCode)` from the host plus
+  the device database version and the local-only statement.
+- **Help** lists the viewfinder gestures, exposure column, top tools, record
+  ring and clip workflow; **Privacy** states that footage and reports never
+  leave the device.
+- There is one true-black theme; no theme toggle is shown because there is no
+  second theme to select.
+
 
 ## 5. Element inventory
 
@@ -315,11 +342,19 @@ aliasing on phones in landscape.
 | Frame rate | Enabled rates at this size: 24/25/30, 48/50/60 slow motion, 100/120/200/240 high speed where proven | `selectRecordingMode` |
 | Bit depth | 10-bit, 8-bit (when the combination exists) | `selectRecordingMode` |
 | Codec | H.265 (HEVC), H.264 (AVC); 10-bit is H.265 only | `selectRecordingMode` |
-| Dynamic range | SDR, HLG; HLG is 10-bit H.265 only | `selectRecordingMode` |
+| Dynamic range | SDR · BT.709 or HLG · BT.2020; HLG is 10-bit H.265 only | `selectRecordingMode` |
+| Recommended profile | `Device recommends HLG10` or `Device recommends HDR10 · SlateCam records HLG10 or SDR`; never an HDR10 delivery label | report `dynamic_range.recommended_profile` |
+| Colour space | Read-only line for the active mode: `BT.709` or `BT.2020`, plus `limited range` | derived from the transfer |
 | Bitrate | VBR (system) or CBR 20/40/60/80/100 Mbps | `setRecordingBitrate` |
+| Timelapse | Off, 0.5 s, 1 s, 2 s, 5 s, 10 s, 30 s; accelerated video, audio off | `setTimelapseInterval` |
+| Storage | Primary, SD card or USB volume from MediaStore; selected destination persists and falls back to primary | `setStorageDestination` |
 
 Rows with only one possible value are hidden; the active format is always in
-the deck header. Frame rates are grouped as standard (`23.976/24/25/29.97/30`),
+the deck header. A refused bit depth, codec or transfer stays visible as a red
+no-op chip with its probe/encoder reason in the tooltip; 10-bit and HLG also
+print `10-bit unavailable · …` / `HLG unavailable · …` under their rows. Frame
+rate chips use the actual mode reason. OIS/EIS chips stay visible with “This
+lens does not advertise …” when the capability flag is false. Frame rates are grouped as standard (`23.976/24/25/29.97/30`),
 slow motion (`48/50/59.94/60`) and high speed (`100/120/200/240`), with a
 divider between groups. Every canonical rate is shown; a rate the active
 resolution/aspect cannot record is disabled and red with a “not supported at
@@ -424,6 +459,9 @@ HAL-selected values as coalesced telemetry (one snapshot per ~100 ms window) so
 the viewfinder ISO/shutter pills and the deck's Exposure card follow AE
 convergence, including a torch-induced exposure change. The viewfinder exposure
 column rebuilds from the telemetry notifier, not only from full-state pushes.
+The viewfinder shutter pill always prints the live shutter fraction in every
+mode, including AE and P; it never falls back to an `auto` placeholder. Every
+readout pill keeps its label on the left and its value on the right.
 
 ### 5.5 Focus and stabilization card
 
@@ -435,6 +473,7 @@ The card sits after Exposure in the primary column.
 | Manual focus slider (only when `MF`) | `setFocusDiopters` | Current |
 | Stabilization chips (`Off`, `OIS`, `EIS`; `Gyro` when installed) | `setStabilizationMode` | Current |
 | Focus distance readout | `focusDiopters` / `focusMax` | Current (in MF) |
+| Focus pull A/B marks and Start/Cancel | `setFocusPullPoint`, `startFocusPull`, `cancelFocusPull` | Current (MF) |
 | AF lock | `setFocusLock` | Current (range + AF OFF) |
 
 Focus modes are per sensor. Stabilization is one choice: `stabilizationModes`
@@ -511,8 +550,9 @@ The same widgets serve both orientations; nothing is duplicated per layout.
 |---|---|---|
 | Profile chips: Standard / SlateLook / Cine + user profiles, plus **New** | `setProfile`, `createPictureProfile` | Current |
 | Rename / delete the active user profile | `renamePictureProfile`, `deletePictureProfile` | Current |
-| Creative LUT selection / reload | `setCreativeLut`, `reloadLuts` | Future (native path exists, UI hidden) |
-| LUT SAF picker | requires plugin/native picker | Future |
+| Creative LUT selection / reload | `setCreativeLut`, `reloadLuts` | Current |
+| Monitor LUT selection (preview only) | `setMonitorLut` | Current — separate slot, never reaches the encoder (ADR 0056) |
+| LUT SAF picker | `importLut` through the system document picker | Current |
 | Detail controls (V/H, crispening, highlight) | spatial detail pass | Future |
 | Creative vignette | shader effect | Future |
 | Colour-space menu (SDR/HLG) | gated by probe | Future |
@@ -545,8 +585,16 @@ profile falls back to Standard. Every editor row has a reset icon that restores
 that one parameter; **Reset all parameters** restores the whole profile to the
 library defaults.
 
-Creative LUT selection and reload are not exposed while the LUT workflow is
-deferred; the native `setCreativeLut` / `reloadLuts` paths stay in the bridge.
+Creative LUT selection, import and reload run from the Look card. The import
+picker copies a `.cube` file into app-private storage; imported files join one
+shared library, listed as `None` plus each file. `Creative LUT` is baked into
+both the preview and the recording. `Monitor LUT` is a second, independent
+selection that applies only to the preview after the creative look, so the
+operator can judge a display or client transform while the take keeps the
+creative LUT or the untouched Standard profile. The monitor row stays available
+under Standard; the creative row is disabled there because Standard is the
+sensor pass-through. Both selections persist and fall back to off when the file
+is removed.
 
 Gamma presets are look curves in the delivery domain, not container transfers.
 S-Log/HLG/S-Gamut gamut modes are not offered until a recordable-log delivery
@@ -596,7 +644,9 @@ only the preview EGL surface and viewport change.
 
 All monitor toggles live in the Controls sheet's Monitoring card. Overlays render
 over the preview, and the histogram/waveform cards stack at the bottom-left of
-the image frame only while enabled.
+the image frame only while enabled. The histogram and waveform cross the bridge
+as packed 16-bit little-endian bytes; the painters decode them at draw time, so
+no boxed integer lists are built on the platform thread.
 Framing guides draw one selected type, confined to the displayed image
 rectangle: thirds, centre cross, a 5% safe-area inset, or a gapped crosshair.
 They stay aligned with the recorded aspect when the preview is letterboxed.
@@ -721,6 +771,7 @@ they are the preferred selector for widget tests and AI traversal.
 | `deck.scroll` | Sheet card scroller |
 | `deck.card.<id>` | Card (`recording`, `lens-set`, `exposure`, `audio`, `look`, `white-balance`, `monitoring`, `focus`, `processing`, `device`, `recording-error`) |
 | `deck.chip.<group>.<value>` | Choice chip inside a card |
+| `deck.chip.creative-lut.<id>` / `deck.chip.monitor-lut.<id>` | Creative / preview-only monitoring LUT chips |
 | `deck.lens.<cameraId>` | Header lens circle |
 | `deck.report.run` / `.export` / `.reload` | Device report scan, export and database reload |
 

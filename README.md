@@ -29,9 +29,9 @@ test encode before offering 10-bit. If something is not available, the control
 is disabled and the app shows the reason.
 
 > [!TIP]
-> **Download SlateCam 1.2.0**
+> **Download SlateCam 1.3.0**
 >
-> Get `SlateCam-1.2.0.apk` from the [latest release](https://github.com/Vishalsng112/slatecam/releases/latest).
+> Get `SlateCam-1.3.0.apk` from the [latest release](https://github.com/Vishalsng112/slatecam/releases/latest).
 > Android 13 or newer. The APK is signed by the project, and updates install over the previous GitHub build.
 
 ## Features
@@ -39,35 +39,40 @@ is disabled and the app shows the reason.
 | Category | What you get |
 |---|---|
 | **Exposure** | AE, P, S and M. ISO, shutter speed or angle, exposure compensation, zebra, AE lock. |
-| **Focus** | CAF by default where the lens supports it, plus one-shot AF and manual focus. Tap to focus, AF lock, peaking. |
-| **Recording** | HEVC and AAC, 720p up to the sensor's full readout, 16:9 or 4:3. 23.976–60 fps, plus 100–240 where supported. VBR or 20–100 Mbps CBR. Pause and resume. 10-bit HLG on verified devices. |
+| **Focus** | CAF by default where the lens supports it, plus one-shot AF and manual focus. Tap to focus, AF lock, peaking, marked A→B focus pulls. |
+| **Recording** | HEVC and AAC, 720p up to the sensor's full readout, 16:9 or 4:3. 23.976–60 fps, plus 100–240 where supported. VBR or 20–100 Mbps CBR. Pause and resume, timelapse intervals, storage destination, storage/battery/audio-focus guards. 10-bit HLG on verified devices. |
 | **Monitoring** | Histogram, waveform, zebra, false colour, guides, and live ISO, shutter, focus distance, zoom and audio levels. |
-| **Colour** | Standard and custom profiles with black level, gamma, knee, saturation and hue. 3D LUTs. |
+| **Colour** | Standard and custom profiles with black level, gamma, knee, saturation and hue. Creative and preview-only monitoring 3D LUTs. |
 | **Lenses** | Pick any lens the probe can reach, build a lens set, keep the look matched when switching, per-lens exposure trim. |
 | **Audio** | Input selection, gain, limiter, stereo meter. |
 | **Stabilisation** | Off, OIS or EIS when the phone reports it. |
-| **Extras** | Named shoot profiles, gyro sidecar, thermal guard, device report. |
+| **Library** | Playback with frame-step scrubbing, batch delete, rename, share. |
+| **Extras** | Named shoot profiles, gyro sidecar, thermal guard, device report, settings/about/help. |
 
 ## Tested on
 
-| Device | 10-bit | Notes |
-|---|---|---|
-| POCO X6 Pro 5G | No | Main10 is advertised, but the test encode rejects it. Lens switching verified. |
-| Xiaomi Pad 6 | No | 8-bit tablet. No 10-bit mode is exposed. |
-| OnePlus Pad 3 | Yes | HLG verified at 4K, FHD and 4:3. Earlier test bench. |
+The published matrix is generated from probe evidence, not a hand-written
+claim: [`docs/generated/device-matrix.md`](docs/generated/device-matrix.md).
+It records each bench device's current 10-bit HLG verdict, lens-switch evidence
+and role (current bench or historical).
 
-Other devices start at 8-bit SDR. To add one, run the report from the Device card
-and share `probe.json` with an issue.
+Current bench: POCO X6 Pro 5G and Xiaomi Pad 6. The OnePlus Pad 3 entry is
+historical evidence. New devices stay `not_recorded` until a real report and
+recording exercise them.
+
+To add a device, run the device report from Settings/Diagnostics and share
+`probe.json` with an issue.
 
 ## Install
 
 1. Download the APK from the [latest release](https://github.com/Vishalsng112/slatecam/releases/latest).
 2. Allow Camera, Microphone and notifications when Android asks.
 3. SlateCam scans the device and opens the rear camera in a wide 1080p30 mode.
-4. Use the mode chips at the bottom for resolution, aspect and frame rate. **Controls** opens everything else.
+4. Use the mode chips at the bottom for resolution, aspect and frame rate. **Controls** opens everything else; the gear in the top tools opens Settings, About and Help.
+5. The Video format card also carries the timelapse interval and the recording destination when more than one volume is mounted.
 
-Clips are saved to `Movies/SlateCam` and appear in the in-app gallery, where you
-can play, share or delete them.
+Clips are saved to `Movies/SlateCam` on the selected volume and appear in the
+in-app gallery, where you can play, frame-step, rename, share or delete them.
 
 > [!NOTE]
 >
@@ -80,7 +85,9 @@ can play, share or delete them.
 > 10-bit HLG is not universal. It appears only after the probe and a test encode pass. Long 4K takes get hot; the thermal guard ends the take with a reason instead of dropping frames.
 
 - Preview quality (`Full`, `1080`, `720`) only changes the viewfinder.
-- Bluetooth and USB microphones are not selectable yet.
+- Timelapse is video-only; it records no audio or gyro sidecar.
+- SD card / USB-C SSD recording requires the volume to be mounted and indexed by MediaStore.
+- Bluetooth SCO inputs are low quality; the app does not yet show a dedicated warning.
 - Switching between GitHub and F-Droid builds needs one uninstall.
 
 ## Privacy

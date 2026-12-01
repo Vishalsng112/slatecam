@@ -1,6 +1,11 @@
 package io.github.vishalsng112.slatecam.core.probe
 
+import io.github.vishalsng112.slatecam.core.probe.model.EglCapabilitiesInfo
+import io.github.vishalsng112.slatecam.core.probe.model.GlesInfo
+import io.github.vishalsng112.slatecam.core.probe.model.GpuCapabilitiesInfo
 import io.github.vishalsng112.slatecam.core.probe.model.ProbeReport
+import io.github.vishalsng112.slatecam.core.probe.model.Verification
+import io.github.vishalsng112.slatecam.core.probe.model.VerificationCheck
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.JsonObject
@@ -43,6 +48,79 @@ class ProbeReportRoundTripTest {
 
         assertEquals(null, original.displays.first().maxRefreshHz)
         assertEquals(null, original.verification.checks.firstOrNull()?.width)
+    }
+
+    @Test
+    fun `gpu and egl blocks are absent in old reports`() {
+        val report = ProbeRunner.json.decodeFromString<ProbeReport>(unverified())
+        assertEquals(null, report.system.gles)
+        assertEquals(null, report.system.gpuCapabilities)
+        assertEquals(null, report.system.eglCapabilities)
+    }
+
+    @Test
+    fun `gpu capability blocks round-trip`() {
+        val original = ProbeRunner.json.decodeFromString<ProbeReport>(unverified())
+        val extended = original.copy(
+            system = original.system.copy(
+                gles = GlesInfo(
+                    version = "OpenGL ES 3.2",
+                    vendor = "Qualcomm",
+                    renderer = "Adreno (TM) 740",
+                    shadingLanguageVersion = "OpenGL ES GLSL ES 3.20",
+                    extensions = listOf("GL_EXT_color_buffer_float"),
+                    maxTextureSize = 16384,
+                    maxRenderbufferSize = 16384,
+                ),
+                gpuCapabilities = GpuCapabilitiesInfo(
+                    floatRenderTargets = true,
+                    halfFloatRenderTargets = true,
+                    bt2020Linear = true,
+                    bt2020Pq = false,
+                    bt2020Hlg = true,
+                    tenBitConfig = true,
+                ),
+                eglCapabilities = EglCapabilitiesInfo(
+                    version = "1.5",
+                    vendor = "Android",
+                    extensions = listOf("EGL_KHR_gl_colorspace"),
+                    glColorspace = true,
+                    tenBitWindowConfig = true,
+                ),
+            ),
+        )
+
+        val decoded = ProbeRunner.json.decodeFromString<ProbeReport>(
+            ProbeRunner.json.encodeToString(extended),
+        )
+        assertEquals(extended.system.gles, decoded.system.gles)
+        assertEquals(extended.system.gpuCapabilities, decoded.system.gpuCapabilities)
+        assertEquals(extended.system.eglCapabilities, decoded.system.eglCapabilities)
+    }
+
+    @Test
+    fun `verification rate round-trips`() {
+        val original = ProbeRunner.json.decodeFromString<ProbeReport>(unverified())
+        val extended = original.copy(
+            verification = Verification(
+                ran = true,
+                checks = listOf(
+                    VerificationCheck(
+                        id = "hevc_main10_encode_uhd",
+                        status = "pass",
+                        detail = "3840x2160@60: test",
+                        width = 3840,
+                        height = 2160,
+                        fps = 60,
+                    ),
+                ),
+            ),
+        )
+
+        val decoded = ProbeRunner.json.decodeFromString<ProbeReport>(
+            ProbeRunner.json.encodeToString(extended),
+        )
+        assertEquals(60, decoded.verification.checks.single().fps)
     }
 
     @Test

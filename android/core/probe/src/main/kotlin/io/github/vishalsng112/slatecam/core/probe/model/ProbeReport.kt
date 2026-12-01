@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 const val SCHEMA_ID = "slatecam.probe"
 
 
-const val SCHEMA_VERSION = "1.13.0"
+const val SCHEMA_VERSION = "1.15.0"
 
 @Serializable
 data class ProbeReport(
@@ -67,6 +67,39 @@ data class SystemInfo(
     @SerialName("free_storage_mb") val freeStorageMb: Long,
     @SerialName("native_page_size_kb") val nativePageSizeKb: Long,
     val gyro: GyroInfo? = null,
+    val gles: GlesInfo? = null,
+    @SerialName("gpu_capabilities") val gpuCapabilities: GpuCapabilitiesInfo? = null,
+    @SerialName("egl_capabilities") val eglCapabilities: EglCapabilitiesInfo? = null,
+)
+
+@Serializable
+data class GlesInfo(
+    val version: String,
+    val vendor: String,
+    val renderer: String,
+    @SerialName("shading_language_version") val shadingLanguageVersion: String,
+    val extensions: List<String> = emptyList(),
+    @SerialName("max_texture_size") val maxTextureSize: Int,
+    @SerialName("max_renderbuffer_size") val maxRenderbufferSize: Int,
+)
+
+@Serializable
+data class GpuCapabilitiesInfo(
+    @SerialName("float_render_targets") val floatRenderTargets: Boolean,
+    @SerialName("half_float_render_targets") val halfFloatRenderTargets: Boolean,
+    @SerialName("bt2020_linear") val bt2020Linear: Boolean,
+    @SerialName("bt2020_pq") val bt2020Pq: Boolean,
+    @SerialName("bt2020_hlg") val bt2020Hlg: Boolean,
+    @SerialName("ten_bit_config") val tenBitConfig: Boolean,
+)
+
+@Serializable
+data class EglCapabilitiesInfo(
+    val version: String,
+    val vendor: String,
+    val extensions: List<String> = emptyList(),
+    @SerialName("gl_colorspace") val glColorspace: Boolean,
+    @SerialName("ten_bit_window_config") val tenBitWindowConfig: Boolean,
 )
 
 @Serializable
@@ -355,4 +388,5 @@ data class VerificationCheck(
     @SerialName("duration_ms") val durationMs: Long? = null,
     val width: Int? = null,
     val height: Int? = null,
+    val fps: Int? = null,
 )

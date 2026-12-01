@@ -1,6 +1,7 @@
 # ADR 0050 — Pause/resume a take without a second file
 
-- **Status:** Accepted
+- **Status:** Superseded in part
+- **Superseded in part by:** ADR 0062 (gyro sidecar)
 - **Date:** 2026-12-01
 - **Phase:** 3 (recording correctness)
 - **Depends on:** ADR 0028 (audio), ADR 0049 (A/V take origin)
@@ -39,10 +40,9 @@ clip either.
 6. **The pause control is part of the record action, not the deck.** A
    pause/resume button appears beside the record ring while recording; the
    record ring still stops the take. Tests use `capture.pause`.
-7. **Gyro sidecar is skipped for a paused take.** The sidecar stores raw camera
-   timestamps and cannot yet be compressed by pause intervals without
-   corrupting alignment. Recording a sidecar that disagrees with the clip would
-   be worse than omitting it; a follow-up will compress both timelines.
+7. **Gyro sidecar is skipped for a paused take (superseded by ADR 0062).** The
+   original decision stored raw camera timestamps and could not compress them
+   without corrupting alignment. ADR 0062 now compresses both timelines.
 
 ## Alternatives considered
 
@@ -66,4 +66,5 @@ clip either.
   interval.
 - The preview keeps running, so composition and exposure can be checked during
   the pause.
-- A paused take has no gyro sidecar until the alignment follow-up lands.
+- A paused take has a gyro sidecar aligned to the compressed timeline since
+  ADR 0062; it was omitted before that follow-up.

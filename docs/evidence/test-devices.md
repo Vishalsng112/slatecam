@@ -2556,3 +2556,209 @@ inside it; the scrim carries its own `IgnorePointer`.
 
 No `ParentData` exception in logcat on either device after the fix.
 `flutter analyze` and `flutter test` pass.
+
+## Preview-only monitoring LUT (build 12000, 2026-12-01)
+
+The Look card exposes a second `MONITOR LUT` row over the shared `.cube`
+library. A 2×2 LUT that halves green and blue was imported on the tablet to make
+the monitor path obvious.
+
+| Device | Build | Result |
+|---|---|---|
+| OnePlus Pad 3 (`OPD2415`, Android 17) | debug, arm64 | `MONITOR LUT` selected `monitor-warm`; logcat showed `LUT uploaded: 2x2x2 atlas 4x2`; the live preview turned strongly red while the deck stayed readable; no shader or GL error |
+| OnePlus Pad 3 (`OPD2415`, Android 17) | debug, arm64 | Recorded `SlateCam_20261201_235439.mp4` with the red monitor LUT active; the extracted encoder frame is neutral, so the monitor slot never reached the recording |
+
+The creative row remained on `None` and the profile on Standard during the
+take, so the neutral encoded frame also confirms the monitor slot is independent
+of the creative look.
+
+## Compact analysis payload (build 12000, 2026-12-02)
+
+The histogram and waveform now cross Pigeon as 16-bit packed bytes (`64 + 1024`
+cells, 2,176 bytes) instead of boxed integer lists.
+
+| Device | Build | Result |
+|---|---|---|
+| OnePlus Pad 3 (`OPD2415`, Android 17) | debug, arm64 | Histogram and waveform both drew live at 2 Hz with no Pigeon, typed-data or GL error; logcat carried no app-side failure around the monitor updates |
+
+The histogram showed the expected 64-bar distribution and the waveform drew its
+64×16 grid; toggling either overlay changed the monitor state without a
+rebuild of the camera pipeline.
+
+## GPU/EGL capability collection (build 12000, 2026-12-02)
+
+The probe launched with `--ez run_probe true`, wrote `files/probe.json` and
+reported the new blocks under `system`.
+
+| Device | Build | Result |
+|---|---|---|
+| OnePlus Pad 3 (`OPD2415`, Android 17) | debug, arm64 | Schema 1.14.0 / prober 1.15.0; GLES `OpenGL ES 3.2`, renderer `Adreno (TM) 830`, 125 extensions, max texture/renderbuffer 16384; EGL 1.5, 43 extensions; float and half-float render targets, BT.2020 linear/PQ/HLG and a 10-bit window config all reported true |
+
+No GPU/EGL warning was emitted. The probe ran with the renderer's display still
+alive and the preview remained usable afterwards.
+
+## Per-rate 10-bit verification (build 12000, 2026-12-02)
+
+| Device | Build | Result |
+|---|---|---|
+| OnePlus Pad 3 (`OPD2415`, Android 17) | debug, arm64 | Schema 1.15.0 / prober 1.16.0; `hevc_main10_encode` checks recorded `fps: 30` at 4096×3072, 3840×2160, 1920×1080 and 1440×1080; `uhd60_10bit` is unsupported on this device, so no 60 fps preset was marked verified |
+
+The rate ceiling rule is covered by `VerificationCoverageTest`: a 60 fps pass
+covers 24/25/30/60, a 30 fps pass covers 24/25/30 and never 60, and an absent
+rate covers nothing.
+
+## Recommended ten-bit profile (build 12000, 2026-12-02)
+
+| Device | Build | Result |
+|---|---|---|
+| OnePlus Pad 3 (`OPD2415`, Android 17) | debug, arm64 | Probe reports `recommended_profile: hlg10`; the Video format card shows `Device recommends HLG10` and no HDR10 delivery label |
+
+The HDR10 branch is covered by the control-deck test with a prepared state:
+it shows `Device recommends HDR10 · SlateCam records HLG10 or SDR`.
+
+## Declared transfer and colour space (build 12000, 2026-12-02)
+
+| Device | Build | Result |
+|---|---|---|
+| OnePlus Pad 3 (`OPD2415`, Android 17) | debug, arm64 | Deck header and Video format card declare `8-bit SDR · BT.709` / `10-bit HLG · BT.2020`; switching SDR↔HLG updates both chip text and the active colour-space line |
+| OnePlus Pad 3 (`OPD2415`, Android 17) | debug, arm64 | Recorded SDR clip probes as HEVC Main, `yuv420p`, `bt709` primaries/transfer/space, `tv` range; recorded HLG clip probes as HEVC Main 10, `yuv420p10le`, `bt2020` primaries/space, `arib-std-b67` transfer, `tv` range |
+
+`ffprobe` read the metadata from the recorded MP4, so the declared menu and the
+container tags agree for both transfers.
+
+## Gyro sidecar across pause (build 12000, 2026-12-02)
+
+A 1 s + 3 s pause + 1 s take recorded `SlateCam_20261202_012240.mp4`.
+The clip reports 3.70 s; the sidecar has 110 frames spanning 3.64 s with a
+maximum frame gap of 36.6 ms and no negative or gap-over-100 ms entries. Raw
+gyro samples were 550; paused samples were dropped and the post-pause samples
+shifted onto the clip timeline.
+
+The sidecar path is `files/gyro/SlateCam_20261202_012240.gyro.json`.
+
+## Timelapse / intervalometer (build 12000, 2026-12-02)
+
+| Device | Build | Result |
+|---|---|---|
+| OnePlus Pad 3 (`OPD2415`, Android 17) | debug, arm64 | 1 s interval selected; a 5 s real take recorded `SlateCam_20261202_014449.mp4` as HEVC 1920×1080, **5 frames / 0.167 s**, 30 fps, `yuv420p`; `ffprobe` shows a video stream only, no audio |
+
+The Video format card showed `1s` selected and the note `Timelapse records
+video only; audio is off.` The preview stayed live during the run.
+
+## Marked focus pull A→B (build 12000, 2026-12-02)
+
+On the OnePlus Pad 3 in MF, A was marked at **0.44 D** and B at **8.07 D**, then
+a **2 s** pull was started from the Focus card. The card showed `Pulling`,
+`Cancel` and the progress bar; the MF slider moved through the rack and settled
+at **8.11 D** when the pull completed. The start control returned to `Start
+pull` and the A/B marks stayed visible.
+
+## Lens-role heuristics (build 12000, 2026-12-02)
+
+| Device | Build | Result |
+|---|---|---|
+| OnePlus Pad 3 (`OPD2415`, Android 17) | debug, arm64 | Probe still reports camera 0 back and camera 1 front as `default` / `only_camera`; no regression on a single-lens-per-facing device |
+
+The wide-phone, wide+tele, relative-macro and large fixed-focus cases are
+covered by `CameraRolesTest`.
+
+## Gate reasons in the UI (build 12000, 2026-12-02)
+
+| Device | Build | Result |
+|---|---|---|
+| OnePlus Pad 3 (`OPD2415`, Android 17) | debug, arm64 | Video format card renders normally with 10-bit/HLG available; blocked 10-bit, blocked HLG, disabled frame-rate and unavailable OIS cases are covered by the control-deck tests and show the inline `… unavailable · reason` text or reason tooltip |
+
+The device has no blocked delivery option at the current mode, so the inline
+reason branch was exercised by the prepared-state widget tests rather than by
+forcing a fake failure on the bench.
+
+## Storage-full recovery (build 12000, 2026-12-02)
+
+| Device | Build | Result |
+|---|---|---|
+| OnePlus Pad 3 (`OPD2415`, Android 17) | debug, arm64 | Normal 2 s take committed as `SlateCam_20261202_023859.mp4` after the storage guard landed; no regression in start/finalize |
+| Unit tests | — | `RecordingStorageTest` covers the 60-second payload + reserve calculation, high-vs-low bitrate requirement and the refusal boundary |
+
+The low-space branch was not forced on the bench because filling the shared
+internal volume would put the device and other app data at risk. The guard uses
+the same `MediaLibrary.storage()` volume as MediaStore and `ClipRecorder.fatalError`
+for muxer failures.
+
+## Low-battery stop (build 12000, 2026-12-02)
+
+| Device | Build | Result |
+|---|---|---|
+| OnePlus Pad 3 (`OPD2415`, Android 17) | debug, arm64 | Recording started, battery forced unplugged at 4%; the take stopped with `battery low: 4% · clip saved`; `SlateCam_20261202_024508.mp4` finalized as 1.77 s with 52 video and 83 audio frames |
+
+`adb shell dumpsys battery reset` restored the real battery state afterwards.
+`RecordingBatteryTest` covers the 5% threshold, charging bypass and unknown level.
+
+## Audio interruption (build 12000, 2026-12-02)
+
+| Device | Build | Result |
+|---|---|---|
+| OnePlus Pad 3 (`OPD2415`, Android 17) | debug, arm64 | A normal take requested `AUDIOFOCUS_GAIN` with `USAGE_MEDIA/CONTENT_TYPE_SPEECH` and abandoned it after finalize (`dumpsys audio`); the clip committed as `SlateCam_20261202_025353.mp4` |
+| Unit tests | — | `AudioInterruptionTest` covers gain vs permanent, transient and duck losses |
+
+A focus-loss simulation was not forced on the bench: launching another
+foreground audio app also triggers the Android lifecycle pause, which stops the
+take through the existing `pause()` path before the focus callback would be the
+observed cause.
+
+## Background / foreground recovery (build 12000, 2026-12-02)
+
+| Device | Build | Result |
+|---|---|---|
+| OnePlus Pad 3 (`OPD2415`, Android 17) | debug, arm64 | Recorded, pressed Home, returned within one second: the take finalized as `SlateCam_20261202_025945.mp4`, the preview reopened with the previous 1080p30 SDR mode and lens, and the camera reported no duplicate session |
+| OnePlus Pad 3 (`OPD2415`, Android 17) | debug, arm64 | Standard background/return without recording restored the live preview and controls |
+
+The deferred-resume path was exercised by returning while the finalize thread
+was still running; no stale texture or blank preview was observed.
+
+## Batch clip selection (build 12000, 2026-12-02)
+
+| Device | Build | Result |
+|---|---|---|
+| OnePlus Pad 3 (`OPD2415`, Android 17) | debug, arm64 | Clip library showed 11 clips; Select clips entered selection mode, tapping a tile showed `1 selected`, check badge, accent border, Select all / Delete / Cancel actions; Cancel returned to the normal grid without deleting |
+
+The delete-selection loop, confirmation and partial-failure result are covered
+by `playback_screen_test.dart`; the bench check deliberately did not delete user
+clips.
+
+## Clip rename / album (build 12000, 2026-12-02)
+
+| Device | Build | Result |
+|---|---|---|
+| OnePlus Pad 3 (`OPD2415`, Android 17) | debug, arm64 | Renamed `SlateCam_20261202_025709.mp4` to `SlateCam_20261202_025709_RENAMED.mp4` from the player; MediaStore `_display_name` changed in place, the clip stayed in `Movies/SlateCam`, and `files/gyro/..._RENAMED.gyro.json` was renamed |
+
+`ClipNamingTest` covers extension handling, invalid characters, empty names and
+the 100-character cap; `playback_screen_test.dart` covers the rename dialog and
+host call.
+
+## Frame-accurate scrubbing (build 12000, 2026-12-02)
+
+| Device | Build | Result |
+|---|---|---|
+| OnePlus Pad 3 (`OPD2415`, Android 17) | debug, arm64 | `SlateCam_20261202_025709_RENAMED.mp4` opened with `F 50 · 0:01`; the detected rate was 30 fps and the file has 50 frames / 1.667 s. Previous-frame moved the readout frame by frame (`F 2` → `F 1`) after pausing; slider release snaps to a frame boundary |
+
+`ffprobe` confirmed `avg_frame_rate=30/1`, `nb_frames=50`.
+
+## External storage destinations (build 12000, 2026-12-02)
+
+| Device | Build | Result |
+|---|---|---|
+| OnePlus Pad 3 (`OPD2415`, Android 17) | debug, arm64 | Only `external_primary` is mounted; Video format shows `Recording to Internal shared storage · 261 GB free`; a new take committed and the library still listed all 11 clips through composite volume ids |
+| Unit/widget tests | — | Control-deck test supplies Internal + USB destinations, verifies the free-space line and that selecting `USB drive` calls `setStorageDestination("usb-1")` |
+
+A physical SD/USB volume was not available on this bench; volume discovery and
+selection are covered by the prepared-state widget test, while the primary
+recording/list path was verified on-device.
+
+## Settings, About and Help (build 12000, 2026-12-02)
+
+| Device | Build | Result |
+|---|---|---|
+| OnePlus Pad 3 (`OPD2415`, Android 17) | debug, arm64 | Gear opened the full-screen Settings route; Storage showed `Internal shared storage · 261 GB free`; Diagnostics showed device `oneplus/op6190l1`, camera 0, database v1, report ready; About read `1.2.0 (12000)`; Help listed gestures, exposure column, top tools, record ring and clips; Privacy rendered below |
+
+The route refuses while recording and reuses the live state notifier, so the
+storage selection and diagnostics do not need a second state source.

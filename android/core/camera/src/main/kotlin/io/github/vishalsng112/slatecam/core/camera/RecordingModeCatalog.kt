@@ -1,6 +1,7 @@
 package io.github.vishalsng112.slatecam.core.camera
 
 import io.github.vishalsng112.slatecam.core.common.VideoCodec
+import io.github.vishalsng112.slatecam.core.common.VideoColorSpace
 import io.github.vishalsng112.slatecam.core.common.VideoTransfer
 import kotlin.math.roundToInt
 
@@ -123,6 +124,7 @@ data class RecordingMode(
     val bitDepth: RecordingBitDepth,
     val codec: VideoCodec,
     val transfer: VideoTransfer,
+    val colorSpace: VideoColorSpace,
     val width: Int,
     val height: Int,
     val enabled: Boolean,
@@ -130,7 +132,7 @@ data class RecordingMode(
 ) {
     val label: String
         get() = "$width×$height · ${fpsLabel}p · ${aspect.label} · " +
-            "${bitDepth.bits}-bit ${transfer.label} · ${codec.label}"
+            "${bitDepth.bits}-bit ${transfer.label} ${colorSpace.label} · ${codec.label}"
 }
 
 
@@ -284,6 +286,7 @@ object RecordingModeCatalog {
                         bitDepth = encoding.bitDepth,
                         codec = encoding.codec,
                         transfer = encoding.transfer,
+                        colorSpace = VideoColorSpace.forTransfer(encoding.transfer),
                         width = size.width,
                         height = size.height,
                         enabled = reasons.isEmpty(),

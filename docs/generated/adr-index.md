@@ -53,9 +53,29 @@ Status answers "is this still the goal?" without reading the body.
 | [0047](../adr/0047-hal-tone-map-default.md) | HAL tone map and colour-correction mode stay at the default | `Accepted` | 2026-12-01 |
 | [0048](../adr/0048-ntsc-timing-pack.md) | NTSC 1000/1001 timing pack | `Accepted` | 2026-12-01 |
 | [0049](../adr/0049-av-take-origin.md) | Audio and video share the first submitted frame as the take origin | `Accepted` | 2026-12-01 |
-| [0050](../adr/0050-pause-resume-take.md) | Pause/resume a take without a second file | `Accepted` | 2026-12-01 |
+| [0050](../adr/0050-pause-resume-take.md) | Pause/resume a take without a second file | `Superseded in part` | 2026-12-01 |
 | [0051](../adr/0051-encoder-bitrate-clamp.md) | One encoder selection for gating, clamping and recording | `Accepted` | 2026-12-01 |
 | [0052](../adr/0052-level-overlay.md) | Gravity level overlay | `Accepted` | 2026-12-01 |
 | [0053](../adr/0053-lut-import-and-atlas.md) | User LUT import and a tiled 2D atlas | `Accepted` | 2026-12-01 |
 | [0054](../adr/0054-remove-software-af.md) | Remove the software AF engine; CAF is the default | `Accepted` | 2026-12-01 |
 | [0055](../adr/0055-focus-and-ae-lock.md) | Operator focus and AE lock | `Accepted` | 2026-12-01 |
+| [0056](../adr/0056-monitoring-lut.md) | Preview-only monitoring LUT | `Accepted` | 2026-12-01 |
+| [0057](../adr/0057-analysis-payload.md) | Compact analysis-overlay payload | `Accepted` | 2026-12-02 |
+| [0058](../adr/0058-gpu-egl-capabilities.md) | GPU and EGL capability collection in the prober | `Accepted` | 2026-12-02 |
+| [0059](../adr/0059-per-rate-10bit-verification.md) | Per-rate 10-bit verification | `Accepted` | 2026-12-02 |
+| [0060](../adr/0060-ten-bit-profile-downgrade.md) | Recommended ten-bit profile as an honest downgrade | `Accepted` | 2026-12-02 |
+| [0061](../adr/0061-declared-transfer-colour-space.md) | Declared transfer and colour space | `Accepted` | 2026-12-02 |
+| [0062](../adr/0062-gyro-sidecar-pause.md) | Gyro sidecar across pause | `Accepted` | 2026-12-02 |
+| [0063](../adr/0063-timelapse.md) | Accelerated video timelapse | `Accepted` | 2026-12-02 |
+| [0064](../adr/0064-marked-focus-pull.md) | Marked focus pull A→B | `Accepted` | 2026-12-02 |
+| [0065](../adr/0065-lens-role-heuristics.md) | Lens-role heuristics for wide phones and relative macros | `Accepted` | 2026-12-02 |
+| [0066](../adr/0066-gate-reasons.md) | Surface gate reasons next to disabled controls | `Accepted` | 2026-12-02 |
+| [0067](../adr/0067-storage-full-recovery.md) | Storage-full recovery | `Accepted` | 2026-12-02 |
+| [0068](../adr/0068-low-battery-stop.md) | Low-battery stop | `Accepted` | 2026-12-02 |
+| [0069](../adr/0069-audio-interruption.md) | Audio interruption stops the take cleanly | `Accepted` | 2026-12-02 |
+| [0070](../adr/0070-background-recovery.md) | Background and foreground recovery | `Accepted` | 2026-12-02 |
+| [0071](../adr/0071-batch-clip-delete.md) | Batch clip selection and delete | `Accepted` | 2026-12-02 |
+| [0072](../adr/0072-clip-rename.md) | Rename clips in the SlateCam album | `Accepted` | 2026-12-02 |
+| [0073](../adr/0073-frame-accurate-scrubbing.md) | Frame-accurate scrubbing in the clip player | `Accepted` | 2026-12-02 |
+| [0074](../adr/0074-storage-destinations.md) | External storage destinations | `Accepted` | 2026-12-02 |
+| [0075](../adr/0075-settings-about-help.md) | Settings, About and Help shell | `Accepted` | 2026-12-02 |

@@ -11,7 +11,7 @@ Paste this description into the merge request. Create
 New app: SlateCam — an open-source manual cinema camera for Android 13+.
 
 - **Repo:** https://github.com/Vishalsng112/slatecam
-- **Tag:** v1.0.0 (commit `b363850357ac1b34e927acd6daf3c807114d619a`)
+- **Tag:** v1.3.0 (commit `6a4004ae567a666a0adbf145c1733e56c79646e1`)
 - **Licence:** MIT (`LICENSE`), branding excluded from the code licence
 - **Dependencies:** Flutter (BSD-3-Clause), AndroidX, Pigeon, video_player —
   all FOSS. No Firebase, no GMS, no ads, no analytics, no tracking SDKs.
@@ -19,7 +19,7 @@ New app: SlateCam — an open-source manual cinema camera for Android 13+.
   compileSdk 37, minSdk 33.
 - **Metadata:** `fastlane/metadata/android/en-US/` with title, short and full
   descriptions, 512 px icon, feature graphic, two phone screenshots and
-  `changelogs/10000.txt`. AGP dependency metadata is disabled in
+  `changelogs/13000.txt`. AGP dependency metadata is disabled in
   `android/app/build.gradle.kts`, so no extra signing block is emitted.
 - **Privacy:** no account, no telemetry, no `INTERNET` permission. Clips go to
   MediaStore. See `PRIVACY.md`.

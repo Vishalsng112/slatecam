@@ -87,6 +87,23 @@ object CapabilityGates {
     }
 
 
+    fun recommendedTenBitProfile(
+        identity: DeviceIdentity,
+        report: ProbeReport?,
+        cameraId: String?,
+    ): String {
+        if (report == null) return ""
+        if (!report.device.deviceKey.equals(identity.deviceKey, ignoreCase = true)) return ""
+        val camera = if (cameraId.isNullOrBlank()) {
+            report.cameras.firstOrNull { it.facing == "back" }
+        } else {
+            report.cameras.firstOrNull { it.id == cameraId }
+        } ?: return ""
+        return camera.dynamicRange.recommendedProfile
+            ?.takeIf { it == "hlg10" || it == "hdr10" }
+            ?: ""
+    }
+
     fun tenBitRecording(
         identity: DeviceIdentity,
         quirks: List<QuirkEntry>,
@@ -95,8 +112,7 @@ object CapabilityGates {
         width: Int,
         height: Int,
         fps: Int,
-    ): FeatureGate {
-        quirks.firstOrNull { it.action == QuirkActions.FORCE_8BIT }?.let { quirk ->
+    ): FeatureGate {        quirks.firstOrNull { it.action == QuirkActions.FORCE_8BIT }?.let { quirk ->
             val why = quirk.reason.takeIf { it.isNotBlank() } ?: quirk.id
             return FeatureGate(false, "10-bit withheld by device quirk ${quirk.id}: $why")
         }

@@ -1,7 +1,7 @@
 # Probe report schema
 
 - **Schema id:** `slatecam.probe`
-- **Version:** `1.13.0`
+- **Version:** `1.15.0`
 - **Status:** draft for Phase 1
 - **Owner:** `:core:probe`
 
@@ -45,12 +45,12 @@ field — do not work around it by shipping `full` dumps.
 ```json
 {
   "schema": "slatecam.probe",
-  "schema_version": "1.13.0",
+  "schema_version": "1.15.0",
   "kind": "summary",
   "report": {
     "id": "0f3c9a52-7d1e-4b2a-9c55-2f6a1d8e4b11",
     "created_at": "2026-11-23T09:41:00Z",
-    "prober_version": "1.14.0",
+    "prober_version": "1.16.0",
     "app_version": "1.0.0",
     "duration_ms": 4820,
     "locale": "en-IN"
@@ -112,8 +112,8 @@ public build metadata, not personal data.
 ## 5. System, display, GPU
 
 `system` carries thermal state, memory, storage, page size and the gyro facts.
-`displays[]` carries per-display capabilities. GPU and EGL facts are not
-collected yet; see the end of this section.
+`displays[]` carries per-display capabilities. GPU and EGL facts are collected
+with a temporary context; see the end of this section.
 
 `sustained_performance_supported` is populated by the app, not the prober: it
 requires a `Window`, which a background probe does not have.
@@ -146,17 +146,64 @@ when idle, and monitoring features need the panel maximum, not the current mode.
 `max_rate_hz` is derived from the sensor's minimum delay, so it is the fastest
 rate the platform will deliver, not the rate the app chooses.
 
-### GPU and EGL blocks are not collected
+### GPU and EGL blocks
 
-The schema reserves `system.gles`, `system.gpu_capabilities` and
-`system.egl_capabilities` (renderer string, float render targets, BT.2020/HLG
-colour spaces, 10-bit config). The prober does **not** emit them: they need a
-live EGL context, which belongs to the renderer, not a capability sweep. Absent
-means "not collected", never "unsupported".
+Since schema 1.14.0 the prober creates a temporary 1×1 pbuffer with an
+`EGL_OPENGL_ES2_BIT` context on the process EGL display, queries it, and destroys
+the context and surface. It does **not** call `eglTerminate`: the renderer may
+already own the same process display, so terminating from the probe could tear
+down a live preview. Absent blocks mean collection failed; they never mean
+"unsupported".
 
-No feature may read these fields today. A GPU-dependent gate must either use a
-verified verdict (the encoder check proves a 10-bit EGL surface works) or wait
-for the collection item in [`backlog.md`](backlog.md).
+```json
+"system": {
+  "thermal_status": "none",
+  "total_ram_mb": 12288,
+  "free_storage_mb": 41200,
+  "native_page_size_kb": 4,
+  "gyro": { "available": true, "max_rate_hz": 200.0, "min_delay_us": 5000 },
+  "gles": {
+    "version": "OpenGL ES 3.2 V@0800.80.1",
+    "vendor": "Qualcomm",
+    "renderer": "Adreno (TM) 830",
+    "shading_language_version": "OpenGL ES GLSL ES 3.20",
+    "extensions": ["GL_EXT_color_buffer_float", "GL_EXT_color_buffer_half_float"],
+    "max_texture_size": 16384,
+    "max_renderbuffer_size": 16384
+  },
+  "gpu_capabilities": {
+    "float_render_targets": true,
+    "half_float_render_targets": true,
+    "bt2020_linear": true,
+    "bt2020_pq": true,
+    "bt2020_hlg": true,
+    "ten_bit_config": true
+  },
+  "egl_capabilities": {
+    "version": "1.5 Android META-EGL",
+    "vendor": "Android",
+    "extensions": ["EGL_KHR_gl_colorspace", "EGL_EXT_gl_colorspace_bt2020_hlg"],
+    "gl_colorspace": true,
+    "ten_bit_window_config": true
+  }
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `gles.extensions` | GLES extension strings, sorted |
+| `gles.max_texture_size` / `max_renderbuffer_size` | Limits used when sizing intermediate targets |
+| `gpu_capabilities.float_render_targets` | `GL_EXT_color_buffer_float` present |
+| `gpu_capabilities.half_float_render_targets` | `GL_EXT_color_buffer_half_float` present |
+| `gpu_capabilities.bt2020_*` | Matching `EGL_EXT_gl_colorspace_bt2020_*` extension present |
+| `gpu_capabilities.ten_bit_config` | `eglChooseConfig` finds an RGBA 10/10/10/2 window config |
+| `egl_capabilities.extensions` | EGL extension strings, sorted |
+| `egl_capabilities.gl_colorspace` | `EGL_KHR_gl_colorspace` present |
+| `egl_capabilities.ten_bit_window_config` | Same 10-bit config query as the GPU summary |
+
+The summary booleans are derived from the raw strings and the config query, so
+a consumer can cite one field without re-parsing extensions. No feature gates
+on them yet; the 10-bit/HLG surface work is the first intended reader.
 
 ## 6. Cameras
 
@@ -268,9 +315,14 @@ computed by the prober:
 
 The reference is an explicit policy, because the platform provides none: the
 exposed lens with the highest capability score in the normal-FOV band
-(50°–100°), then the closest to 70°, then ID. An unlisted or low-capability lens
-never becomes the reference by accident. `macro` is assigned when a normal-FOV
-lens is fixed-focus and has at most 2.5 MP while another default lens has more.
+(50°–100°), then the closest to 70°, then ID. When no lens is in that band and
+the facing has at least two lenses at or above 100°, the narrowest wide lens
+becomes the reference when its FOV is within 0.6 of the widest; this covers
+phones whose main lens is itself wide. Otherwise the role falls back to
+`absolute_fov`. An unlisted or low-capability lens never becomes the reference
+by accident. `macro` is assigned when a normal-FOV lens is fixed-focus and its
+pixel count is at most 25% of the largest default sensor. A camera without
+optical data stays `unknown`; it is not dropped from the lens UI.
 
 `exposed` is true when the ID is in `cameraIdList`. `openable` is set only for
 unlisted IDs that the prober actually opened and closed; its absence does not
@@ -594,8 +646,8 @@ not that the microphone is lossless. `input_device_details` is per-device data
 (rate and channel lists) because a USB mic that only does 44.1 kHz mono changes
 the UI.
 
-Verification checks record the size they exercised, so consumers never have to
-parse prose:
+Verification checks record the size and rate they exercised, so consumers never
+have to parse prose:
 
 ```json
 "verification": {
@@ -604,9 +656,10 @@ parse prose:
     {
       "id": "hevc_main10_encode",
       "status": "pass",
-      "detail": "3840x2160: c2.qti.hevc.encoder: 11 frames, 28437 bytes, profile=2, transfer=7, sps_profile=2, sps_bit_depth=10, sps_chroma=1",
+      "detail": "3840x2160@60: c2.qti.hevc.encoder: 11 frames, 28437 bytes, profile=2, transfer=7, sps_profile=2, sps_bit_depth=10, sps_chroma=1",
       "width": 3840,
       "height": 2160,
+      "fps": 60,
       "duration_ms": 495
     },
     {
@@ -647,9 +700,14 @@ logical camera can disturb other probe sessions. A pass enables the controller's
 not.
 
 A 10-bit preset is only marked `verified: pass` when an encode check and a
-camera-session check passed **at that preset's size and on that camera**. A UHD
-pass does not promote an FHD preset. Either half alone is not a working 10-bit
-path.
+camera-session check passed at that preset's size and on that camera, and the
+encode rate is **at least** the preset rate. The prober tries the highest
+advertised 10-bit rate for a size first and falls back to lower rates only when
+the higher encode fails; a pass at 60 fps therefore covers 24/25/30 at the same
+size, while a pass at 30 fps never promotes the 60 fps preset. Either half
+alone is not a working 10-bit path. If a fallback rate passes, its check id
+carries a `_<fps>p` suffix so the passing attempt is distinguishable from the
+failed higher-rate attempt.
 
 ## 9. Versioning and evolution
 
@@ -749,6 +807,16 @@ first) instead of the fixed UHD/FHD/1440×1080 list with an assumed 1920×1080
 fallback. The cinema tier passes when any claimed size passed both halves on the
 primary camera, so an FHD-only or 4:3-only P010 path is no longer blocked. The
 report shape is unchanged.
+
+Schema 1.15.0 verifies the 10-bit encode per rate instead of assuming 30 fps.
+`verification.checks[].fps` is optional and additive. The prober tries the
+highest advertised 10-bit rate for each size and falls back to lower rates only
+if that encode fails; a pass covers preset rates at or below the verified rate
+and never a higher one.
+
+Schema 1.14.0 adds `system.gles`, `system.gpu_capabilities` and
+`system.egl_capabilities` from a temporary ES2 pbuffer context (ADR 0058). All
+optional and additive; absent means collection failed.
 
 Schema 1.13.0 adds `encoders[].avc_verified` and the `avc_encode` check:
 a recorded H.264 verdict at 1920×1080 with the profile/level read from the SPS.

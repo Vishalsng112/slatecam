@@ -314,15 +314,21 @@ def render_device_matrix(devices: dict) -> str:
     rows = []
     for device in devices.get("devices", []):
         caps = device.get("capabilities", {})
+
+        def cap(key: str, note_key: str) -> str:
+            value = caps.get(key, "not_recorded")
+            note = caps.get(note_key)
+            return f"`{value}`" + (f" — {note}" if note else "")
+
         rows.append([
             f"`{device['id']}`",
             device["name"],
             device["soc"],
             device["role"] + (" (current)" if device.get("current") else " (historical)"),
-            f"`{caps.get('ten_bit_hlg', 'not_recorded')}`" +
-            (f" — {caps['ten_bit_note']}" if caps.get("ten_bit_note") else ""),
-            f"`{caps.get('lens_switch', 'not_recorded')}`" +
-            (f" — {caps['lens_switch_note']}" if caps.get("lens_switch_note") else ""),
+            cap("ten_bit_hlg", "ten_bit_note"),
+            cap("lens_switch", "lens_switch_note"),
+            cap("dual_session", "dual_session_note"),
+            cap("logical_zoom", "logical_zoom_note"),
             f"`{device['evidence']}`",
         ])
     return (
@@ -331,9 +337,10 @@ def render_device_matrix(devices: dict) -> str:
         "`docs/evidence/test-devices.md`; this table is what a feature gate may "
         "assume. `verified` means measured on this build, `withheld` means the "
         "probe or a quirk refuses it, `unavailable` means the hardware cannot, "
-        "`not_recorded` means nobody measured it yet.\n\n"
-        + table(["id", "Device", "SoC", "Role", "10-bit HLG", "Lens switch", "Evidence"],
-                rows) + "\n"
+        "`not_recorded` means nobody measured it yet. The public README links "
+        "this table instead of duplicating it.\n\n"
+        + table(["id", "Device", "SoC", "Role", "10-bit HLG", "Lens switch",
+                 "Dual session", "Logical zoom", "Evidence"], rows) + "\n"
     )
 
 

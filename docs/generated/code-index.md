@@ -65,7 +65,9 @@ Every source file, its module and its top-level declarations. Generated from the
 
 | File | Top-level |
 |---|---|
+| `AudioInterruption.kt` | `AudioInterruption` |
 | `AvcSps.kt` | `AvcSps` |
+| `ClipNaming.kt` | `ClipNaming` |
 | `EncoderPauseOffset.kt` | `EncoderPauseOffset` |
 | `ExposureSmoothing.kt` | `ExposureSmoothing` |
 | `FlickerGrid.kt` | `FlickerGrid` |
@@ -74,10 +76,14 @@ Every source file, its module and its top-level declarations. Generated from the
 | `LensMatch.kt` | `LensSample`, `LensTrim`, `SceneColor`, `LensMatch` |
 | `LutAtlas.kt` | `LutAtlas` |
 | `NtscFramePacer.kt` | `NtscFramePacer` |
+| `PauseTimeline.kt` | `PauseTimeline` |
+| `RecordingBattery.kt` | `RecordingBattery` |
+| `RecordingStorage.kt` | `RecordingStorage` |
 | `ShutterAngle.kt` | `ShutterAngle` |
 | `Stabilization.kt` | `StabilizationMode` |
 | `TakeTimer.kt` | `TakeTimer` |
-| `VideoEncoding.kt` | `VideoCodec`, `VideoTransfer` |
+| `TimelapsePacer.kt` | `TimelapsePacer` |
+| `VideoEncoding.kt` | `VideoCodec`, `VideoTransfer`, `VideoColorSpace` |
 | `ZebraLevel.kt` | `ZebraLevel` |
 
 ## `:core:device`
@@ -105,9 +111,11 @@ Every source file, its module and its top-level declarations. Generated from the
 | `LogicalZoom.kt` | `LogicalZoom` |
 | `LogicalZoomMetrics.kt` | `LogicalZoomMetrics` |
 | `Presets.kt` | `StreamFormat`, `StreamEntry`, `HighSpeedEntry`, `Preset`, `PresetCatalog`, `PresetEvaluator`, `TierInput`, `TierEvaluator` |
-| `ProbeReport.kt` | `SCHEMA_ID`, `SCHEMA_VERSION`, `ProbeReport`, `ReportMeta`, `DeviceInfo`, `SystemInfo`, `GyroInfo`, `DisplayInfo` … |
+| `VerificationCoverage.kt` | `VerificationCoverage` |
+| `ProbeReport.kt` | `SCHEMA_ID`, `SCHEMA_VERSION`, `ProbeReport`, `ReportMeta`, `DeviceInfo`, `SystemInfo`, `GlesInfo`, `GpuCapabilitiesInfo` … |
 | `CameraSource.kt` | `CameraSource` |
 | `EncoderSource.kt` | `EncoderSource` |
+| `GpuSource.kt` | `GpuSource` |
 | `Sources.kt` | `DeviceSource`, `SystemSource`, `DisplaySource`, `AudioSource` |
 | `CameraSessionVerifier.kt` | `CameraSessionVerifier` |
 | `ConcurrentSessionVerifier.kt` | `ConcurrentSessionVerifier` |
@@ -131,7 +139,7 @@ Every source file, its module and its top-level declarations. Generated from the
 
 | File | Top-level |
 |---|---|
-| `MediaLibrary.kt` | `StoredClip`, `StorageInfo`, `MediaLibrary` |
+| `MediaLibrary.kt` | `StoredClip`, `StorageInfo`, `StorageDestination`, `MediaLibrary` |
 
 ## `:feature:devicereport`
 
@@ -149,6 +157,7 @@ Every source file, its module and its top-level declarations. Generated from the
 | `control_deck.dart` | `_RateOption`, `ControlDeck`, `_ControlDeckState`, `_ProfileNameDialog`, `_ProfileNameDialogState`, `_AudioMeter`, `_AudioMeterState`, `_MeterBar` |
 | `painters.dart` | `HistogramPainter`, `WaveformPainter`, `GuideTypeLabel`, `GuidesPainter`, `LevelPainter` |
 | `playback_screen.dart` | `PlaybackScreen`, `_PlaybackScreenState`, `_ClipTile` |
+| `settings_screen.dart` | `SettingsScreen`, `_SettingsScreenState` |
 | `shoot_profiles.dart` | `ShootModeChips`, `ShootLensRow`, `_ShootLensCircle`, `ShootProfileChips`, `ShootProfilesPanel` |
 | `ui_keys.dart` | `UiKeys` |
 | `ui_tokens.dart` | `UiTokens` |
@@ -160,8 +169,10 @@ Every source file, its module and its top-level declarations. Generated from the
 | File | Top-level |
 |---|---|
 | `slatecam.dart` | `LensOption`, `RecordingMode`, `ShootProfile`, `LensSetLens`, `ProfileSettings`, `PictureProfileInfo`, `MediaClip`, `MediaStorageInfo` … |
-| `control_deck_test.dart` | `_FakeHost`, `_LockHost` |
+| `control_deck_test.dart` | `_FakeHost`, `_LockHost`, `_LutHost`, `_StorageHost` |
 | `gesture_isolation_test.dart` |  |
 | `guides_test.dart` |  |
+| `playback_screen_test.dart` | `_FakeHost` |
+| `settings_screen_test.dart` | `_FakeHost` |
 | `camera_state_fixture.dart` |  |
 | `widget_test.dart` |  |

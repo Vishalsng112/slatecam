@@ -156,6 +156,22 @@ class FocusController(private val onRampNeeded: () -> Unit = {}) {
         return true
     }
 
+    fun setManualImmediate(value: Float, nowMs: Long): Boolean {
+        if (FocusMode.MANUAL !in availableModes) return false
+        if (mode != FocusMode.MANUAL) {
+            selectMode(FocusMode.MANUAL, nowMs)
+        }
+        preferredMode = FocusMode.MANUAL
+        preferredChosen = true
+        lensLocked = false
+        relockPending = false
+        targetDiopters = value.coerceIn(0f, maxDiopters)
+        diopters = targetDiopters
+        isRamping = false
+        triggerPending = false
+        return true
+    }
+
 
     fun setLensLock(locked: Boolean): Boolean {
         if (!locked) {

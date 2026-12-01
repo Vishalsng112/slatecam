@@ -7,6 +7,7 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import io.github.vishalsng112.slatecam.core.common.GyroAligner
 import io.github.vishalsng112.slatecam.core.common.GyroSample
+import io.github.vishalsng112.slatecam.core.common.PauseTimeline
 import java.io.File
 
 
@@ -15,6 +16,7 @@ class GyroRecorder(private val context: Context) {
     private var manager: SensorManager? = null
     private var listener: SensorEventListener? = null
     private val samples = ArrayList<GyroSample>(8192)
+    private val timeline = PauseTimeline()
 
     @Volatile
     private var running = false
@@ -30,6 +32,7 @@ class GyroRecorder(private val context: Context) {
         val gyro = sensors.getDefaultSensor(Sensor.TYPE_GYROSCOPE) ?: return false
 
         samples.clear()
+        timeline.reset()
         val callback = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
                 if (!running) return
@@ -51,7 +54,16 @@ class GyroRecorder(private val context: Context) {
         return true
     }
 
-    fun stop(): Int {
+    fun pause(nowNs: Long) {
+        timeline.pause(nowNs)
+    }
+
+    fun resume(nowNs: Long) {
+        timeline.resume(nowNs)
+    }
+
+    fun stop(nowNs: Long = android.os.SystemClock.elapsedRealtimeNanos()): Int {
+        timeline.close(nowNs)
         if (!running) return samples.size
         running = false
         listener?.let { manager?.unregisterListener(it) }
@@ -68,9 +80,10 @@ class GyroRecorder(private val context: Context) {
         fps: Int,
         frameTimestampsNs: LongArray,
     ): Int {
-        if (samples.isNotEmpty() && frameTimestampsNs.isNotEmpty()) {
+        val compressedSamples = timeline.compressSamples(samples.toList())
+        if (compressedSamples.isNotEmpty() && frameTimestampsNs.isNotEmpty()) {
             val delta = kotlin.math.abs(
-                samples.first().timestampNs - frameTimestampsNs.first(),
+                compressedSamples.first().timestampNs - frameTimestampsNs.first(),
             )
             if (delta > 1_000_000_000L) {
                 android.util.Log.w(
@@ -79,7 +92,7 @@ class GyroRecorder(private val context: Context) {
                 )
             }
         }
-        val rotations = GyroAligner.align(frameTimestampsNs, samples.toList())
+        val rotations = GyroAligner.align(frameTimestampsNs, compressedSamples)
         val written = runCatching {
             file.parentFile?.mkdirs()
             file.bufferedWriter().use { writer ->

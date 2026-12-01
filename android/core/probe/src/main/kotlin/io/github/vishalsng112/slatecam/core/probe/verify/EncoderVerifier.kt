@@ -23,12 +23,14 @@ class EncoderVerifier {
         val passingCodec: String?,
         val width: Int = 0,
         val height: Int = 0,
+        val fps: Int = 0,
     )
 
 
     fun verifyHevcMain10(
         width: Int,
         height: Int,
+        fps: Int = 30,
         checkId: String = CHECK_ID,
     ): Outcome {
         val started = System.currentTimeMillis()
@@ -37,11 +39,14 @@ class EncoderVerifier {
             MediaCodecList(MediaCodecList.ALL_CODECS).codecInfos
                 .filter { it.isEncoder && "video/hevc" in it.supportedTypes && it.isHardwareAccelerated }
         }.getOrElse {
-            return Outcome(failure("encoder enumeration failed: ${it.message}", started, checkId), null)
+            return Outcome(
+                failure("encoder enumeration failed: ${it.message}", started, checkId, fps),
+                null,
+            )
         }
 
         if (candidates.isEmpty()) {
-            return Outcome(failure("no hardware HEVC encoder", started, checkId), null)
+            return Outcome(failure("no hardware HEVC encoder", started, checkId, fps), null)
         }
 
         for (info in candidates) {
@@ -57,30 +62,32 @@ class EncoderVerifier {
         for (name in codecNames) {
             if (System.currentTimeMillis() > deadline) {
                 errors += "verification time limit reached"
-                return Outcome(failure(errors.joinToString(" | "), started, checkId), null)
+                return Outcome(failure(errors.joinToString(" | "), started, checkId, fps), null)
             }
-            val attempt = runCatching { encode(name, width, height) }
+            val attempt = runCatching { encode(name, width, height, fps) }
             attempt.onSuccess { detail ->
                 return Outcome(
                     check = VerificationCheck(
                         id = checkId,
                         status = "pass",
-                        detail = "$width x $height: $detail",
+                        detail = "${width}x$height@$fps: $detail",
                         durationMs = System.currentTimeMillis() - started,
                         width = width,
                         height = height,
+                        fps = fps,
                     ),
                     passingCodec = name,
                     width = width,
                     height = height,
+                    fps = fps,
                 )
             }
             attempt.onFailure { error ->
-                errors += "${width}x$height/$name: " +
+                errors += "${width}x$height@$fps/$name: " +
                     (error.message ?: error.javaClass.simpleName)
             }
         }
-        return Outcome(failure(errors.joinToString(" | "), started, checkId), null)
+        return Outcome(failure(errors.joinToString(" | "), started, checkId, fps), null)
     }
 
 
@@ -228,7 +235,7 @@ class EncoderVerifier {
         }
     }
 
-    private fun encode(codecName: String, width: Int, height: Int): String {
+    private fun encode(codecName: String, width: Int, height: Int, fps: Int): String {
         val codec = MediaCodec.createByCodecName(codecName)
         var window: EglWindow? = null
         try {
@@ -242,7 +249,7 @@ class EncoderVerifier {
                     MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface,
                 )
                 setInteger(MediaFormat.KEY_BIT_RATE, 4_000_000)
-                setInteger(MediaFormat.KEY_FRAME_RATE, 30)
+                setInteger(MediaFormat.KEY_FRAME_RATE, fps)
                 setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
                 setInteger(
                     MediaFormat.KEY_PROFILE,
@@ -328,11 +335,17 @@ class EncoderVerifier {
         }
     }
 
-    private fun failure(detail: String, started: Long, checkId: String) = VerificationCheck(
+    private fun failure(
+        detail: String,
+        started: Long,
+        checkId: String,
+        fps: Int? = null,
+    ) = VerificationCheck(
         id = checkId,
         status = "fail",
         detail = detail,
         durationMs = System.currentTimeMillis() - started,
+        fps = fps,
     )
 
     private class EglWindow(surface: Surface, private val hlg: Boolean = true) : AutoCloseable {
@@ -409,7 +422,7 @@ class EncoderVerifier {
             )
             if (eglSurface != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(display, eglSurface)
             if (context != EGL14.EGL_NO_CONTEXT) EGL14.eglDestroyContext(display, context)
-            EGL14.eglTerminate(display)
+            EGL14.eglReleaseThread()
         }
     }
 

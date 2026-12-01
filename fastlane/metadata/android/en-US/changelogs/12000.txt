@@ -1,0 +1,9 @@
+• Torch quick control with off/on/auto and live exposure hysteresis
+• Vlog & profiles card for shoot mode, lens set and profiles
+• Silent REC / Saving / Saved take feedback with haptics
+• mcpro24fps-style studio UI with exposure column and zoom rail
+• Zoom rail with quick stops and an outlined current-zoom readout
+• AE ISO/shutter readouts follow HAL convergence via telemetry
+• Pause/resume, 23.976–60 fps, 100–240 where supported
+• Verified 10-bit HLG, storage/battery/audio focus guards
+• No account, no ads, no telemetry

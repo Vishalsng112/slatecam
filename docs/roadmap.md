@@ -22,7 +22,7 @@ Phase 6 (AI) is optional and may run in parallel once Phase 5 is closed.
 | Phase | Theme | Status |
 |---|---|---|
 | 0 | Foundation | Done |
-| 1 | Prober | Done (schema 1.13.0, prober 1.14.0) |
+| 1 | Prober | Done (schema 1.15.0, prober 1.16.0) |
 | 2 | Camera core + preview | Done; tone-map pin closed by ADR 0047 |
 | 3 | Recording, frame rate and audio | Closed — recording core; deferrals tracked by phase |
 | 4 | GPU, colour and monitoring | In progress — core shipped; log, LUT and monitor depth open |
@@ -105,7 +105,7 @@ Detailed tasks, notes and priorities are in [`backlog.md`](backlog.md).
 | Scene-linear shader, picture profiles, FP16 intermediate, dither | Done |
 | Recordable log / gamut delivery | Decision |
 | Creative LUT picker and live preview | Done — SAF import, selection, reload |
-| Preview-only monitoring LUT | Planned |
+| Preview-only monitoring LUT | Done — separate slot, preview path only |
 | Creative vignette | Planned |
 | 65³ LUT support | Done — tiled 585×520 atlas |
 | Picture-profile detail controls | Planned |
@@ -116,8 +116,11 @@ Detailed tasks, notes and priorities are in [`backlog.md`](backlog.md).
 | False-colour legend | Done — six shader bands with IRE labels |
 | Monitor size / opacity | Done — 75–125% size, 30–100% opacity |
 | Peaking temporal decay | Planned |
-| Analysis payload off the UI thread | Planned |
-| GPU/EGL capability collection | Planned |
+| Analysis payload off the UI thread | Done — 16-bit packed payload bounded to monitor repaints |
+| GPU/EGL capability collection | Done — temporary probe context, GLES/EGL blocks |
+| Per-(size, fps) 10-bit verification | Done — highest rate first, lower rates covered |
+| Recommended ten-bit profile | Done — HLG10/SDR disclosure, never HDR10 |
+| Declared transfer and colour-space menu | Done — SDR/BT.709 and HLG/BT.2020 with limited range |
 | Anamorphic desqueeze preview and recording tag | Planned |
 | Maintainer-captured colour matrices | Ongoing |
 
@@ -131,8 +134,9 @@ Detailed tasks, notes and priorities are in [`backlog.md`](backlog.md).
 | Phase-detect / hybrid AF | Blocked (no Camera2 control) |
 | RAW burst → DNG sequence | Planned |
 | Photo mode | Decision |
-| Timelapse / intervalometer | Planned |
+| Timelapse / intervalometer | Done — accelerated video, 0.5–30 s, video-only |
 | Gyro sidecar recording | Done |
+| Gyro sidecar across pause | Done — paused samples dropped, frame timestamps compressed |
 | Gyro metadata embedded in the container | Planned |
 | Gyro stabilisation engine | Planned |
 | Per-physical streams | Planned |
@@ -146,10 +150,10 @@ Detailed tasks, notes and priorities are in [`backlog.md`](backlog.md).
 | Per-lens exposure trim and automatic lens matching | Done |
 | Named shoot profiles (save/apply/rename/delete) | Done |
 | Focus / AE lock | Done — independent, visible, capability-gated |
-| Marked focus pull A→B (rack focus) | Planned |
+| Marked focus pull A→B (rack focus) | Done — marked dioptres, 0.5–5 s smoothstep |
 | Hidden logical lens stability | Planned |
 | Logical handoff FOV calibration | Planned |
-| Lens-role heuristics for unusual phones | Planned |
+| Lens-role heuristics for unusual phones | Done — wide-phone reference, relative macro, unknown retained |
 | User calibration workflow | Rejected (ADR 0037) |
 
 ### Phase 6 — AI (optional)
@@ -173,10 +177,10 @@ Detailed tasks, notes and priorities are in [`backlog.md`](backlog.md).
 
 | Area | Status |
 |---|---|
-| Gate reason shown next to every disabled control | Planned |
-| Storage-full and low-battery recovery | Planned |
-| Incoming call / audio-focus interruption | Planned |
-| Background and foreground recovery | Planned |
+| Gate reason shown next to every disabled control | Done — 10-bit/HLG/codec/rate/stabilization reasons surfaced |
+| Storage-full and low-battery recovery | Done — storage budget/stop and 5% battery stop with clip saved |
+| Incoming call / audio-focus interruption | Done — AUDIOFOCUS_GAIN, any loss stops with clip saved |
+| Background and foreground recovery | Done — finalize-before-reopen, state restored, failure reason |
 | Rotation during preview and recording | Planned |
 | USB microphone and Bluetooth hot-plug | Planned |
 | Crash/ANR soak and 20-minute thermal run | Planned |
@@ -188,13 +192,13 @@ Detailed tasks, notes and priorities are in [`backlog.md`](backlog.md).
 | Area | Status |
 |---|---|
 | Clip library, playback, share and single delete | Done |
-| Batch select / delete, rename and album | Planned |
-| Frame-accurate scrubbing and frame step | Planned |
+| Batch select / delete, rename and album | Batch delete + rename done — multi-select, confirm, sidecar-aware rename |
+| Frame-accurate scrubbing and frame step | Done — detected fps, frame readout, snapped seek |
 | Proxy / transcode for sharing | Planned |
 | Media query and thumbnails off the platform thread | Planned |
 | Playback scopes and LUT preview | Planned |
-| SD card / USB-C SSD destination | Planned |
-| Pre-record free-space guard | Planned |
+| SD card / USB-C SSD destination | Done — MediaStore volume selector, composite ids, destination-aware storage gates |
+| Pre-record free-space guard | Done — shared storage budget refuses before the muxer |
 | Embedded gyro and clip metadata | Planned |
 
 ### Phase 9 — Release and product shell
@@ -202,11 +206,11 @@ Detailed tasks, notes and priorities are in [`backlog.md`](backlog.md).
 | Area | Status |
 |---|---|
 | Signed GitHub release and F-Droid metadata | Done |
-| F-Droid merge request | In progress |
-| Settings, About, Help and gesture help | Planned |
+| F-Droid merge request | Metadata ready for 1.3.0; MR pending submission |
+| Settings, About, Help and gesture help | Done — settings route, storage, diagnostics, version, help, privacy |
 | Localisation | Decision |
-| README, screenshots and docs match the shipped build | Planned |
-| Published device matrix | Planned |
+| README, screenshots and docs match the shipped build | Done — README features/screenshot/version and limits refreshed |
+| Published device matrix | Done — generated from registry, linked from README, link checked |
 
 ### Phase 10 — Maintenance and pro depth
 

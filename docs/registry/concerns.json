@@ -103,7 +103,8 @@
         "0033",
         "0036",
         "0046",
-        "0048"
+        "0048",
+        "0061"
       ]
     },
     {
@@ -145,7 +146,10 @@
       "adrs": [
         "0004",
         "0036",
-        "0051"
+        "0051",
+        "0059",
+        "0060",
+        "0061"
       ]
     },
     {
@@ -400,7 +404,26 @@
         }
       ],
       "adrs": [
-        "0022"
+        "0022",
+        "0057"
+      ]
+    },
+    {
+      "id": "gpu-capabilities",
+      "title": "GPU and EGL capability collection",
+      "modules": [
+        ":core:probe"
+      ],
+      "owners": [
+        {
+          "file": "android/core/probe/src/main/kotlin/io/github/vishalsng112/slatecam/core/probe/source/GpuSource.kt",
+          "symbols": [
+            "GpuSource"
+          ]
+        }
+      ],
+      "adrs": [
+        "0058"
       ]
     },
     {
@@ -449,7 +472,8 @@
         "0043",
         "0044",
         "0054",
-        "0055"
+        "0055",
+        "0064"
       ]
     },
     {
@@ -625,7 +649,8 @@
       "adrs": [
         "0020",
         "0025",
-        "0053"
+        "0053",
+        "0056"
       ]
     },
     {
@@ -860,13 +885,49 @@
           "symbols": [
             "EncoderPauseOffset"
           ]
+        },
+        {
+          "file": "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/PauseTimeline.kt",
+          "symbols": [
+            "PauseTimeline"
+          ]
+        },
+        {
+          "file": "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/TimelapsePacer.kt",
+          "symbols": [
+            "TimelapsePacer"
+          ]
+        },
+        {
+          "file": "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/RecordingStorage.kt",
+          "symbols": [
+            "RecordingStorage"
+          ]
+        },
+        {
+          "file": "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/RecordingBattery.kt",
+          "symbols": [
+            "RecordingBattery"
+          ]
+        },
+        {
+          "file": "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/AudioInterruption.kt",
+          "symbols": [
+            "AudioInterruption"
+          ]
         }
       ],
       "adrs": [
         "0004",
         "0028",
         "0049",
-        "0050"
+        "0050",
+        "0062",
+        "0063",
+        "0067",
+        "0068",
+        "0069",
+        "0070"
       ]
     },
     {
@@ -874,6 +935,7 @@
       "title": "Clip library and playback",
       "modules": [
         ":core:storage",
+        ":core:common",
         "flutter"
       ],
       "owners": [
@@ -885,12 +947,22 @@
           ]
         },
         {
+          "file": "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/ClipNaming.kt",
+          "symbols": [
+            "ClipNaming"
+          ]
+        },
+        {
           "file": "lib/src/ui/playback_screen.dart",
           "symbols": []
         }
       ],
       "adrs": [
-        "0026"
+        "0026",
+        "0071",
+        "0072",
+        "0073",
+        "0074"
       ]
     },
     {
@@ -941,7 +1013,9 @@
         }
       ],
       "adrs": [
-        "0007"
+        "0007",
+        "0059",
+        "0060"
       ]
     },
     {
@@ -1038,10 +1112,18 @@
           "symbols": [
             "EncoderVerifier"
           ]
+        },
+        {
+          "file": "android/core/probe/src/main/kotlin/io/github/vishalsng112/slatecam/core/probe/eval/VerificationCoverage.kt",
+          "symbols": [
+            "VerificationCoverage"
+          ]
         }
       ],
       "adrs": [
-        "0001"
+        "0001",
+        "0059",
+        "0065"
       ]
     },
     {
@@ -1090,6 +1172,10 @@
           "symbols": []
         },
         {
+          "file": "lib/src/ui/settings_screen.dart",
+          "symbols": []
+        },
+        {
           "file": "lib/src/ui/shoot_profiles.dart",
           "symbols": []
         },
@@ -1121,7 +1207,9 @@
       "adrs": [
         "0008",
         "0039",
-        "0041"
+        "0041",
+        "0066",
+        "0075"
       ]
     },
     {

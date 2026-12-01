@@ -27,3 +27,18 @@ enum class VideoTransfer(val wireValue: String, val label: String) {
             entries.firstOrNull { it.wireValue == value } ?: SDR
     }
 }
+
+
+enum class VideoColorSpace(val wireValue: String, val label: String) {
+    BT709("bt709", "BT.709"),
+    BT2020("bt2020", "BT.2020"),
+    ;
+
+    companion object {
+        fun fromWire(value: String?): VideoColorSpace =
+            entries.firstOrNull { it.wireValue == value } ?: BT709
+
+        fun forTransfer(transfer: VideoTransfer): VideoColorSpace =
+            if (transfer == VideoTransfer.HLG) BT2020 else BT709
+    }
+}

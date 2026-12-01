@@ -31,6 +31,7 @@ class ClipRecorder(private val context: Context) {
 
     @Volatile
     var lastError: String? = null
+    var fatalError: String? = null
         private set
 
     @Volatile
@@ -147,9 +148,11 @@ class ClipRecorder(private val context: Context) {
         constantBitrate: Boolean = false,
         timerRealtime: Boolean = false,
         encoderName: String? = null,
+        audioEnabled: Boolean = true,
     ): Surface {
         check(!running) { "already recording" }
         lastError = null
+        fatalError = null
         paused = false
         audioStarted = false
         audioFormat = null
@@ -223,7 +226,8 @@ class ClipRecorder(private val context: Context) {
 
         running = true
 
-        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
+        if (audioEnabled &&
+            context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
         ) {
             runCatching { prepareAudio() }
@@ -258,7 +262,13 @@ class ClipRecorder(private val context: Context) {
         runCatching { videoEncoder?.release() }
         videoEncoder = null
 
-        if (muxerStarted) runCatching { muxer?.stop() }
+        if (muxerStarted) {
+            runCatching { muxer?.stop() }
+                .onFailure {
+                    lastError = "muxer stop: ${it.message}"
+                    fatalError = fatalError ?: lastError
+                }
+        }
         runCatching { muxer?.release() }
         muxer = null
         val finalized = muxerStarted
@@ -578,6 +588,7 @@ class ClipRecorder(private val context: Context) {
                 idleRounds++
                 if (!running && idleRounds > 200) {
                     lastError = lastError ?: "encoder drain stalled"
+                    fatalError = fatalError ?: lastError
                     break
                 }
                 if (idleRounds > 5) Thread.sleep(5)
@@ -712,7 +723,10 @@ class ClipRecorder(private val context: Context) {
             buffer.position(info.offset)
             buffer.limit(info.offset + info.size)
             runCatching { muxer?.writeSampleData(track, buffer, info) }
-                .onFailure { lastError = "muxer: ${it.message}" }
+                .onFailure {
+                    lastError = "muxer: ${it.message}"
+                    fatalError = lastError
+                }
         }
     }
 
@@ -725,7 +739,10 @@ class ClipRecorder(private val context: Context) {
             }
             runCatching { muxer?.start() }
                 .onSuccess { muxerStarted = true }
-                .onFailure { lastError = "muxer start: ${it.message}" }
+                .onFailure {
+                    lastError = "muxer start: ${it.message}"
+                    fatalError = lastError
+                }
         }
     }
 

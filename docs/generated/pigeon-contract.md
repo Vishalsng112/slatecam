@@ -30,6 +30,8 @@ Every method crosses the Flutter/Kotlin boundary. The source of truth is `pigeon
 | `toggleOrientation` | `void` | — | Flips the activity between portrait and landscape. |
 | `selectRecordingMode` | `void` | `String id` | Switches recording mode: size, frame rate and bit depth. |
 | `setRecordingBitrate` | `void` | `String mode, int targetBps` | vbr \| cbr. CBR uses one of the fixed preset targets; persisted for the next take. Ignored while recording. |
+| `setStorageDestination` | `void` | `String id` | Selects the MediaStore external volume for new recordings; falls back to primary when the volume disappears. |
+| `setTimelapseInterval` | `void` | `int intervalMs` | — |
 | `setLensSetMode` | `void` | `String mode` | Selects a single lens or a multi-lens set (at least two lenses). |
 | `setLensInSet` | `void` | `String id, bool selected` | Includes/excludes a lens from the persisted lens set. |
 | `saveShootProfile` | `void` | `String name` | Saves the current lens set as a named profile (updates a same-name profile). |
@@ -38,6 +40,9 @@ Every method crosses the Flutter/Kotlin boundary. The source of truth is `pigeon
 | `deleteShootProfile` | `void` | `String id` | Deletes a shoot profile. |
 | `setFocusMode` | `void` | `String mode` | — |
 | `setFocusLock` | `void` | `bool locked` | Freezes the lens at its last reported distance, or releases it. |
+| `setFocusPullPoint` | `void` | `String point` | — |
+| `startFocusPull` | `void` | `int durationMs` | — |
+| `cancelFocusPull` | `void` | — | — |
 | `setAeLock` | `void` | `bool locked` | Freezes auto exposure in AE/P until released. |
 | `startRecording` | `void` | — | — |
 | `pauseRecording` | `void` | — | Freezes the take without finalizing it. Video and audio stop advancing while preview keeps running. |
@@ -51,6 +56,7 @@ Every method crosses the Flutter/Kotlin boundary. The source of truth is `pigeon
 | `renamePictureProfile` | `void` | `String id, String name` | — |
 | `deletePictureProfile` | `void` | `String id` | Deletes a user profile. Built-ins cannot be deleted. |
 | `setCreativeLut` | `void` | `String lutId` | Selects a creative LUT, or `none` to disable it. |
+| `setMonitorLut` | `void` | `String lutId` | Selects a preview-only monitoring LUT, or `none` to disable it. Never reaches the encoder. |
 | `setZebra` | `void` | `bool enabled` | — |
 | `importLut` | `void` | — | Launches the system document picker for a `.cube` LUT. |
 | `setZebraThreshold` | `void` | `double threshold` | Zebra threshold as luma 0.0-1.0; clamped to 0.5-1.0. |
@@ -71,10 +77,13 @@ Every method crosses the Flutter/Kotlin boundary. The source of truth is `pigeon
 | `reloadDeviceDatabase` | `void` | — | Reloads the bundled + user device database and reapplies calibration/quirks. |
 | `reloadLuts` | `void` | — | — |
 | `isProbeMode` | `bool` | — | True when the app was launched to run a probe: preview must stay closed. |
-| `listMediaClips` | `List<MediaClip>` | — | Recorded clips under Movies/SlateCam, newest first. |
+| `appVersion` | `String` | — | Installed versionName and versionCode, e.g. `1.2.0 (12000)`. |
+| `listMediaClips` | `List<MediaClip>` | — | Recorded clips under Movies/SlateCam across external volumes, newest first. |
 | `mediaStorageInfo` | `MediaStorageInfo` | — | — |
 | `mediaClipThumbnail` | `String?` | `String id` | Cached JPEG thumbnail path, or null when the clip has no readable frame. |
+| `mediaClipFrameRate` | `double` | `String id` | Detected frame rate for the clip, or zero when the metadata has no rate. |
 | `deleteMediaClip` | `bool` | `String id` | Deletes a SlateCam-owned clip (and its gyro sidecar). |
+| `renameMediaClip` | `String?` | `String id, String name` | Renames a clip's MediaStore display name and moves its gyro sidecar; returns the sanitised name or null. |
 | `shareMediaClip` | `bool` | `String id` | Opens the system share sheet for a clip. |
 | `listAudioInputs` | `List<AudioInputOption>` | — | Live audio inputs, with a synthetic `default` route first. |
 | `setAudioInput` | `void` | `String key` | Persists the input choice and restarts the monitor. Ignored while recording. |

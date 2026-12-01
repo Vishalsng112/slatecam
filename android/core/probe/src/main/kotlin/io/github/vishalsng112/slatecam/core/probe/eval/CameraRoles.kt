@@ -16,7 +16,8 @@ object CameraRoles {
     private const val ULTRAWIDE_MIN_FOV = 100.0
     private const val ULTRAWIDE_RATIO = 0.85
     private const val TELE_RATIO = 1.25
-    private const val MACRO_MAX_PIXELS = 2_500_000L
+    private const val WIDE_MAIN_MIN_RATIO = 0.6
+    private const val MACRO_MAX_PIXEL_RATIO = 0.25
 
     data class Candidate(
         val id: String,
@@ -92,6 +93,7 @@ object CameraRoles {
                     .thenBy { abs(it.hfovDeg!! - DEFAULT_FOV_TARGET) }
                     .thenBy { it.id },
             )
+            ?: wideMainReference(valid)
 
         val refFov = reference?.hfovDeg
             ?: valid.map { it.hfovDeg!! }.sorted()[valid.size / 2]
@@ -104,6 +106,7 @@ object CameraRoles {
                 tan(Math.toRadians(refFov / 2.0)) / tan(Math.toRadians(fov / 2.0))
             }
             val role = when {
+                reference === candidate -> "default"
                 fov >= ULTRAWIDE_MIN_FOV -> "ultrawide"
                 fov <= TELE_MAX_FOV && ratio >= TELE_RATIO -> "tele"
                 reference != null && ratio <= ULTRAWIDE_RATIO -> "ultrawide"
@@ -131,9 +134,10 @@ object CameraRoles {
         roles.forEach { (candidate, role) ->
             val isMacro = role.role == "default" &&
                 candidate.fixedFocus &&
-                candidate.pixelCount in 1..MACRO_MAX_PIXELS &&
+                candidate.pixelCount > 0 &&
                 largestDefault != null &&
-                candidate.pixelCount < largestDefault.pixelCount
+                candidate.pixelCount <=
+                largestDefault.pixelCount * MACRO_MAX_PIXEL_RATIO
             result[candidate.id] = if (isMacro) {
                 role.copy(
                     role = "macro",
@@ -150,6 +154,18 @@ object CameraRoles {
             }
         }
         return result
+    }
+
+    private fun wideMainReference(valid: List<Candidate>): Candidate? {
+        val wide = valid
+            .filter { it.hfovDeg!! >= ULTRAWIDE_MIN_FOV }
+            .sortedBy { it.hfovDeg!! }
+        if (wide.size < 2) return null
+        val main = wide.first()
+        val widest = wide.last()
+        val ratio = tan(Math.toRadians(main.hfovDeg!! / 2.0)) /
+            tan(Math.toRadians(widest.hfovDeg!! / 2.0))
+        return if (ratio >= WIDE_MAIN_MIN_RATIO) main else null
     }
 
     private fun round(value: Double): Double = Math.round(value * 1000.0) / 1000.0

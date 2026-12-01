@@ -9,6 +9,7 @@ import 'control_deck.dart';
 import 'painters.dart';
 import 'playback_screen.dart';
 import 'shoot_profiles.dart';
+import 'settings_screen.dart';
 import 'ui_keys.dart';
 import 'ui_tokens.dart';
 import 'widgets.dart';
@@ -527,6 +528,19 @@ class _CaptureScreenState extends State<CaptureScreen>
     );
   }
 
+  Future<void> _openSettings() async {
+    if (_state?.isRecording ?? false) {
+      _showSnack('Stop recording before opening settings.', UiTokens.danger);
+      return;
+    }
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) =>
+            SettingsScreen(host: _host, stateListenable: _stateNotifier),
+      ),
+    );
+  }
+
   Future<void> _openClips() async {
     if (_state?.isRecording ?? false) {
       _showSnack('Stop recording before opening clips.', UiTokens.danger);
@@ -902,6 +916,14 @@ class _CaptureScreenState extends State<CaptureScreen>
                   size: tool,
                   onTap: _host.toggleOrientation,
                 ),
+                const SizedBox(width: 4),
+                _mcTool(
+                  key: UiKeys.settings,
+                  icon: Icons.settings_outlined,
+                  label: 'Settings, about and help',
+                  size: tool,
+                  onTap: _openSettings,
+                ),
               ],
             ),
           ),
@@ -932,9 +954,7 @@ class _CaptureScreenState extends State<CaptureScreen>
     final isoValue = state.exposureMode == 'S'
         ? 'auto ${state.iso}'
         : '${state.iso}';
-    final shutterValue = shutterManual
-        ? formatShutterFraction(state.shutterNs)
-        : 'auto';
+    final shutterValue = formatShutterFraction(state.shutterNs);
     return SizedBox(
       key: UiKeys.exposureRail,
       width: width,
@@ -1786,17 +1806,20 @@ class _CaptureScreenState extends State<CaptureScreen>
                           color: Color(0xFF5A5A5A),
                         ),
                       ),
-                      const Spacer(),
-                      Flexible(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Align(
                           alignment: Alignment.centerRight,
-                          child: Text(
-                            value,
-                            style: const TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w800,
-                              color: UiTokens.onChrome,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerRight,
+                            child: Text(
+                              value,
+                              style: const TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                color: UiTokens.onChrome,
+                              ),
                             ),
                           ),
                         ),

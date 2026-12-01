@@ -133,6 +133,53 @@ class CameraRolesTest {
     }
 
     @Test
+    fun `a wide phone main lens becomes default above 100 degrees`() {
+        val roles = CameraRoles.classify(
+            listOf(candidate("0", 120.0), candidate("1", 105.0)),
+        )
+        assertEquals("ultrawide", roles.getValue("0").role)
+        assertEquals("default", roles.getValue("1").role)
+        assertEquals("fov_ratio", roles.getValue("1").basis)
+        assertTrue(roles.getValue("0").intrinsicZoomRatio!! < 1.0)
+    }
+
+    @Test
+    fun `a wide lens with only a tele still uses absolute fov`() {
+        val roles = CameraRoles.classify(
+            listOf(candidate("0", 120.0), candidate("1", 40.0)),
+        )
+        assertEquals("ultrawide", roles.getValue("0").role)
+        assertEquals("tele", roles.getValue("1").role)
+        assertEquals("absolute_fov", roles.getValue("0").basis)
+    }
+
+    @Test
+    fun `macro cut is relative to the largest default sensor`() {
+        val roles = CameraRoles.classify(
+            listOf(
+                candidate("0", 78.0, score = 20, pixelCount = 108_000_000),
+                candidate("2", 120.0, pixelCount = 12_000_000),
+                candidate("3", 76.0, fixedFocus = true, pixelCount = 5_000_000),
+            ),
+        )
+        assertEquals("default", roles.getValue("0").role)
+        assertEquals("ultrawide", roles.getValue("2").role)
+        assertEquals("macro", roles.getValue("3").role)
+    }
+
+    @Test
+    fun `a fixed focus lens with a large sensor is not a macro`() {
+        val roles = CameraRoles.classify(
+            listOf(
+                candidate("0", 78.0, score = 20, pixelCount = 50_000_000),
+                candidate("2", 120.0, pixelCount = 12_000_000),
+                candidate("3", 76.0, fixedFocus = true, pixelCount = 24_000_000),
+            ),
+        )
+        assertEquals("default", roles.getValue("3").role)
+    }
+
+    @Test
     fun `thirty-five millimetre equivalent uses the sensor diagonal`() {
         val value = CameraRoles.focalLength35mmEquivalent(4.0, 7.0, 5.0)
         assertEquals(20.12, value!!, 0.05)

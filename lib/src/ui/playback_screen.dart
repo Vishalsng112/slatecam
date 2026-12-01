@@ -28,7 +28,10 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
   MediaClip? _selected;
   String? _playerError;
   bool _muted = false;
+  double _frameRate = 0;
   Timer? _ticker;
+  bool _selectionMode = false;
+  final Set<String> _selection = {};
 
   @override
   void initState() {
@@ -56,6 +59,8 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
         _clips = clips;
         _storage = storage;
         _loading = false;
+        _selection.removeWhere((id) => clips.every((clip) => clip.id != id));
+        if (_selection.isEmpty) _selectionMode = false;
       });
     } catch (error) {
       if (!mounted) return;
@@ -69,11 +74,22 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
   Future<void> _openClip(MediaClip clip) async {
     await _closePlayer();
     final controller = VideoPlayerController.contentUri(Uri.parse(clip.uri));
+    var frameRate = 0.0;
+    try {
+      frameRate = await widget.host.mediaClipFrameRate(clip.id);
+    } catch (_) {
+      frameRate = 0.0;
+    }
+    if (!mounted) {
+      await controller.dispose();
+      return;
+    }
     setState(() {
       _selected = clip;
       _player = controller;
       _playerError = null;
       _muted = false;
+      _frameRate = frameRate;
     });
     try {
       await controller.initialize();
@@ -103,6 +119,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
         _player = null;
         _selected = null;
         _playerError = null;
+        _frameRate = 0;
       });
     }
     if (player != null) {
@@ -132,6 +149,105 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
     _muted = !_muted;
     await player.setVolume(_muted ? 0 : 1);
     if (mounted) setState(() {});
+  }
+
+  double get _frameDurationMs => _frameRate > 0 ? 1000 / _frameRate : 0;
+
+  Future<void> _stepFrames(int direction) async {
+    final player = _player;
+    if (player == null ||
+        !player.value.isInitialized ||
+        _frameDurationMs <= 0) {
+      return;
+    }
+    if (player.value.isPlaying) await player.pause();
+    final durationMs = player.value.duration.inMilliseconds;
+    final targetMs =
+        (player.value.position.inMilliseconds + direction * _frameDurationMs)
+            .round()
+            .clamp(0, durationMs);
+    await player.seekTo(Duration(milliseconds: targetMs));
+    if (mounted) setState(() {});
+  }
+
+  String _frameReadout(int positionMs) {
+    final time = _formatDuration(positionMs);
+    if (_frameRate <= 0) return time;
+    final frame = (positionMs * _frameRate / 1000).round();
+    return 'F $frame · $time';
+  }
+
+  void _exitSelection() {
+    setState(() {
+      _selectionMode = false;
+      _selection.clear();
+    });
+  }
+
+  void _toggleSelection(MediaClip clip) {
+    setState(() {
+      _selectionMode = true;
+      if (!_selection.add(clip.id)) _selection.remove(clip.id);
+      if (_selection.isEmpty) _selectionMode = false;
+    });
+  }
+
+  void _selectAll() {
+    final clips = _clips ?? const <MediaClip>[];
+    setState(() {
+      _selectionMode = true;
+      _selection
+        ..clear()
+        ..addAll(clips.map((clip) => clip.id));
+    });
+  }
+
+  Future<void> _deleteSelection() async {
+    final clips = (_clips ?? const <MediaClip>[])
+        .where((clip) => _selection.contains(clip.id))
+        .toList();
+    if (clips.isEmpty) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Delete ${clips.length} clips?'),
+        content: Text(
+          '${clips.length == 1 ? 'This clip' : 'These clips'} will be removed '
+          'from the device.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    var deleted = 0;
+    for (final clip in clips) {
+      if (await widget.host.deleteMediaClip(clip.id)) {
+        deleted++;
+        _thumbnails.remove(clip.id);
+      }
+    }
+    if (!mounted) return;
+    _exitSelection();
+    if (deleted == 0) {
+      _snack('Could not delete the clips.', UiTokens.danger);
+    } else if (deleted < clips.length) {
+      _snack('$deleted of ${clips.length} clips deleted.', UiTokens.danger);
+    } else {
+      _snack(
+        '${deleted == 1 ? 'Clip' : '$deleted clips'} deleted.',
+        UiTokens.success,
+      );
+    }
+    await _reload();
   }
 
   Future<void> _deleteSelected() async {
@@ -167,6 +283,53 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
     await _reload();
   }
 
+  Future<void> _renameSelected() async {
+    final clip = _selected;
+    if (clip == null) return;
+    var requested = clip.name.replaceFirst(
+      RegExp(r'\.mp4$', caseSensitive: false),
+      '',
+    );
+    final result = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Rename clip'),
+        content: TextFormField(
+          initialValue: requested,
+          autofocus: true,
+          maxLength: 100,
+          decoration: const InputDecoration(
+            labelText: 'Clip name',
+            suffixText: '.mp4',
+          ),
+          onChanged: (value) => requested = value,
+          onFieldSubmitted: (value) => Navigator.of(context).pop(value),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(requested),
+            child: const Text('Rename'),
+          ),
+        ],
+      ),
+    );
+    if (result == null || !mounted) return;
+    final renamed = await widget.host.renameMediaClip(clip.id, result);
+    if (!mounted) return;
+    if (renamed == null) {
+      _snack('Could not rename the clip.', UiTokens.danger);
+      return;
+    }
+    setState(() => clip.name = renamed);
+    await _reload();
+    if (!mounted) return;
+    _snack('Clip renamed.', UiTokens.success);
+  }
+
   Future<void> _shareSelected() async {
     final clip = _selected;
     if (clip == null) return;
@@ -197,9 +360,14 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      canPop: _selected == null,
+      canPop: _selected == null && !_selectionMode,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _closePlayer();
+        if (didPop) return;
+        if (_selectionMode) {
+          _exitSelection();
+        } else {
+          _closePlayer();
+        }
       },
       child: Scaffold(
         backgroundColor: UiTokens.background,
@@ -230,9 +398,15 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
       child: Row(
         children: [
           IconButton(
-            tooltip: _selected == null ? 'Back' : 'Back to clips',
+            tooltip: _selectionMode
+                ? 'Cancel selection'
+                : _selected == null
+                ? 'Back'
+                : 'Back to clips',
             onPressed: () {
-              if (_selected != null) {
+              if (_selectionMode) {
+                _exitSelection();
+              } else if (_selected != null) {
                 _closePlayer();
               } else {
                 Navigator.of(context).pop();
@@ -280,7 +454,12 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
             ),
           ),
           const SizedBox(width: 10),
-          if (_selected == null)
+          if (_selected == null && _selectionMode)
+            Text(
+              '${_selection.length} selected',
+              style: const TextStyle(color: UiTokens.accent, fontSize: 11),
+            )
+          else if (_selected == null)
             Text(
               '$clipCount ${clipCount == 1 ? 'clip' : 'clips'}',
               style: const TextStyle(color: UiTokens.muted, fontSize: 11),
@@ -291,12 +470,40 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
               free,
               style: const TextStyle(color: UiTokens.muted, fontSize: 11),
             ),
-          if (_selected == null)
+          if (_selected == null && _selectionMode) ...[
+            IconButton(
+              tooltip: 'Select all',
+              onPressed: clipCount == 0 ? null : _selectAll,
+              icon: const Icon(Icons.select_all, size: 19),
+            ),
+            IconButton(
+              tooltip: 'Delete selected',
+              onPressed: _selection.isEmpty ? null : _deleteSelection,
+              icon: const Icon(
+                Icons.delete_outline,
+                size: 19,
+                color: UiTokens.danger,
+              ),
+            ),
+            IconButton(
+              tooltip: 'Cancel selection',
+              onPressed: _exitSelection,
+              icon: const Icon(Icons.close, size: 19),
+            ),
+          ] else if (_selected == null) ...[
+            IconButton(
+              tooltip: 'Select clips',
+              onPressed: clipCount == 0
+                  ? null
+                  : () => setState(() => _selectionMode = true),
+              icon: const Icon(Icons.checklist, size: 19),
+            ),
             IconButton(
               tooltip: 'Refresh',
               onPressed: _loading ? null : _reload,
               icon: const Icon(Icons.refresh, size: 19),
             ),
+          ],
         ],
       ),
     );
@@ -348,7 +555,16 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
         return _ClipTile(
           clip: clip,
           thumbnail: _thumbnail(clip),
-          onTap: () => _openClip(clip),
+          selected: _selection.contains(clip.id),
+          selectionMode: _selectionMode,
+          onTap: () {
+            if (_selectionMode) {
+              _toggleSelection(clip);
+            } else {
+              _openClip(clip);
+            }
+          },
+          onLongPress: () => _toggleSelection(clip),
         );
       },
     );
@@ -421,7 +637,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
               Row(
                 children: [
                   Text(
-                    _formatDuration(positionMs),
+                    _frameReadout(positionMs),
                     style: const TextStyle(
                       color: UiTokens.muted,
                       fontSize: 11,
@@ -436,6 +652,17 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
                           ? (next) => player.seekTo(
                               Duration(milliseconds: next.round()),
                             )
+                          : null,
+                      onChangeEnd: ready && _frameRate > 0
+                          ? (next) {
+                              final frame = (next * _frameRate / 1000).round();
+                              player.seekTo(
+                                Duration(
+                                  microseconds: (frame * 1_000_000 / _frameRate)
+                                      .round(),
+                                ),
+                              );
+                            }
                           : null,
                     ),
                   ),
@@ -463,6 +690,20 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
                     onPressed: ready ? _toggleMute : null,
                     icon: Icon(_muted ? Icons.volume_off : Icons.volume_up),
                   ),
+                  IconButton(
+                    tooltip: 'Previous frame',
+                    onPressed: ready && _frameRate > 0
+                        ? () => _stepFrames(-1)
+                        : null,
+                    icon: const Icon(Icons.skip_previous, size: 19),
+                  ),
+                  IconButton(
+                    tooltip: 'Next frame',
+                    onPressed: ready && _frameRate > 0
+                        ? () => _stepFrames(1)
+                        : null,
+                    icon: const Icon(Icons.skip_next, size: 19),
+                  ),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Column(
@@ -488,6 +729,11 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
                         ),
                       ],
                     ),
+                  ),
+                  IconButton(
+                    tooltip: 'Rename',
+                    onPressed: _renameSelected,
+                    icon: const Icon(Icons.edit_outlined, size: 19),
                   ),
                   IconButton(
                     tooltip: 'Share',
@@ -556,81 +802,129 @@ class _ClipTile extends StatelessWidget {
   const _ClipTile({
     required this.clip,
     required this.thumbnail,
+    required this.selected,
+    required this.selectionMode,
     required this.onTap,
+    required this.onLongPress,
   });
 
   final MediaClip clip;
   final Future<String?> thumbnail;
+  final bool selected;
+  final bool selectionMode;
   final VoidCallback onTap;
+  final VoidCallback onLongPress;
 
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: UiTokens.surfaceRaised,
+      color: selected
+          ? UiTokens.accent.withValues(alpha: 0.16)
+          : UiTokens.surfaceRaised,
       borderRadius: BorderRadius.circular(UiTokens.radius),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  ColoredBox(color: Colors.black, child: _thumb()),
-                  Positioned(
-                    right: 6,
-                    bottom: 6,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
+        onLongPress: onLongPress,
+        child: Container(
+          decoration: BoxDecoration(
+            border: Border.all(
+              color: selected ? UiTokens.accent : UiTokens.border,
+              width: selected ? 2 : 1,
+            ),
+            borderRadius: BorderRadius.circular(UiTokens.radius),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ColoredBox(color: Colors.black, child: _thumb()),
+                    if (selectionMode)
+                      Positioned(
+                        left: 6,
+                        top: 6,
+                        child: Container(
+                          width: 22,
+                          height: 22,
+                          decoration: BoxDecoration(
+                            color: selected
+                                ? UiTokens.accent
+                                : Colors.black.withValues(alpha: 0.55),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: selected
+                                  ? UiTokens.accent
+                                  : Colors.white.withValues(alpha: 0.7),
+                            ),
+                          ),
+                          child: selected
+                              ? const Icon(
+                                  Icons.check,
+                                  size: 14,
+                                  color: Colors.white,
+                                )
+                              : null,
+                        ),
                       ),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.72),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        _formatDuration(clip.durationMs),
-                        style: const TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          fontFeatures: [FontFeature.tabularFigures()],
+                    Positioned(
+                      right: 6,
+                      bottom: 6,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.72),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          _formatDuration(clip.durationMs),
+                          style: const TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    clip.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      clip.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '${clip.width}×${clip.height} · '
-                    '${_formatBytes(clip.sizeBytes)} · '
-                    '${_formatDate(clip.dateAddedMs)}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: UiTokens.muted, fontSize: 9),
-                  ),
-                ],
+                    const SizedBox(height: 2),
+                    Text(
+                      '${clip.width}×${clip.height} · '
+                      '${_formatBytes(clip.sizeBytes)} · '
+                      '${_formatDate(clip.dateAddedMs)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: UiTokens.muted,
+                        fontSize: 9,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

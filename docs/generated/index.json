@@ -45,7 +45,9 @@
       "android/core/codec/src/main/kotlin/io/github/vishalsng112/slatecam/core/codec/VideoEncoderCapabilities.kt"
     ],
     ":core:common": [
+      "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/AudioInterruption.kt",
       "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/AvcSps.kt",
+      "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/ClipNaming.kt",
       "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/EncoderPauseOffset.kt",
       "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/ExposureSmoothing.kt",
       "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/FlickerGrid.kt",
@@ -54,9 +56,13 @@
       "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/LensMatch.kt",
       "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/LutAtlas.kt",
       "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/NtscFramePacer.kt",
+      "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/PauseTimeline.kt",
+      "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/RecordingBattery.kt",
+      "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/RecordingStorage.kt",
       "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/ShutterAngle.kt",
       "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/Stabilization.kt",
       "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/TakeTimer.kt",
+      "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/TimelapsePacer.kt",
       "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/VideoEncoding.kt",
       "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/ZebraLevel.kt"
     ],
@@ -76,9 +82,11 @@
       "android/core/probe/src/main/kotlin/io/github/vishalsng112/slatecam/core/probe/eval/LogicalZoom.kt",
       "android/core/probe/src/main/kotlin/io/github/vishalsng112/slatecam/core/probe/eval/LogicalZoomMetrics.kt",
       "android/core/probe/src/main/kotlin/io/github/vishalsng112/slatecam/core/probe/eval/Presets.kt",
+      "android/core/probe/src/main/kotlin/io/github/vishalsng112/slatecam/core/probe/eval/VerificationCoverage.kt",
       "android/core/probe/src/main/kotlin/io/github/vishalsng112/slatecam/core/probe/model/ProbeReport.kt",
       "android/core/probe/src/main/kotlin/io/github/vishalsng112/slatecam/core/probe/source/CameraSource.kt",
       "android/core/probe/src/main/kotlin/io/github/vishalsng112/slatecam/core/probe/source/EncoderSource.kt",
+      "android/core/probe/src/main/kotlin/io/github/vishalsng112/slatecam/core/probe/source/GpuSource.kt",
       "android/core/probe/src/main/kotlin/io/github/vishalsng112/slatecam/core/probe/source/Sources.kt",
       "android/core/probe/src/main/kotlin/io/github/vishalsng112/slatecam/core/probe/verify/CameraSessionVerifier.kt",
       "android/core/probe/src/main/kotlin/io/github/vishalsng112/slatecam/core/probe/verify/ConcurrentSessionVerifier.kt",
@@ -108,6 +116,7 @@
       "lib/src/ui/control_deck.dart",
       "lib/src/ui/painters.dart",
       "lib/src/ui/playback_screen.dart",
+      "lib/src/ui/settings_screen.dart",
       "lib/src/ui/shoot_profiles.dart",
       "lib/src/ui/ui_keys.dart",
       "lib/src/ui/ui_tokens.dart",
@@ -207,6 +216,7 @@
         "StartedRecorder",
         "VideoTake",
         "abandon",
+        "abandonRecordingAudioFocus",
         "activeDestination",
         "activeMode",
         "activeProfileId",
@@ -217,6 +227,7 @@
         "activeSlot",
         "analysisOverlayVisible",
         "animateSceneTrim",
+        "appVersion",
         "appliedQuirkIds",
         "applyCreativeLut",
         "applyDeviceSnapshot",
@@ -224,6 +235,7 @@
         "applyLensRoute",
         "applyManualWhiteBalance",
         "applyMode",
+        "applyMonitorLut",
         "applyPendingLensMatch",
         "applyProfile",
         "applyProfileById",
@@ -234,6 +246,8 @@
         "audioChannels",
         "audioDeviceCallback",
         "audioError",
+        "audioFocusListener",
+        "audioFocusRequest",
         "audioGainDb",
         "audioInputKey",
         "audioInputOptions",
@@ -246,11 +260,15 @@
         "audioTick",
         "audioTicker",
         "baseInputProfile",
+        "batteryCharging",
+        "batteryLevelPercent",
+        "batteryReceiver",
         "beginSwitchPump",
         "bitrateCbrBps",
         "bitrateControl",
         "bitrateRange",
         "cameraPermissionGranted",
+        "cancelFocusPull",
         "cancelLutImport",
         "cbrPresetsFor",
         "clampBitrate",
@@ -281,6 +299,7 @@
         "encoderVerifier",
         "engine",
         "ensureProfiles",
+        "ensureStorageDestination",
         "ensureTexture",
         "facingOf",
         "failedLogicalId",
@@ -288,11 +307,17 @@
         "fallbackMode",
         "falseColorEnabled",
         "flutterApi",
+        "focusPullA",
+        "focusPullB",
+        "focusPullProgress",
+        "focusPullRunning",
+        "focusPullTick",
+        "formatMegabytes",
         "gyro",
         "gyroSampleCount",
         "handleControllerState",
         "hasCameraPermission",
-        "histogramBins",
+        "histogramPayload",
         "importLut",
         "isKnownProfile",
         "isProbeMode",
@@ -322,11 +347,13 @@
         "mainHandler",
         "mainListener",
         "maybeStartStandby",
+        "mediaClipFrameRate",
         "mediaClipThumbnail",
         "mediaLibrary",
         "mediaStorageInfo",
         "modesCache",
         "modesCacheKey",
+        "monitorLutId",
         "onAudioDevicesChanged",
         "onDisplayRotationChanged",
         "onSceneAnalysis",
@@ -336,6 +363,7 @@
         "openMediaStoreDestination",
         "openingCameraId",
         "orientationToggler",
+        "packAnalysisCounts",
         "parts",
         "pause",
         "pauseRecording",
@@ -376,15 +404,18 @@
         "pushTelemetry",
         "recorder",
         "recordingError",
+        "recordingFinalizing",
         "recordingModes",
         "refreshAudioInputs",
         "refreshAudioOptions",
         "refreshDeviceSnapshot",
         "refreshLuts",
+        "registerBatteryGuard",
         "registerThermalGuard",
         "reloadDeviceDatabase",
         "reloadLuts",
         "rememberLensMatchSource",
+        "renameMediaClip",
         "renamePictureProfile",
         "renameShootProfile",
         "renderer",
@@ -392,12 +423,14 @@
         "requestCameraPermissions",
         "requestFrame",
         "requestLensSwitch",
+        "requestRecordingAudioFocus",
         "resetProfile",
         "resetProfileParameter",
         "resizePreview",
         "restartAudioMonitor",
         "resume",
         "resumeOnReturn",
+        "resumePending",
         "resumeRecording",
         "rotationRefreshPending",
         "runDeviceReport",
@@ -432,12 +465,14 @@
         "setFocusLock",
         "setFocusMode",
         "setFocusPoint",
+        "setFocusPullPoint",
         "setHotPixelMode",
         "setIso",
         "setLensInSet",
         "setLensSetMode",
         "setLevelOverlayVisible",
         "setManualWhiteBalance",
+        "setMonitorLut",
         "setNoiseReduction",
         "setPeaking",
         "setPreviewQuality",
@@ -449,6 +484,8 @@
         "setShutterAngle",
         "setShutterNs",
         "setStabilizationMode",
+        "setStorageDestination",
+        "setTimelapseInterval",
         "setTorchMode",
         "setWhiteBalanceMode",
         "setZebra",
@@ -466,13 +503,17 @@
         "standbyState",
         "startAudioMonitor",
         "startAudioTicker",
+        "startFocusPull",
         "startRecorder",
         "startRecording",
         "startStandby",
         "stopAudioMonitor",
         "stopAudioTicker",
         "stopRecording",
+        "stopRecordingInternal",
+        "stopRequested",
         "stopSwitchPump",
+        "storageDestination",
         "switchPump",
         "switchPumpReleased",
         "switchPumpStartReceived",
@@ -481,16 +522,17 @@
         "switchPumpZoom",
         "switchToStandby",
         "takeTimer",
-        "takeWasPaused",
         "tenBitGate",
         "tenBitVerifier",
         "texture",
         "textureRegistry",
         "thermalListener",
         "tick",
+        "timelapseIntervalMs",
         "toggleOrientation",
         "updateActiveProfile",
-        "waveformBins",
+        "updateBattery",
+        "waveformPayload",
         "zebraEnabled",
         "zebraThreshold"
       ]
@@ -535,7 +577,8 @@
         "SlateCamFlutterApi",
         "SlateCamHostApi",
         "SlateCamPigeonPigeonCodec",
-        "SlateCamPigeonPigeonUtils"
+        "SlateCamPigeonPigeonUtils",
+        "StorageDestination"
       ],
       "members": [
         "bits",
@@ -852,6 +895,7 @@
         "setFocusLock",
         "setFocusMode",
         "setFocusPoint",
+        "setFocusPullDiopters",
         "setFrameRate",
         "setHotPixelMode",
         "setIso",
@@ -977,6 +1021,7 @@
         "selectManual",
         "selectMode",
         "setLensLock",
+        "setManualImmediate",
         "shiftSpeed",
         "targetDiopters",
         "triggerPending"
@@ -1146,6 +1191,7 @@
         "cbrPresets",
         "cbrTarget",
         "codec",
+        "colorSpace",
         "commonModes",
         "effectiveBps",
         "eightBitFrameRates",
@@ -1375,6 +1421,7 @@
         "drainThread",
         "ensureAvcTrack",
         "ensureVideoTrackFromSample",
+        "fatalError",
         "hlg",
         "isPaused",
         "isRecording",
@@ -1422,11 +1469,14 @@
         "isAvailable",
         "listener",
         "manager",
+        "pause",
+        "resume",
         "running",
         "sampleCount",
         "samples",
         "start",
         "stop",
+        "timeline",
         "writeAlignedSidecar"
       ]
     },
@@ -1447,6 +1497,15 @@
         "standardSizes"
       ]
     },
+    "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/AudioInterruption.kt": {
+      "module": ":core:common",
+      "symbols": [
+        "AudioInterruption"
+      ],
+      "members": [
+        "shouldStop"
+      ]
+    },
     "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/AvcSps.kt": {
       "module": ":core:common",
       "symbols": [
@@ -1456,6 +1515,17 @@
         "Info",
         "info",
         "parse"
+      ]
+    },
+    "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/ClipNaming.kt": {
+      "module": ":core:common",
+      "symbols": [
+        "ClipNaming"
+      ],
+      "members": [
+        "EXTENSION",
+        "MAX_BASE_LENGTH",
+        "sanitize"
       ]
     },
     "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/EncoderPauseOffset.kt": {
@@ -1607,6 +1677,49 @@
         "shouldEncode"
       ]
     },
+    "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/PauseTimeline.kt": {
+      "module": ":core:common",
+      "symbols": [
+        "PauseTimeline"
+      ],
+      "members": [
+        "Interval",
+        "close",
+        "closeOpen",
+        "compressSamples",
+        "intervals",
+        "isInsidePause",
+        "isPaused",
+        "offsetAt",
+        "openStartNs",
+        "pause",
+        "reset",
+        "resume"
+      ]
+    },
+    "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/RecordingBattery.kt": {
+      "module": ":core:common",
+      "symbols": [
+        "RecordingBattery"
+      ],
+      "members": [
+        "STOP_PERCENT",
+        "shouldStop"
+      ]
+    },
+    "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/RecordingStorage.kt": {
+      "module": ":core:common",
+      "symbols": [
+        "RecordingStorage"
+      ],
+      "members": [
+        "MIN_FREE_RESERVE_BYTES",
+        "MIN_TAKE_SECONDS",
+        "STOP_RESERVE_BYTES",
+        "hasRoom",
+        "requiredFreeBytes"
+      ]
+    },
     "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/ShutterAngle.kt": {
       "module": ":core:common",
       "symbols": [
@@ -1642,10 +1755,27 @@
         "startMs"
       ]
     },
+    "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/TimelapsePacer.kt": {
+      "module": ":core:common",
+      "symbols": [
+        "TimelapsePacer"
+      ],
+      "members": [
+        "configure",
+        "frameDurationNs",
+        "frameIndex",
+        "intervalNs",
+        "isActive",
+        "lastCaptureNs",
+        "next",
+        "reset"
+      ]
+    },
     "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/VideoEncoding.kt": {
       "module": ":core:common",
       "symbols": [
         "VideoCodec",
+        "VideoColorSpace",
         "VideoTransfer"
       ],
       "members": [
@@ -1677,6 +1807,7 @@
         "dualSessionSwitch",
         "logicalZoomHandoff",
         "reason",
+        "recommendedTenBitProfile",
         "tenBitRecording"
       ]
     },
@@ -1796,6 +1927,7 @@
         "GlPreviewRenderer"
       ],
       "members": [
+        "LutSlot",
         "ShaderSource",
         "aPosition",
         "aTexCoord",
@@ -1804,6 +1936,7 @@
         "analysisEnabled",
         "analysisFbo",
         "analysisTexture",
+        "applyPendingLut",
         "applyProfile",
         "attachEncoderSurface",
         "cameraFrames",
@@ -1824,6 +1957,7 @@
         "copyTexCoord",
         "copyTexture",
         "createCameraTexture",
+        "creativeLut",
         "detachEncoderInternal",
         "detachEncoderSurface",
         "display",
@@ -1834,6 +1968,8 @@
         "encoderBaseTimestampNs",
         "encoderEglSurface",
         "encoderFrames",
+        "encoderNominalFps",
+        "encoderNtsc",
         "encoderTimestamps",
         "ensureAnalysisTarget",
         "ensureIntermediate",
@@ -1852,19 +1988,13 @@
         "lastExposureSmoothingNs",
         "lastFrameTimestampNs",
         "lumaFrame",
-        "lutCols",
-        "lutEnabled",
-        "lutRows",
-        "lutSize",
-        "lutTexture",
+        "monitorLut",
         "ntscPacer",
         "oesTextureId",
         "onAnalysis",
         "onFirstEncoderFrame",
         "outputEglSurface",
         "pauseOffset",
-        "pendingLutData",
-        "pendingLutSize",
         "pickHlgSurfaceConfig",
         "pickTenBitConfig",
         "previewHeight",
@@ -1872,6 +2002,7 @@
         "primaryTexMatrix",
         "program",
         "releaseIntermediate",
+        "releaseLut",
         "renderEncoder",
         "renderTo",
         "repeatLastFrame",
@@ -1884,6 +2015,7 @@
         "setActiveCamera",
         "setAnalysisEnabled",
         "setCaptureSize",
+        "setCreativeLut",
         "setDisplayRotation",
         "setEncoderFrameRate",
         "setEncoderPaused",
@@ -1892,11 +2024,12 @@
         "setFalseColor",
         "setGlRotation",
         "setInputProfile",
-        "setLut",
         "setManualWhiteBalance",
+        "setMonitorLut",
         "setPeaking",
         "setPreviewSize",
         "setTenBitSource",
+        "setTimelapseInterval",
         "setZebra",
         "setupCopyProgram",
         "setupEgl",
@@ -1912,6 +2045,8 @@
         "texMatrix",
         "texMatrixSnapshot",
         "thread",
+        "timelapseIntervalMs",
+        "timelapsePacer",
         "uBlackGammaLevel",
         "uBlackGammaWidth",
         "uBlackLevel",
@@ -1940,6 +2075,11 @@
         "uLutEnabled",
         "uLutRows",
         "uLutSize",
+        "uMonitorLut",
+        "uMonitorLutCols",
+        "uMonitorLutEnabled",
+        "uMonitorLutRows",
+        "uMonitorLutSize",
         "uMono",
         "uOutputHlg",
         "uPeaking",
@@ -1966,7 +2106,9 @@
         "ProbeRunner"
       ],
       "members": [
+        "EncodeAttempt",
         "SessionResult",
+        "VerificationTarget",
         "run",
         "runJson",
         "supportsTenBitAt",
@@ -1982,17 +2124,19 @@
         "Candidate",
         "DEFAULT_FOV_TARGET",
         "FULL_FRAME_DIAGONAL_MM",
-        "MACRO_MAX_PIXELS",
+        "MACRO_MAX_PIXEL_RATIO",
         "Role",
         "TELE_MAX_FOV",
         "TELE_RATIO",
         "ULTRAWIDE_MIN_FOV",
         "ULTRAWIDE_RATIO",
+        "WIDE_MAIN_MIN_RATIO",
         "classify",
         "classifyFacing",
         "focalLength35mmEquivalent",
         "horizontalFovDegrees",
-        "round"
+        "round",
+        "wideMainReference"
       ]
     },
     "android/core/probe/src/main/kotlin/io/github/vishalsng112/slatecam/core/probe/eval/LensEligibility.kt": {
@@ -2081,6 +2225,15 @@
         "width"
       ]
     },
+    "android/core/probe/src/main/kotlin/io/github/vishalsng112/slatecam/core/probe/eval/VerificationCoverage.kt": {
+      "module": ":core:probe",
+      "symbols": [
+        "VerificationCoverage"
+      ],
+      "members": [
+        "covers"
+      ]
+    },
     "android/core/probe/src/main/kotlin/io/github/vishalsng112/slatecam/core/probe/model/ProbeReport.kt": {
       "module": ":core:probe",
       "symbols": [
@@ -2092,12 +2245,15 @@
         "DeviceInfo",
         "DisplayInfo",
         "DynamicRangeInfo",
+        "EglCapabilitiesInfo",
         "EncoderInfo",
         "EncoderProfile",
         "EncoderSizeLimit",
         "ExposureCompensation",
         "FloatRange",
         "FpsRange",
+        "GlesInfo",
+        "GpuCapabilitiesInfo",
         "GyroInfo",
         "IntRange",
         "LensInfo",
@@ -2138,9 +2294,12 @@
         "displays",
         "encoders",
         "exposed",
+        "extensions",
         "facing",
         "fingerprint",
         "format",
+        "fps",
+        "gles",
         "gyro",
         "hardware",
         "height",
@@ -2165,6 +2324,7 @@
         "ratio",
         "reason",
         "reasons",
+        "renderer",
         "report",
         "role",
         "schema",
@@ -2181,6 +2341,7 @@
         "vendor",
         "verification",
         "verified",
+        "version",
         "warnings",
         "width",
         "zoom"
@@ -2243,6 +2404,20 @@
         "levelName",
         "profileName",
         "read"
+      ]
+    },
+    "android/core/probe/src/main/kotlin/io/github/vishalsng112/slatecam/core/probe/source/GpuSource.kt": {
+      "module": ":core:probe",
+      "symbols": [
+        "GpuSource"
+      ],
+      "members": [
+        "Snapshot",
+        "collectGles",
+        "glString",
+        "hasTenBitWindowConfig",
+        "read",
+        "splitExtensions"
       ]
     },
     "android/core/probe/src/main/kotlin/io/github/vishalsng112/slatecam/core/probe/source/Sources.kt": {
@@ -2484,25 +2659,37 @@
       "module": ":core:storage",
       "symbols": [
         "MediaLibrary",
+        "StorageDestination",
         "StorageInfo",
         "StoredClip"
       ],
       "members": [
-        "collection",
+        "collectionFor",
         "dateAddedMs",
         "delete",
+        "destinations",
         "displayName",
         "durationMs",
+        "frameRate",
+        "freeBytes",
         "height",
         "id",
+        "label",
         "list",
         "name",
+        "parseId",
+        "removable",
+        "rename",
         "resolver",
         "share",
         "sizeBytes",
         "storage",
+        "storageManager",
         "thumbnail",
+        "totalBytes",
         "uri",
+        "volume",
+        "volumeNames",
         "width"
       ]
     },
@@ -2542,6 +2729,7 @@
         "ShootProfile",
         "SlateCamFlutterApi",
         "SlateCamHostApi",
+        "StorageDestination",
         "_PigeonCodec"
       ],
       "members": []
@@ -2574,7 +2762,9 @@
         "best",
         "bestScore",
         "candidates",
-        "facing"
+        "facing",
+        "unit",
+        "value"
       ]
     },
     "lib/src/ui/painters.dart": {
@@ -2586,7 +2776,9 @@
         "LevelPainter",
         "WaveformPainter"
       ],
-      "members": []
+      "members": [
+        "peak"
+      ]
     },
     "lib/src/ui/playback_screen.dart": {
       "module": "flutter",
@@ -2595,7 +2787,22 @@
         "_ClipTile",
         "_PlaybackScreenState"
       ],
-      "members": []
+      "members": [
+        "deleted",
+        "frameRate",
+        "requested"
+      ]
+    },
+    "lib/src/ui/settings_screen.dart": {
+      "module": "flutter",
+      "symbols": [
+        "SettingsScreen",
+        "_SettingsScreenState"
+      ],
+      "members": [
+        "unit",
+        "value"
+      ]
     },
     "lib/src/ui/shoot_profiles.dart": {
       "module": "flutter",
@@ -2851,7 +3058,9 @@
         }
       ],
       "adrs": [
-        "0007"
+        "0007",
+        "0059",
+        "0060"
       ]
     },
     {
@@ -2952,7 +3161,8 @@
         "0043",
         "0044",
         "0054",
-        "0055"
+        "0055",
+        "0064"
       ]
     },
     {
@@ -2995,7 +3205,26 @@
         }
       ],
       "adrs": [
-        "0022"
+        "0022",
+        "0057"
+      ]
+    },
+    {
+      "id": "gpu-capabilities",
+      "title": "GPU and EGL capability collection",
+      "modules": [
+        ":core:probe"
+      ],
+      "owners": [
+        {
+          "file": "android/core/probe/src/main/kotlin/io/github/vishalsng112/slatecam/core/probe/source/GpuSource.kt",
+          "symbols": [
+            "GpuSource"
+          ]
+        }
+      ],
+      "adrs": [
+        "0058"
       ]
     },
     {
@@ -3162,6 +3391,7 @@
       "title": "Clip library and playback",
       "modules": [
         ":core:storage",
+        ":core:common",
         "flutter"
       ],
       "owners": [
@@ -3173,12 +3403,22 @@
           ]
         },
         {
+          "file": "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/ClipNaming.kt",
+          "symbols": [
+            "ClipNaming"
+          ]
+        },
+        {
           "file": "lib/src/ui/playback_screen.dart",
           "symbols": []
         }
       ],
       "adrs": [
-        "0026"
+        "0026",
+        "0071",
+        "0072",
+        "0073",
+        "0074"
       ]
     },
     {
@@ -3287,7 +3527,8 @@
       "adrs": [
         "0020",
         "0025",
-        "0053"
+        "0053",
+        "0056"
       ]
     },
     {
@@ -3384,10 +3625,18 @@
           "symbols": [
             "EncoderVerifier"
           ]
+        },
+        {
+          "file": "android/core/probe/src/main/kotlin/io/github/vishalsng112/slatecam/core/probe/eval/VerificationCoverage.kt",
+          "symbols": [
+            "VerificationCoverage"
+          ]
         }
       ],
       "adrs": [
-        "0001"
+        "0001",
+        "0059",
+        "0065"
       ]
     },
     {
@@ -3479,13 +3728,49 @@
           "symbols": [
             "EncoderPauseOffset"
           ]
+        },
+        {
+          "file": "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/PauseTimeline.kt",
+          "symbols": [
+            "PauseTimeline"
+          ]
+        },
+        {
+          "file": "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/TimelapsePacer.kt",
+          "symbols": [
+            "TimelapsePacer"
+          ]
+        },
+        {
+          "file": "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/RecordingStorage.kt",
+          "symbols": [
+            "RecordingStorage"
+          ]
+        },
+        {
+          "file": "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/RecordingBattery.kt",
+          "symbols": [
+            "RecordingBattery"
+          ]
+        },
+        {
+          "file": "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/AudioInterruption.kt",
+          "symbols": [
+            "AudioInterruption"
+          ]
         }
       ],
       "adrs": [
         "0004",
         "0028",
         "0049",
-        "0050"
+        "0050",
+        "0062",
+        "0063",
+        "0067",
+        "0068",
+        "0069",
+        "0070"
       ]
     },
     {
@@ -3514,7 +3799,8 @@
         "0033",
         "0036",
         "0046",
-        "0048"
+        "0048",
+        "0061"
       ]
     },
     {
@@ -3682,6 +3968,10 @@
           "symbols": []
         },
         {
+          "file": "lib/src/ui/settings_screen.dart",
+          "symbols": []
+        },
+        {
           "file": "lib/src/ui/shoot_profiles.dart",
           "symbols": []
         },
@@ -3713,7 +4003,9 @@
       "adrs": [
         "0008",
         "0039",
-        "0041"
+        "0041",
+        "0066",
+        "0075"
       ]
     },
     {
@@ -3755,7 +4047,10 @@
       "adrs": [
         "0004",
         "0036",
-        "0051"
+        "0051",
+        "0059",
+        "0060",
+        "0061"
       ]
     },
     {
@@ -4563,7 +4858,7 @@
     {
       "number": "0050",
       "title": "Pause/resume a take without a second file",
-      "status": "Accepted",
+      "status": "Superseded in part",
       "date": "2026-12-01",
       "path": "docs/adr/0050-pause-resume-take.md"
     },
@@ -4601,6 +4896,146 @@
       "status": "Accepted",
       "date": "2026-12-01",
       "path": "docs/adr/0055-focus-and-ae-lock.md"
+    },
+    {
+      "number": "0056",
+      "title": "Preview-only monitoring LUT",
+      "status": "Accepted",
+      "date": "2026-12-01",
+      "path": "docs/adr/0056-monitoring-lut.md"
+    },
+    {
+      "number": "0057",
+      "title": "Compact analysis-overlay payload",
+      "status": "Accepted",
+      "date": "2026-12-02",
+      "path": "docs/adr/0057-analysis-payload.md"
+    },
+    {
+      "number": "0058",
+      "title": "GPU and EGL capability collection in the prober",
+      "status": "Accepted",
+      "date": "2026-12-02",
+      "path": "docs/adr/0058-gpu-egl-capabilities.md"
+    },
+    {
+      "number": "0059",
+      "title": "Per-rate 10-bit verification",
+      "status": "Accepted",
+      "date": "2026-12-02",
+      "path": "docs/adr/0059-per-rate-10bit-verification.md"
+    },
+    {
+      "number": "0060",
+      "title": "Recommended ten-bit profile as an honest downgrade",
+      "status": "Accepted",
+      "date": "2026-12-02",
+      "path": "docs/adr/0060-ten-bit-profile-downgrade.md"
+    },
+    {
+      "number": "0061",
+      "title": "Declared transfer and colour space",
+      "status": "Accepted",
+      "date": "2026-12-02",
+      "path": "docs/adr/0061-declared-transfer-colour-space.md"
+    },
+    {
+      "number": "0062",
+      "title": "Gyro sidecar across pause",
+      "status": "Accepted",
+      "date": "2026-12-02",
+      "path": "docs/adr/0062-gyro-sidecar-pause.md"
+    },
+    {
+      "number": "0063",
+      "title": "Accelerated video timelapse",
+      "status": "Accepted",
+      "date": "2026-12-02",
+      "path": "docs/adr/0063-timelapse.md"
+    },
+    {
+      "number": "0064",
+      "title": "Marked focus pull A\u2192B",
+      "status": "Accepted",
+      "date": "2026-12-02",
+      "path": "docs/adr/0064-marked-focus-pull.md"
+    },
+    {
+      "number": "0065",
+      "title": "Lens-role heuristics for wide phones and relative macros",
+      "status": "Accepted",
+      "date": "2026-12-02",
+      "path": "docs/adr/0065-lens-role-heuristics.md"
+    },
+    {
+      "number": "0066",
+      "title": "Surface gate reasons next to disabled controls",
+      "status": "Accepted",
+      "date": "2026-12-02",
+      "path": "docs/adr/0066-gate-reasons.md"
+    },
+    {
+      "number": "0067",
+      "title": "Storage-full recovery",
+      "status": "Accepted",
+      "date": "2026-12-02",
+      "path": "docs/adr/0067-storage-full-recovery.md"
+    },
+    {
+      "number": "0068",
+      "title": "Low-battery stop",
+      "status": "Accepted",
+      "date": "2026-12-02",
+      "path": "docs/adr/0068-low-battery-stop.md"
+    },
+    {
+      "number": "0069",
+      "title": "Audio interruption stops the take cleanly",
+      "status": "Accepted",
+      "date": "2026-12-02",
+      "path": "docs/adr/0069-audio-interruption.md"
+    },
+    {
+      "number": "0070",
+      "title": "Background and foreground recovery",
+      "status": "Accepted",
+      "date": "2026-12-02",
+      "path": "docs/adr/0070-background-recovery.md"
+    },
+    {
+      "number": "0071",
+      "title": "Batch clip selection and delete",
+      "status": "Accepted",
+      "date": "2026-12-02",
+      "path": "docs/adr/0071-batch-clip-delete.md"
+    },
+    {
+      "number": "0072",
+      "title": "Rename clips in the SlateCam album",
+      "status": "Accepted",
+      "date": "2026-12-02",
+      "path": "docs/adr/0072-clip-rename.md"
+    },
+    {
+      "number": "0073",
+      "title": "Frame-accurate scrubbing in the clip player",
+      "status": "Accepted",
+      "date": "2026-12-02",
+      "path": "docs/adr/0073-frame-accurate-scrubbing.md"
+    },
+    {
+      "number": "0074",
+      "title": "External storage destinations",
+      "status": "Accepted",
+      "date": "2026-12-02",
+      "path": "docs/adr/0074-storage-destinations.md"
+    },
+    {
+      "number": "0075",
+      "title": "Settings, About and Help shell",
+      "status": "Accepted",
+      "date": "2026-12-02",
+      "path": "docs/adr/0075-settings-about-help.md"
     }
   ],
   "pigeon": {
@@ -4745,6 +5180,18 @@
       },
       {
         "returns": "void",
+        "name": "setStorageDestination",
+        "args": "String id",
+        "doc": "Selects the MediaStore external volume for new recordings; falls back to primary when the volume disappears."
+      },
+      {
+        "returns": "void",
+        "name": "setTimelapseInterval",
+        "args": "int intervalMs",
+        "doc": ""
+      },
+      {
+        "returns": "void",
         "name": "setLensSetMode",
         "args": "String mode",
         "doc": "Selects a single lens or a multi-lens set (at least two lenses)."
@@ -4790,6 +5237,24 @@
         "name": "setFocusLock",
         "args": "bool locked",
         "doc": "Freezes the lens at its last reported distance, or releases it."
+      },
+      {
+        "returns": "void",
+        "name": "setFocusPullPoint",
+        "args": "String point",
+        "doc": ""
+      },
+      {
+        "returns": "void",
+        "name": "startFocusPull",
+        "args": "int durationMs",
+        "doc": ""
+      },
+      {
+        "returns": "void",
+        "name": "cancelFocusPull",
+        "args": "",
+        "doc": ""
       },
       {
         "returns": "void",
@@ -4868,6 +5333,12 @@
         "name": "setCreativeLut",
         "args": "String lutId",
         "doc": "Selects a creative LUT, or `none` to disable it."
+      },
+      {
+        "returns": "void",
+        "name": "setMonitorLut",
+        "args": "String lutId",
+        "doc": "Selects a preview-only monitoring LUT, or `none` to disable it. Never reaches the encoder."
       },
       {
         "returns": "void",
@@ -4990,10 +5461,16 @@
         "doc": "True when the app was launched to run a probe: preview must stay closed."
       },
       {
+        "returns": "String",
+        "name": "appVersion",
+        "args": "",
+        "doc": "Installed versionName and versionCode, e.g. `1.2.0 (12000)`."
+      },
+      {
         "returns": "List<MediaClip>",
         "name": "listMediaClips",
         "args": "",
-        "doc": "Recorded clips under Movies/SlateCam, newest first."
+        "doc": "Recorded clips under Movies/SlateCam across external volumes, newest first."
       },
       {
         "returns": "MediaStorageInfo",
@@ -5008,10 +5485,22 @@
         "doc": "Cached JPEG thumbnail path, or null when the clip has no readable frame."
       },
       {
+        "returns": "double",
+        "name": "mediaClipFrameRate",
+        "args": "String id",
+        "doc": "Detected frame rate for the clip, or zero when the metadata has no rate."
+      },
+      {
         "returns": "bool",
         "name": "deleteMediaClip",
         "args": "String id",
         "doc": "Deletes a SlateCam-owned clip (and its gyro sidecar)."
+      },
+      {
+        "returns": "String?",
+        "name": "renameMediaClip",
+        "args": "String id, String name",
+        "doc": "Renames a clip's MediaStore display name and moves its gyro sidecar; returns the sanitised name or null."
       },
       {
         "returns": "bool",

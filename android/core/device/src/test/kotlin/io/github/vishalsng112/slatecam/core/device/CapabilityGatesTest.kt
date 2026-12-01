@@ -13,6 +13,7 @@ import io.github.vishalsng112.slatecam.core.probe.model.SystemInfo
 import io.github.vishalsng112.slatecam.core.probe.model.TierVerdict
 import io.github.vishalsng112.slatecam.core.probe.model.Verification
 import io.github.vishalsng112.slatecam.core.probe.model.VerificationCheck
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -27,6 +28,42 @@ class CapabilityGatesTest {
         brand = "OnePlus",
         model = "OPD2415",
     )
+
+    @Test
+    fun `recommended ten-bit profile follows the report and device`() {
+        val base = report(
+            deviceKey = identity.deviceKey,
+            tier = "cinema",
+            verified = mapOf("fhd30_10bit" to "pass"),
+        )
+        val camera = base.cameras.first()
+        val withProfile = base.copy(
+            cameras = listOf(
+                camera.copy(
+                    dynamicRange = camera.dynamicRange.copy(
+                        recommendedProfile = "hdr10",
+                    ),
+                ),
+            ),
+        )
+
+        assertEquals(
+            "hdr10",
+            CapabilityGates.recommendedTenBitProfile(identity, withProfile, "0"),
+        )
+        assertEquals(
+            "",
+            CapabilityGates.recommendedTenBitProfile(identity, withProfile, "9"),
+        )
+        assertEquals(
+            "",
+            CapabilityGates.recommendedTenBitProfile(
+                identity.copy(deviceKey = "other/device"),
+                withProfile,
+                "0",
+            ),
+        )
+    }
 
     @Test
     fun `verified preset at the recorded size is available`() {

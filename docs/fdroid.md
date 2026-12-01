@@ -7,9 +7,9 @@ update over each other.
 ## What is already in this repository
 
 - `fastlane/metadata/android/en-US/` — title, short and full descriptions,
-  changelog `10000.txt`, 512 px icon, feature graphic and phone screenshots.
+  changelog `13000.txt`, 512 px icon, feature graphic and phone screenshots.
   F-Droid reads these automatically, as does any future Play listing.
-- Version tags (`v1.0.0`, …) on the commit that matches `pubspec.yaml`.
+- Version tags (`v1.3.0`, …) on the commit that matches `pubspec.yaml`.
 - `dependenciesInfo` is disabled in `android/app/build.gradle.kts`, so AGP does
   not add the dependency-metadata signing block that F-Droid rejects.
 - Only FOSS dependencies: Flutter, Camera2, MediaCodec, MediaStore, Pigeon.
@@ -17,12 +17,13 @@ update over each other.
 ## Submission
 
 The merge request text is ready in
-[`docs/fdroid/mr-description.md`](fdroid/mr-description.md).
+[`docs/fdroid/mr-description.md`](fdroid/mr-description.md) and targets
+`v1.3.0` / versionCode `13000`.
 
 F-Droid takes new apps as a merge request against
 [fdroiddata](https://gitlab.com/fdroid/fdroiddata). The recipe below is ready to
 drop in as `metadata/io.github.vishalsng112.slatecam.yml`; replace the commit
-with the value from `git rev-parse v1.0.0` and the Flutter version with the one
+with the value from `git rev-parse v1.3.0` and the Flutter version with the one
 in `flutter --version` when the release is cut.
 
 ```yaml
@@ -43,9 +44,9 @@ RepoType: git
 Repo: https://github.com/Vishalsng112/slatecam.git
 
 Builds:
-  - versionName: 1.0.0
-    versionCode: 10000
-    commit: b363850357ac1b34e927acd6daf3c807114d619a
+  - versionName: 1.3.0
+    versionCode: 13000
+    commit: 6a4004ae567a666a0adbf145c1733e56c79646e1
     output: build/app/outputs/flutter-apk/app-release.apk
     srclibs:
       - flutter@3.47.9
@@ -72,8 +73,8 @@ Builds:
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
 UpdateCheckData: pubspec.yaml|version:\s.+\+(\d+)|.|version:\s(.+)\+
-CurrentVersion: 1.0.0
-CurrentVersionCode: 10000
+CurrentVersion: 1.3.0
+CurrentVersionCode: 13000
 ```
 
 The Flutter version must be an exact release tag: `flutter@stable` and

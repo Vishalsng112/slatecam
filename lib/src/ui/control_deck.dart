@@ -137,6 +137,7 @@ class _ControlDeckState extends State<ControlDeck> {
   double? _isoDraft;
   double? _shutterDraft;
   double? _focusDioptersDraft;
+  int _focusPullDurationMs = 2000;
   double? _wbKelvinDraft;
   double? _wbTintDraft;
   final Map<String, double> _profileDrafts = {};
@@ -400,7 +401,7 @@ class _ControlDeckState extends State<ControlDeck> {
             '${state.lensSetMode == 'set' ? 'VLOG' : 'SINGLE'} · '
             '$_displayWidth×$_displayHeight · '
             '${_currentMode?.fpsLabel ?? state.frameRate} fps · '
-            '${state.tenBit ? '10-bit HLG' : '8-bit SDR'}',
+            '${_deliveryLabel(state)}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
@@ -627,6 +628,16 @@ class _ControlDeckState extends State<ControlDeck> {
         .map((mode) => mode.fpsLabel)
         .toSet()
         .toList();
+    final rateReasons = <String, String>{};
+    for (final mode in state.recordingModes) {
+      if (mode.enabled ||
+          mode.reason.isEmpty ||
+          mode.resolution != resolution ||
+          (mode.aspect == '16:9') != wide) {
+        continue;
+      }
+      rateReasons.putIfAbsent(mode.fpsLabel, () => mode.reason);
+    }
     final rateOptions = <_RateOption>[..._frameRateOptions];
     for (final label in supportedRates) {
       if (rateOptions.any((option) => option.label == label)) continue;
@@ -656,11 +667,30 @@ class _ControlDeckState extends State<ControlDeck> {
         )
         .map((mode) => mode.bitDepth)
         .toSet();
+    final depthOptions = state.recordingModes
+        .where(
+          (mode) =>
+              mode.resolution == resolution &&
+              mode.aspect == current.aspect &&
+              mode.fpsLabel == current.fpsLabel,
+        )
+        .map((mode) => mode.bitDepth)
+        .toSet();
 
     final codecs = state.recordingModes
         .where(
           (mode) =>
               mode.enabled &&
+              mode.resolution == resolution &&
+              mode.aspect == current.aspect &&
+              mode.fpsLabel == current.fpsLabel &&
+              mode.bitDepth == current.bitDepth,
+        )
+        .map((mode) => mode.codec)
+        .toSet();
+    final codecOptions = state.recordingModes
+        .where(
+          (mode) =>
               mode.resolution == resolution &&
               mode.aspect == current.aspect &&
               mode.fpsLabel == current.fpsLabel &&
@@ -680,6 +710,27 @@ class _ControlDeckState extends State<ControlDeck> {
         )
         .map((mode) => mode.transfer)
         .toSet();
+    final transferOptions = state.recordingModes
+        .where(
+          (mode) =>
+              mode.resolution == resolution &&
+              mode.aspect == current.aspect &&
+              mode.fpsLabel == current.fpsLabel &&
+              mode.bitDepth == current.bitDepth &&
+              mode.codec == current.codec,
+        )
+        .map((mode) => mode.transfer)
+        .toSet();
+    final hlgReason = state.hlgReason.isNotEmpty
+        ? state.hlgReason
+        : _reasonFor(
+            resolution: resolution,
+            aspect: current.aspect,
+            fpsLabel: current.fpsLabel,
+            bitDepth: 10,
+            codec: 'hevc',
+            transfer: 'hlg',
+          );
 
     return DeckCard(
       key: UiKeys.card('recording'),
@@ -721,6 +772,7 @@ class _ControlDeckState extends State<ControlDeck> {
               current.fpsLabel,
               rateOptions,
               supported: supportedRates.toSet(),
+              reasons: rateReasons,
             ),
           ],
           if (current.fps >= 100)
@@ -732,51 +784,115 @@ class _ControlDeckState extends State<ControlDeck> {
                     ?.copyWith(color: UiTokens.muted),
               ),
             ),
-          if (depths.length > 1) ...[
+          if (depthOptions.length > 1) ...[
             const SizedBox(height: 4),
             _modeRow('Bit depth', [
               for (final bits in [10, 8])
-                if (depths.contains(bits))
+                if (depthOptions.contains(bits))
                   modeChip(
                     label: '$bits-bit',
-                    tooltip: bits == 10
-                        ? '10-bit HEVC, probe-verified'
-                        : '8-bit SDR',
+                    tooltip: depths.contains(bits)
+                        ? bits == 10
+                              ? '10-bit HEVC, probe-verified'
+                              : '8-bit SDR'
+                        : _reasonFor(
+                                resolution: resolution,
+                                aspect: current.aspect,
+                                fpsLabel: current.fpsLabel,
+                                bitDepth: bits,
+                              ) ??
+                              '$bits-bit is unavailable at this mode',
                     selected: current.bitDepth == bits,
-                    onTap: () => _selectBit(bits),
+                    unsupported: !depths.contains(bits),
+                    onTap: depths.contains(bits)
+                        ? () => _selectBit(bits)
+                        : () {},
                   ),
             ]),
+            if (!depths.contains(10))
+              _gateReasonLine(
+                '10-bit unavailable',
+                _reasonFor(
+                      resolution: resolution,
+                      aspect: current.aspect,
+                      fpsLabel: current.fpsLabel,
+                      bitDepth: 10,
+                    ) ??
+                    'the active mode has no verified 10-bit path',
+              ),
           ],
-          if (codecs.length > 1) ...[
+          if (codecOptions.length > 1) ...[
             const SizedBox(height: 4),
             _modeRow('Codec', [
               for (final codec in ['hevc', 'avc'])
-                if (codecs.contains(codec))
+                if (codecOptions.contains(codec))
                   modeChip(
                     label: _codecLabel(codec),
-                    tooltip: codec == 'avc'
-                        ? 'H.264 (AVC), 8-bit only'
-                        : 'H.265 (HEVC)',
+                    tooltip: codecs.contains(codec)
+                        ? codec == 'avc'
+                              ? 'H.264 (AVC), 8-bit only'
+                              : 'H.265 (HEVC)'
+                        : _reasonFor(
+                                resolution: resolution,
+                                aspect: current.aspect,
+                                fpsLabel: current.fpsLabel,
+                                bitDepth: current.bitDepth,
+                                codec: codec,
+                              ) ??
+                              '${_codecLabel(codec)} is unavailable at this mode',
                     selected: current.codec == codec,
-                    onTap: () => _selectCodec(codec),
+                    unsupported: !codecs.contains(codec),
+                    onTap: codecs.contains(codec)
+                        ? () => _selectCodec(codec)
+                        : () {},
                   ),
             ]),
           ],
-          if (transfers.length > 1) ...[
+          if (transferOptions.length > 1) ...[
             const SizedBox(height: 4),
             _modeRow('Dynamic range', [
               for (final transfer in ['sdr', 'hlg'])
-                if (transfers.contains(transfer))
+                if (transferOptions.contains(transfer))
                   modeChip(
                     label: _transferLabel(transfer),
-                    tooltip: transfer == 'hlg'
-                        ? '10-bit HLG HDR'
-                        : 'SDR, BT.709',
+                    tooltip: transfers.contains(transfer)
+                        ? transfer == 'hlg'
+                              ? '10-bit HLG HDR · BT.2020'
+                              : 'SDR, BT.709'
+                        : transfer == 'hlg'
+                        ? (hlgReason ??
+                              '10-bit HLG is not verified at this mode')
+                        : 'SDR is unavailable at this mode',
                     selected: current.transfer == transfer,
-                    onTap: () => _selectTransfer(transfer),
+                    unsupported: !transfers.contains(transfer),
+                    onTap: transfers.contains(transfer)
+                        ? () => _selectTransfer(transfer)
+                        : () {},
                   ),
             ]),
+            if (!transfers.contains('hlg'))
+              _gateReasonLine(
+                'HLG unavailable',
+                hlgReason ?? '10-bit HLG is not verified at this mode',
+              ),
           ],
+          if (_tenBitRecommendation(state) != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                _tenBitRecommendation(state)!,
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: UiTokens.muted),
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              'Colour space ${_colorSpaceLabel(current.colorSpace)} · limited range',
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: UiTokens.muted),
+            ),
+          ),
           if (state.bitratePresets.isNotEmpty) ...[
             const SizedBox(height: 4),
             _modeRow('Bitrate', [
@@ -800,6 +916,57 @@ class _ControlDeckState extends State<ControlDeck> {
                 _modeValue(_formatBitrate(state.bitrateTarget)),
             ]),
           ],
+          const SizedBox(height: 4),
+          _modeRow('Timelapse', [
+            for (final interval in const [
+              0,
+              500,
+              1000,
+              2000,
+              5000,
+              10000,
+              30000,
+            ])
+              modeChip(
+                label: _timelapseLabel(interval),
+                tooltip: interval == 0
+                    ? 'Continuous recording'
+                    : 'Capture one frame every ${_timelapseLabel(interval)}',
+                selected: state.timelapseIntervalMs == interval,
+                onTap: () => widget.host.setTimelapseInterval(interval),
+              ),
+          ]),
+          if (state.timelapseIntervalMs > 0)
+            Text(
+              'Timelapse records video only; audio is off.',
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: UiTokens.muted),
+            ),
+          if (state.storageDestinations.length > 1) ...[
+            const SizedBox(height: 4),
+            _modeRow('Storage', [
+              for (final destination in state.storageDestinations)
+                modeChip(
+                  label: destination.label,
+                  tooltip:
+                      '${destination.label} · '
+                      '${_formatStorageBytes(destination.freeBytes)} free'
+                      '${destination.removable ? ' · removable' : ''}',
+                  selected: state.storageDestination == destination.id,
+                  onTap: () =>
+                      widget.host.setStorageDestination(destination.id),
+                ),
+            ]),
+          ],
+          if (state.storageDestinations.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                _storageLine(state),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: UiTokens.muted),
+              ),
+            ),
         ],
       ),
     );
@@ -846,6 +1013,7 @@ class _ControlDeckState extends State<ControlDeck> {
     String current,
     List<_RateOption> rates, {
     required Set<String> supported,
+    Map<String, String> reasons = const {},
   }) {
     final chips = <Widget>[];
     void addGroup(Iterable<_RateOption> values) {
@@ -858,7 +1026,8 @@ class _ControlDeckState extends State<ControlDeck> {
           modeChip(
             label: rate.label,
             tooltip: !ok
-                ? '${rate.label} fps is not supported at this resolution'
+                ? reasons[rate.label] ??
+                      '${rate.label} fps is not supported at this resolution'
                 : rate.nominal >= 100
                 ? '${rate.label} fps high-speed · 8-bit'
                 : rate.ntsc
@@ -868,7 +1037,7 @@ class _ControlDeckState extends State<ControlDeck> {
                 : '${rate.label} fps',
             selected: rate.label == current,
             unsupported: !ok,
-            onTap: () => _selectFps(rate),
+            onTap: ok ? () => _selectFps(rate) : () {},
           ),
         );
       }
@@ -886,6 +1055,40 @@ class _ControlDeckState extends State<ControlDeck> {
       height: 20,
       margin: const EdgeInsets.symmetric(horizontal: 2),
       color: UiTokens.border,
+    );
+  }
+
+  String? _reasonFor({
+    required String resolution,
+    required String aspect,
+    required String fpsLabel,
+    int? bitDepth,
+    String? codec,
+    String? transfer,
+  }) {
+    for (final mode in state.recordingModes) {
+      if (mode.enabled || mode.reason.isEmpty) continue;
+      if (mode.resolution != resolution ||
+          mode.aspect != aspect ||
+          mode.fpsLabel != fpsLabel) {
+        continue;
+      }
+      if (bitDepth != null && mode.bitDepth != bitDepth) continue;
+      if (codec != null && mode.codec != codec) continue;
+      if (transfer != null && mode.transfer != transfer) continue;
+      return mode.reason;
+    }
+    return null;
+  }
+
+  Widget _gateReasonLine(String label, String reason) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Text(
+        '$label · $reason',
+        style: Theme.of(context).textTheme.bodySmall
+            ?.copyWith(color: UiTokens.danger),
+      ),
     );
   }
 
@@ -1055,7 +1258,62 @@ class _ControlDeckState extends State<ControlDeck> {
 
   String _codecLabel(String codec) => codec == 'avc' ? 'H.264' : 'H.265';
 
-  String _transferLabel(String transfer) => transfer == 'hlg' ? 'HLG' : 'SDR';
+  String _transferLabel(String transfer) =>
+      transfer == 'hlg' ? 'HLG · BT.2020' : 'SDR · BT.709';
+
+  String _colorSpaceLabel(String colorSpace) =>
+      colorSpace == 'bt2020' ? 'BT.2020' : 'BT.709';
+
+  String _timelapseLabel(int intervalMs) => switch (intervalMs) {
+    0 => 'Off',
+    500 => '0.5s',
+    1000 => '1s',
+    2000 => '2s',
+    5000 => '5s',
+    10000 => '10s',
+    30000 => '30s',
+    _ => '${(intervalMs / 1000).toStringAsFixed(1)}s',
+  };
+
+  String _formatStorageBytes(int bytes) {
+    if (bytes <= 0) return '0 B';
+    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+    var value = bytes.toDouble();
+    var unit = 0;
+    while (value >= 1024 && unit < units.length - 1) {
+      value /= 1024;
+      unit++;
+    }
+    final digits = value >= 100
+        ? 0
+        : value >= 10
+        ? 1
+        : 2;
+    return '${value.toStringAsFixed(digits)} ${units[unit]}';
+  }
+
+  String _storageLine(CameraState state) {
+    final selected = state.storageDestinations.where(
+      (destination) => destination.id == state.storageDestination,
+    );
+    if (selected.isEmpty) return 'Storage destination unavailable';
+    final destination = selected.first;
+    return 'Recording to ${destination.label} · '
+        '${_formatStorageBytes(destination.freeBytes)} free';
+  }
+
+  String _deliveryLabel(CameraState state) {
+    final mode = _currentMode;
+    if (mode == null) return state.tenBit ? '10-bit' : '8-bit';
+    return '${mode.bitDepth}-bit ${_transferLabel(mode.transfer)}';
+  }
+
+  String? _tenBitRecommendation(CameraState state) =>
+      switch (state.tenBitRecommendedProfile) {
+        'hdr10' => 'Device recommends HDR10 · SlateCam records HLG10 or SDR',
+        'hlg10' => 'Device recommends HLG10',
+        _ => null,
+      };
 
   void _chooseMode(
     String resolution,
@@ -1527,8 +1785,9 @@ class _ControlDeckState extends State<ControlDeck> {
             spacing: 6,
             runSpacing: 6,
             children: [
-              for (final lut in state.creativeLuts)
+              for (final lut in state.luts)
                 ChoiceChip(
+                  key: UiKeys.chip('creative-lut', lut),
                   visualDensity: VisualDensity.compact,
                   materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   label: Text(
@@ -1580,6 +1839,36 @@ class _ControlDeckState extends State<ControlDeck> {
               style: Theme.of(context).textTheme.bodySmall
                   ?.copyWith(color: UiTokens.danger),
             ),
+          const Divider(height: 12, color: UiTokens.border),
+          Text('MONITOR LUT', style: Theme.of(context).textTheme.labelSmall),
+          const SizedBox(height: 2),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final lut in state.luts)
+                ChoiceChip(
+                  key: UiKeys.chip('monitor-lut', lut),
+                  visualDensity: VisualDensity.compact,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  label: Text(
+                    lut == 'none'
+                        ? 'Off'
+                        : lut.startsWith('lut:')
+                        ? lut.substring(4)
+                        : lut,
+                    style: const TextStyle(fontSize: 10),
+                  ),
+                  selected: state.monitorLut == lut,
+                  onSelected: (_) => widget.host.setMonitorLut(lut),
+                ),
+            ],
+          ),
+          Text(
+            'Preview only. The recording keeps the creative LUT.',
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: UiTokens.muted),
+          ),
           if (editable) ...[
             const Divider(height: 10, color: UiTokens.border),
             Row(
@@ -2209,6 +2498,13 @@ class _ControlDeckState extends State<ControlDeck> {
     final modes = state.focusModes;
     final focusMax = state.focusMax <= 0 ? 1.0 : state.focusMax;
     final focusValue = _focusDiopters.clamp(0.0, focusMax);
+    final stabilizationOptions = <String>[
+      for (final mode in const ['off', 'ois', 'eis', 'gyro'])
+        if (state.stabilizationModes.contains(mode) ||
+            (mode == 'ois' && !state.oisSupported) ||
+            (mode == 'eis' && !state.eisSupported))
+          mode,
+    ];
     return DeckCard(
       key: UiKeys.card('focus'),
       title: 'Focus & stabilization',
@@ -2273,8 +2569,80 @@ class _ControlDeckState extends State<ControlDeck> {
                 ),
               ],
             ),
+            const Divider(height: 14, color: UiTokens.border),
+            Text('FOCUS PULL', style: Theme.of(context).textTheme.labelSmall),
+            const SizedBox(height: 4),
+            Wrap(
+              spacing: 4,
+              runSpacing: 4,
+              children: [
+                modeChip(
+                  label: state.focusPullA == null
+                      ? 'Set A'
+                      : 'A ${formatDiopters(state.focusPullA!)}',
+                  tooltip: 'Store the current focus as point A',
+                  selected: false,
+                  onTap: () => widget.host.setFocusPullPoint('a'),
+                ),
+                modeChip(
+                  label: state.focusPullB == null
+                      ? 'Set B'
+                      : 'B ${formatDiopters(state.focusPullB!)}',
+                  tooltip: 'Store the current focus as point B',
+                  selected: false,
+                  onTap: () => widget.host.setFocusPullPoint('b'),
+                ),
+                for (final duration in const [500, 1000, 2000, 5000])
+                  modeChip(
+                    label: duration == 500 ? '0.5s' : '${duration ~/ 1000}s',
+                    tooltip: 'Focus pull duration ${duration ~/ 1000}s',
+                    selected: _focusPullDurationMs == duration,
+                    onTap: () =>
+                        setState(() => _focusPullDurationMs = duration),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Wrap(
+              spacing: 4,
+              runSpacing: 4,
+              children: [
+                modeChip(
+                  label: state.focusPullRunning ? 'Pulling' : 'Start pull',
+                  tooltip: 'Run the marked A→B focus pull',
+                  selected: state.focusPullRunning,
+                  onTap: state.focusPullRunning
+                      ? () {}
+                      : () => widget.host.startFocusPull(_focusPullDurationMs),
+                ),
+                if (state.focusPullRunning)
+                  modeChip(
+                    label: 'Cancel',
+                    tooltip: 'Stop the focus pull',
+                    selected: false,
+                    onTap: widget.host.cancelFocusPull,
+                  ),
+              ],
+            ),
+            if (state.focusPullRunning)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: LinearProgressIndicator(
+                  value: state.focusPullProgress.clamp(0.0, 1.0),
+                  minHeight: 2,
+                ),
+              )
+            else if (state.focusPullA == null || state.focusPullB == null)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  'Set A and B, then run the pull.',
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: UiTokens.muted),
+                ),
+              ),
           ],
-          if (state.stabilizationModes.length > 1) ...[
+          if (stabilizationOptions.length > 1) ...[
             const Divider(height: 14, color: UiTokens.border),
             Text(
               'STABILIZATION',
@@ -2285,12 +2653,22 @@ class _ControlDeckState extends State<ControlDeck> {
               spacing: 4,
               runSpacing: 4,
               children: [
-                for (final mode in state.stabilizationModes)
-                  modeChip(
-                    label: _stabilizationLabel(mode),
-                    tooltip: _stabilizationTooltip(mode),
-                    selected: state.stabilizationMode == mode,
-                    onTap: () => widget.host.setStabilizationMode(mode),
+                for (final mode in stabilizationOptions)
+                  Builder(
+                    builder: (context) {
+                      final available = state.stabilizationModes.contains(mode);
+                      return modeChip(
+                        label: _stabilizationLabel(mode),
+                        tooltip: available
+                            ? _stabilizationTooltip(mode)
+                            : 'This lens does not advertise ${mode.toUpperCase()}',
+                        selected: state.stabilizationMode == mode,
+                        unsupported: !available,
+                        onTap: available
+                            ? () => widget.host.setStabilizationMode(mode)
+                            : () {},
+                      );
+                    },
                   ),
               ],
             ),

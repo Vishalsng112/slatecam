@@ -1,6 +1,7 @@
 package io.github.vishalsng112.slatecam.core.camera
 
 import io.github.vishalsng112.slatecam.core.common.VideoCodec
+import io.github.vishalsng112.slatecam.core.common.VideoColorSpace
 import io.github.vishalsng112.slatecam.core.common.VideoTransfer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -171,7 +172,9 @@ class RecordingModeCatalogTest {
         assertTrue(hevc10Hlg.enabled)
         assertEquals(RecordingBitDepth.TEN, hevc10Sdr.bitDepth)
         assertEquals(VideoTransfer.SDR, hevc10Sdr.transfer)
+        assertEquals(VideoColorSpace.BT709, hevc10Sdr.colorSpace)
         assertEquals(VideoTransfer.HLG, hevc10Hlg.transfer)
+        assertEquals(VideoColorSpace.BT2020, hevc10Hlg.colorSpace)
         assertTrue(modes.none { it.bitDepth.bits == 10 && it.codec == VideoCodec.AVC })
     }
 

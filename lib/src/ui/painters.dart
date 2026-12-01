@@ -1,23 +1,31 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
 import 'ui_tokens.dart';
 
+int _analysisCount(Uint8List data, int index) =>
+    data[index * 2] | (data[index * 2 + 1] << 8);
+
 class HistogramPainter extends CustomPainter {
   HistogramPainter(this.bins);
 
-  final List<int> bins;
+  final Uint8List bins;
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (bins.isEmpty) return;
-    final peak = bins.reduce(math.max);
+    final count = bins.length ~/ 2;
+    if (count == 0) return;
+    var peak = 0;
+    for (var i = 0; i < count; i++) {
+      peak = math.max(peak, _analysisCount(bins, i));
+    }
     if (peak == 0) return;
-    final barWidth = size.width / bins.length;
+    final barWidth = size.width / count;
     final paint = Paint()..color = UiTokens.accent;
-    for (var i = 0; i < bins.length; i++) {
-      final height = (bins[i] / peak) * size.height;
+    for (var i = 0; i < count; i++) {
+      final height = (_analysisCount(bins, i) / peak) * size.height;
       canvas.drawRect(
         Rect.fromLTWH(
           i * barWidth,
@@ -38,14 +46,17 @@ class HistogramPainter extends CustomPainter {
 class WaveformPainter extends CustomPainter {
   WaveformPainter(this.data, this.columns, this.bins);
 
-  final List<int> data;
+  final Uint8List data;
   final int columns;
   final int bins;
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (columns <= 0 || bins <= 0 || data.length != columns * bins) return;
-    final peak = data.reduce(math.max);
+    if (columns <= 0 || bins <= 0 || data.length != columns * bins * 2) return;
+    var peak = 0;
+    for (var i = 0; i < columns * bins; i++) {
+      peak = math.max(peak, _analysisCount(data, i));
+    }
     if (peak == 0) return;
 
     final cellWidth = size.width / columns;
@@ -54,7 +65,7 @@ class WaveformPainter extends CustomPainter {
 
     for (var bin = 0; bin < bins; bin++) {
       for (var column = 0; column < columns; column++) {
-        final count = data[bin * columns + column];
+        final count = _analysisCount(data, bin * columns + column);
         if (count == 0) continue;
         paint.color = UiTokens.accent.withValues(
           alpha: (count / peak).clamp(0.0, 1.0),

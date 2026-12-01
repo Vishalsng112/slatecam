@@ -13,12 +13,12 @@ Status legend: ✅ covered · ⬜ missing · 🕒 only knowable at session time.
 | Area | Fields |
 |---|---|
 | Identity | `device_key`, manufacturer, brand, model, device, product, board, hardware, fingerprint, build id, Android release, SDK, security patch, SoC, ABIs, emulator flag, low-RAM flag |
-| System | thermal status, total RAM, free storage, native page size, gyro availability and max rate |
+| System | thermal status, total RAM, free storage, native page size, gyro availability and max rate, GLES strings/limits/extensions, GPU summary flags, EGL version/vendor/extensions and 10-bit config |
 | Display | active refresh, max refresh, wide gamut, HDR types, peak luminance |
 | Camera identity | facing, hardware level, capabilities, logical multi-camera, physical IDs, concurrent IDs |
 | Sensor | pixel/active array, physical size, orientation, colour filter, timestamp source, ISO range, exposure range, max frame duration, black/white level |
 | Optics | focal lengths, apertures, min focus distance, hyperfocal, max digital zoom, lens pose, intrinsics |
-| Lens identity | relative role (`default`/`ultrawide`/`tele`/`macro`), role basis/confidence, intrinsic zoom ratio, 35 mm-equivalent focal length, exposed/openable, OEM aux policy |
+| Lens identity | relative role (`default`/`ultrawide`/`tele`/`macro`/`unknown`), wide-phone reference fallback, relative macro cut, role basis/confidence, intrinsic zoom ratio, 35 mm-equivalent focal length, exposed/openable, OEM aux policy |
 | RAW | output sizes |
 | Controls | available AE / AF / AWB / OIS / video-stabilisation modes |
 | Streams | output sizes for `PRIVATE` and `YUV_420_888` with min frame durations; high-speed sizes with max fps |
@@ -57,6 +57,7 @@ Status legend: ✅ covered · ⬜ missing · 🕒 only knowable at session time.
 | Requirement | Source | Why it matters |
 |---|---|---|
 | ✅ Encoder size/fps/bitrate limits (1.8.0) | `VideoCapabilities` | Knowing a codec exists is not knowing it does 4K60 at 100 Mbps |
+| ✅ Per-rate 10-bit verification (1.15.0) | highest advertised Main10 encode rate per size; lower rates covered | A 30 fps pass must not enable 10-bit 60 |
 | ✅ HDR encode feature (1.8.0) | `FEATURE_HdrEditing` / codec features | Main10 support is necessary, not sufficient |
 | ✅ P010 buffer input (1.8.0) | `CodecCapabilities.colorFormats` | Surface input is covered; buffer input is not |
 | ✅ Input audio devices (1.8.0) | `AudioManager.getDevices(INPUTS)` | USB mics and headsets are the point of a cinema app |
@@ -64,6 +65,13 @@ Status legend: ✅ covered · ⬜ missing · 🕒 only knowable at session time.
 | ⬜ Storage throughput | `StorageManager`, write benchmark | Bitrate planning and drop detection |
 | ⬜ Sustained performance mode | `Window` | Requires the app, not the prober |
 | 🕒 Thermal throttling curve | timed encode run | A snapshot says nothing about a 20-minute take |
+
+## Phase 4 — GPU, colour and monitoring
+
+| Requirement | Source | Why it matters |
+|---|---|---|
+| ✅ GLES and EGL capabilities (1.14.0) | temporary pbuffer context, `glGetString`, `GL_MAX_*`, `eglQueryString`, `eglChooseConfig` | 10-bit/HLG surface decisions can cite measured renderer, float-target, colour-space and config support |
+| 🕒 Live renderer config | chosen `EGLConfig` during preview | The probe measures the process default display, not the renderer's live surface |
 
 ## Phase 5 — advanced capture
 
@@ -86,6 +94,9 @@ Status legend: ✅ covered · ⬜ missing · 🕒 only knowable at session time.
   audio inputs and per-device audio formats are reported. Storage throughput is
   a benchmark and thermal behaviour is a time series; neither belongs in a
   single-shot prober.
+- **Phase 4 GPU facts are covered as of 1.14.0.** The prober reports GLES
+  strings/limits, float-target support, EGL colour-space extensions and whether
+  a 10-bit config exists, using a temporary context on the process display.
 - **Phase 5 metadata inputs are covered as of 1.8.0.** RAW sizes, max frame
   duration, gyro rate, lens pose and intrinsics are reported.
 - **Some facts are only knowable by opening a session.** HLG10 configuration is

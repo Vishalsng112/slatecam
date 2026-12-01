@@ -4,6 +4,7 @@ import android.content.Context
 import io.github.vishalsng112.slatecam.core.probe.eval.PresetCatalog
 import io.github.vishalsng112.slatecam.core.probe.eval.TierEvaluator
 import io.github.vishalsng112.slatecam.core.probe.eval.TierInput
+import io.github.vishalsng112.slatecam.core.probe.eval.VerificationCoverage
 import io.github.vishalsng112.slatecam.core.probe.model.CameraInfo
 import io.github.vishalsng112.slatecam.core.probe.model.ProbeReport
 import io.github.vishalsng112.slatecam.core.probe.model.ReportMeta
@@ -15,6 +16,7 @@ import io.github.vishalsng112.slatecam.core.probe.source.CameraSource
 import io.github.vishalsng112.slatecam.core.probe.source.DeviceSource
 import io.github.vishalsng112.slatecam.core.probe.source.DisplaySource
 import io.github.vishalsng112.slatecam.core.probe.source.EncoderSource
+import io.github.vishalsng112.slatecam.core.probe.source.GpuSource
 import io.github.vishalsng112.slatecam.core.probe.source.SystemSource
 import io.github.vishalsng112.slatecam.core.probe.verify.CameraSessionVerifier
 import io.github.vishalsng112.slatecam.core.probe.verify.ConcurrentSessionVerifier
@@ -36,7 +38,12 @@ class ProbeRunner(private val context: Context) {
         val warnings = mutableListOf<String>()
 
         val device = DeviceSource.read(context)
-        val system = SystemSource.read(context)
+        val gpu = GpuSource.read(warnings)
+        val system = SystemSource.read(context).copy(
+            gles = gpu.gles,
+            gpuCapabilities = gpu.capabilities,
+            eglCapabilities = gpu.egl,
+        )
         val displays = DisplaySource.read(context)
         val cameraSource = CameraSource(context)
         val cameras = cameraSource.read(warnings)
@@ -65,29 +72,56 @@ class ProbeRunner(private val context: Context) {
             )
             ?: cameras.firstOrNull()
 
-        val claimedTenBitSizes = cameras
+        val tenBitRatesBySize = cameras
             .flatMap { camera -> camera.presets.filterValues { it.supported }.keys }
             .mapNotNull { id -> PresetCatalog.v1.firstOrNull { it.id == id } }
             .filter { it.tenBit }
-            .map { it.width to it.height }
-            .toSet()
-        val sizesToVerify = claimedTenBitSizes
+            .groupBy { it.width to it.height }
+            .mapValues { (_, presets) -> presets.map { it.fps }.distinct().sortedDescending() }
+        val sizesToVerify = tenBitRatesBySize.keys
             .sortedWith(
                 compareByDescending<Pair<Int, Int>> { it.first.toLong() * it.second }
                     .thenByDescending { it.first },
             )
             .take(MAX_VERIFY_SIZES)
+        val verificationTargets = sizesToVerify.map { size ->
+            VerificationTarget(
+                width = size.first,
+                height = size.second,
+                rates = tenBitRatesBySize.getValue(size),
+            )
+        }
 
-        val encodeOutcomes = if (verify) {
-            sizesToVerify.mapIndexed { index, (width, height) ->
-                EncoderVerifier().verifyHevcMain10(
-                    width = width,
-                    height = height,
-                    checkId = checkId("hevc_main10_encode", width, height, index),
-                )
+        val encodeAttempts = mutableListOf<EncodeAttempt>()
+        val passingFpsBySize = mutableMapOf<Pair<Int, Int>, Int>()
+        if (verify) {
+            verificationTargets.forEachIndexed { index, target ->
+                for (fps in target.rates) {
+                    val outcome = EncoderVerifier().verifyHevcMain10(
+                        width = target.width,
+                        height = target.height,
+                        fps = fps,
+                        checkId = checkId(
+                            base = "hevc_main10_encode",
+                            width = target.width,
+                            height = target.height,
+                            index = index,
+                            fps = fps,
+                            primaryFps = target.rates.first(),
+                        ),
+                    )
+                    encodeAttempts += EncodeAttempt(
+                        target.width,
+                        target.height,
+                        fps,
+                        outcome,
+                    )
+                    if (outcome.check.status == "pass") {
+                        passingFpsBySize[target.width to target.height] = fps
+                        break
+                    }
+                }
             }
-        } else {
-            emptyList()
         }
 
         val avcOutcome = if (verify) {
@@ -178,10 +212,7 @@ class ProbeRunner(private val context: Context) {
             emptyList()
         }
 
-        val passingEncodeSizes = encodeOutcomes
-            .filter { it.check.status == "pass" }
-            .map { it.width to it.height }
-            .toSet()
+        val passingEncodeSizes = passingFpsBySize.keys
         val primarySessionSizes = sessionResults
             .filter {
                 it.cameraId == primaryCameraInfo?.id &&
@@ -195,7 +226,7 @@ class ProbeRunner(private val context: Context) {
         val main10Verified = when {
             !verify -> "not_run"
             primaryVerifiedSize != null -> "pass"
-            else -> encodeOutcomes.firstOrNull()?.check?.status ?: "not_run"
+            else -> encodeAttempts.firstOrNull()?.outcome?.check?.status ?: "not_run"
         }
         val sessionVerified = when {
             !verify -> "not_run"
@@ -204,9 +235,9 @@ class ProbeRunner(private val context: Context) {
                 .firstOrNull { it.cameraId == primaryCameraInfo?.id }
                 ?.check?.status ?: "not_run"
         }
-        val passingCodecs = encodeOutcomes
-            .filter { it.check.status == "pass" }
-            .mapNotNull { it.passingCodec }
+        val passingCodecs = encodeAttempts
+            .filter { it.outcome.check.status == "pass" }
+            .mapNotNull { it.outcome.passingCodec }
             .toSet()
 
         val passingAvcCodec = avcOutcome
@@ -225,14 +256,13 @@ class ProbeRunner(private val context: Context) {
             }
         }
 
-        val verifiedSizesByCamera = buildMap<String, MutableSet<Pair<Int, Int>>> {
+        val verifiedRatesByCamera = buildMap<String, MutableMap<Pair<Int, Int>, Int>> {
             sessionResults.forEach { result ->
-                val sizeIndex = sizesToVerify.indexOf(result.width to result.height)
-                val encodeOk = sizeIndex >= 0 &&
-                    encodeOutcomes.getOrNull(sizeIndex)?.check?.status == "pass"
-                if (encodeOk && result.check.status == "pass") {
-                    getOrPut(result.cameraId) { mutableSetOf() }
-                        .add(result.width to result.height)
+                val fps = passingFpsBySize[result.width to result.height] ?: return@forEach
+                if (result.check.status == "pass") {
+                    getOrPut(result.cameraId) { mutableMapOf() }[
+                        result.width to result.height
+                    ] = fps
                 }
             }
         }
@@ -241,10 +271,11 @@ class ProbeRunner(private val context: Context) {
             camera.copy(
                 presets = camera.presets.mapValues { (id, preset) ->
                     val spec = PresetCatalog.v1.firstOrNull { it.id == id }
-                    val verifiedSizes = verifiedSizesByCamera[camera.id].orEmpty()
-                    val sameSize = spec != null &&
-                        (spec.width to spec.height) in verifiedSizes
-                    if (id.endsWith("_10bit") && preset.supported && sameSize) {
+                    val verifiedRates = verifiedRatesByCamera[camera.id].orEmpty()
+                    val verifiedFps = spec?.let { verifiedRates[it.width to it.height] }
+                    val covered = spec != null &&
+                        VerificationCoverage.covers(verifiedFps, spec.fps)
+                    if (id.endsWith("_10bit") && preset.supported && covered) {
                         preset.copy(verified = "pass")
                     } else {
                         preset
@@ -310,14 +341,14 @@ class ProbeRunner(private val context: Context) {
             audio = audio,
             tier = tier,
             verification = Verification(
-                ran = encodeOutcomes.isNotEmpty() ||
+                ran = encodeAttempts.isNotEmpty() ||
                     avcOutcome != null ||
                     sessionResults.isNotEmpty() ||
                     concurrentCheck != null ||
                     dualSessionChecks.isNotEmpty() ||
                     logicalZoomChecks.isNotEmpty() ||
                     lensMatchChecks.isNotEmpty(),
-                checks = encodeOutcomes.map { it.check } +
+                checks = encodeAttempts.map { it.outcome.check } +
                     listOfNotNull(avcOutcome?.check) +
                     sessionResults.map { it.check } +
                     listOfNotNull(concurrentCheck) +
@@ -338,6 +369,19 @@ class ProbeRunner(private val context: Context) {
         val width: Int,
         val height: Int,
         val check: VerificationCheck,
+    )
+
+    private data class VerificationTarget(
+        val width: Int,
+        val height: Int,
+        val rates: List<Int>,
+    )
+
+    private data class EncodeAttempt(
+        val width: Int,
+        val height: Int,
+        val fps: Int,
+        val outcome: EncoderVerifier.Outcome,
     )
 
 
@@ -369,14 +413,25 @@ class ProbeRunner(private val context: Context) {
         }
 
     companion object {
-        const val PROBER_VERSION = "1.14.0"
+        const val PROBER_VERSION = "1.16.0"
 
 
         private const val MAX_VERIFY_SIZES = 6
 
-        private fun checkId(base: String, width: Int, height: Int, index: Int): String {
-            if (index == 0) return base
-            return "${base}_${sizeTag(width, height)}"
+        private fun checkId(
+            base: String,
+            width: Int,
+            height: Int,
+            index: Int,
+            fps: Int? = null,
+            primaryFps: Int? = null,
+        ): String {
+            val sizeId = if (index == 0) base else "${base}_${sizeTag(width, height)}"
+            return if (fps != null && primaryFps != null && fps != primaryFps) {
+                "${sizeId}_${fps}p"
+            } else {
+                sizeId
+            }
         }
 
         private fun sizeTag(width: Int, height: Int): String = when (width to height) {

@@ -12,6 +12,7 @@ abstract final class UiKeys {
   static const rail = Key('capture.rail');
   static const exposureRail = Key('capture.exposure-rail');
   static const quickFlash = Key('capture.quick.flash');
+  static const settings = Key('capture.settings');
   static const formatPill = Key('capture.format');
   static const readouts = Key('capture.readouts');
   static const recBadge = Key('capture.rec');

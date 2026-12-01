@@ -43,6 +43,7 @@ class RecordingMode {
     required this.bitDepth,
     required this.codec,
     required this.transfer,
+    required this.colorSpace,
     required this.enabled,
     required this.reason,
   });
@@ -60,16 +61,13 @@ class RecordingMode {
   int bitDepth;
   String codec;
   String transfer;
+  String colorSpace;
   bool enabled;
   String reason;
 }
 
 class ShootProfile {
-  ShootProfile({
-    required this.id,
-    required this.name,
-    required this.lensCount,
-  });
+  ShootProfile({required this.id, required this.name, required this.lensCount});
 
   String id;
   String name;
@@ -149,6 +147,7 @@ class PictureProfileInfo {
 class MediaClip {
   MediaClip({
     required this.id,
+    required this.volume,
     required this.name,
     required this.uri,
     required this.durationMs,
@@ -159,6 +158,7 @@ class MediaClip {
   });
 
   String id;
+  String volume;
   String name;
   String uri;
   int durationMs;
@@ -173,6 +173,22 @@ class MediaStorageInfo {
 
   int freeBytes;
   int totalBytes;
+}
+
+class StorageDestination {
+  StorageDestination({
+    required this.id,
+    required this.label,
+    required this.freeBytes,
+    required this.totalBytes,
+    required this.removable,
+  });
+
+  String id;
+  String label;
+  int freeBytes;
+  int totalBytes;
+  bool removable;
 }
 
 class AudioInputOption {
@@ -237,6 +253,10 @@ class CameraState {
     required this.focusModes,
     required this.focusLocked,
     required this.focusLockAvailable,
+    this.focusPullA,
+    this.focusPullB,
+    required this.focusPullRunning,
+    required this.focusPullProgress,
     required this.aeLocked,
     required this.aeLockAvailable,
     required this.previewWidth,
@@ -253,6 +273,8 @@ class CameraState {
     required this.lenses,
     required this.recordingMode,
     required this.recordingModes,
+    required this.storageDestination,
+    required this.storageDestinations,
     required this.bitrateMode,
     required this.bitrateTarget,
     required this.bitratePresets,
@@ -263,6 +285,8 @@ class CameraState {
     required this.tenBit,
     required this.hlgAvailable,
     required this.hlgReason,
+    required this.tenBitRecommendedProfile,
+    required this.timelapseIntervalMs,
     required this.isRecording,
     required this.isRecordingPaused,
     required this.recordingSeconds,
@@ -275,7 +299,8 @@ class CameraState {
     required this.pictureProfiles,
     required this.profileSettings,
     required this.creativeLut,
-    required this.creativeLuts,
+    required this.monitorLut,
+    required this.luts,
     required this.lutImporting,
     this.lutError,
     required this.zebra,
@@ -367,6 +392,10 @@ class CameraState {
   List<String> focusModes;
   bool focusLocked;
   bool focusLockAvailable;
+  double? focusPullA;
+  double? focusPullB;
+  bool focusPullRunning;
+  double focusPullProgress;
   bool aeLocked;
   bool aeLockAvailable;
   int previewWidth;
@@ -383,6 +412,8 @@ class CameraState {
   List<LensOption> lenses;
   String recordingMode;
   List<RecordingMode> recordingModes;
+  String storageDestination;
+  List<StorageDestination> storageDestinations;
   String bitrateMode;
   int bitrateTarget;
   List<int> bitratePresets;
@@ -393,6 +424,8 @@ class CameraState {
   bool tenBit;
   bool hlgAvailable;
   String hlgReason;
+  String tenBitRecommendedProfile;
+  int timelapseIntervalMs;
   bool isRecording;
   bool isRecordingPaused;
   int recordingSeconds;
@@ -405,7 +438,8 @@ class CameraState {
   List<PictureProfileInfo> pictureProfiles;
   ProfileSettings profileSettings;
   String creativeLut;
-  List<String> creativeLuts;
+  String monitorLut;
+  List<String> luts;
   bool lutImporting;
   String? lutError;
   bool zebra;
@@ -466,8 +500,8 @@ class CameraState {
   String? audioSource;
   int audioSampleRate;
   int audioChannels;
-  List<int> histogram;
-  List<int> waveform;
+  Uint8List histogram;
+  Uint8List waveform;
   int waveformColumns;
   int waveformBins;
 }
@@ -499,6 +533,8 @@ class CameraTelemetry {
     required this.recordingSeconds,
     this.clipPath,
     this.recordingError,
+    required this.focusPullRunning,
+    required this.focusPullProgress,
     required this.frameRate,
     required this.gyroSampleCount,
     required this.exposureMode,
@@ -530,6 +566,8 @@ class CameraTelemetry {
   int recordingSeconds;
   String? clipPath;
   String? recordingError;
+  bool focusPullRunning;
+  double focusPullProgress;
   int frameRate;
   int gyroSampleCount;
   String exposureMode;
@@ -542,8 +580,8 @@ class CameraTelemetry {
   bool hlgAvailable;
   String hlgReason;
   String? activePhysicalCameraId;
-  List<int> histogram;
-  List<int> waveform;
+  Uint8List histogram;
+  Uint8List waveform;
   int waveformColumns;
   int waveformBins;
 }
@@ -565,7 +603,6 @@ abstract class SlateCamHostApi {
   void setShutterAngle(double degrees);
 
   void setFocusDiopters(double diopters);
-
 
   void setWhiteBalanceMode(String mode);
 
@@ -597,6 +634,10 @@ abstract class SlateCamHostApi {
 
   void setRecordingBitrate(String mode, int targetBps);
 
+  void setStorageDestination(String id);
+
+  void setTimelapseInterval(int intervalMs);
+
   void setLensSetMode(String mode);
 
   void setLensInSet(String id, bool selected);
@@ -612,6 +653,12 @@ abstract class SlateCamHostApi {
   void setFocusMode(String mode);
 
   void setFocusLock(bool locked);
+
+  void setFocusPullPoint(String point);
+
+  void startFocusPull(int durationMs);
+
+  void cancelFocusPull();
 
   void setAeLock(bool locked);
 
@@ -638,6 +685,8 @@ abstract class SlateCamHostApi {
   void deletePictureProfile(String id);
 
   void setCreativeLut(String lutId);
+
+  void setMonitorLut(String lutId);
 
   void setZebra(bool enabled);
 
@@ -679,13 +728,19 @@ abstract class SlateCamHostApi {
 
   bool isProbeMode();
 
+  String appVersion();
+
   List<MediaClip> listMediaClips();
 
   MediaStorageInfo mediaStorageInfo();
 
   String? mediaClipThumbnail(String id);
 
+  double mediaClipFrameRate(String id);
+
   bool deleteMediaClip(String id);
+
+  String? renameMediaClip(String id, String name);
 
   bool shareMediaClip(String id);
 

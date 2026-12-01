@@ -10,7 +10,8 @@ MANUAL CONTROL
 
 RECORDING
 • HEVC video with AAC audio, saved to Movies/SlateCam
-• 16:9 and 4:3, 24/25/30 fps, selectable resolution
+• 16:9 and 4:3, selectable resolution, 23.976–60 fps plus 100–240 where supported
+• Pause and resume into one clip
 • 8-bit SDR everywhere, and 10-bit HLG only when the encoder is verified to produce it
 • Variable bitrate, or fixed CBR at 20/40/60/80/100 Mbps when the encoder supports it
 • Portrait and landscape clips carry the correct rotation

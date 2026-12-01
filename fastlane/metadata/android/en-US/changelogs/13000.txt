@@ -1,0 +1,9 @@
+• Record to an SD card or USB-C SSD; the destination persists
+• Timelapse intervals from 0.5 s to 30 s
+• Marked A→B focus pulls with timed racks
+• Clip rename, multi-select delete and frame-accurate scrubbing
+• Settings, About, Help and local-only privacy
+• Storage-full, low-battery and audio-interruption guards keep the clip
+• Preview-only monitoring LUT alongside the creative look
+• 10-bit HLG only after a per-size, per-rate test encode
+• No account, no ads, no telemetry
