@@ -17,8 +17,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/capture-portrait.jpg" alt="SlateCam in portrait" width="280">
-  <img src="docs/screenshots/capture-landscape.jpg" alt="SlateCam in landscape" width="440">
+  <img src="docs/screenshots/capture-landscape.jpg" alt="SlateCam capture screen in landscape" width="820">
 </p>
 
 SlateCam is a Camera2 video camera for Android. You set exposure, focus and white
