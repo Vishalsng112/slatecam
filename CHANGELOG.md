@@ -7,112 +7,44 @@ phase order/status belongs in [`docs/roadmap.md`](docs/roadmap.md).
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Build numbers
 are the APK `versionCode` used during device tests.
 
-## [Unreleased]
+## [1.2.0] - 2026-12-01
 
-### Added — torch
-- Torch integration: per-camera `FLASH_INFO_AVAILABLE` drives a live
-  `torchAvailable`/`torchEnabled`/`torchMode` state. The quick button cycles
-  **off → on → auto**.
-- `on` applies `FLASH_MODE_TORCH` to the repeating preview request (and
-  `CameraManager.setTorchMode` while the camera is closed). Auto watches the
-  live exposure: LED on at ≥60 % of max ISO, off at ≤15 %, with 20-frame /
-  90-frame hysteresis and a 3 s minimum on-time.
-- Disabled with “Torch not available” on cameras without a flash; torch turns
-  off on camera switch/close. Verified on the tablet: fixed exposure
-  (ISO 1600) auto-enabled the LED (preview mean 68 → 98), and ISO 100
-  auto-disabled it (98 → 5). Mode cycling and front-camera disable verified.
+### Added
+- **Torch control**: the quick button cycles **off → on → auto**, driven by
+  per-camera flash capability and the live exposure. Auto uses ISO-relative
+  hysteresis with a minimum on-time; the LED turns off on camera switch/close.
+- **Vlog & profiles card**: a Top-tool-bar toggle opens a compact viewfinder
+  card showing the current shoot mode, active profile, lens set and profile
+  chips. Single/Vlog, lens membership and profile switching share one
+  `ShootProfilesPanel` with the Controls deck, where the card is now first.
+- **Recording feedback**: a silent, centred cue on start (`REC`), finalize
+  (`Saving clip`) and save (`Saved` with duration, format and clip name), plus a
+  haptic tick. No sound is played, so the cue never bleeds into the mic.
 
-### Changed — mcpro24fps UI rebuild
-- Rebuilt the camera chrome around the on-device mcpro24fps study in
-  [`mcpro_ui.md`](mcpro_ui.md): true-black canvas, flat square controls, light
-  chrome on black and a single warm amber accent. The blue Material glass and
-  the rainbow card accents are gone.
-- The studio frame now applies at every size: status/quick tools on top,
-  exposure on the left, record/zoom on the right, actions on the bottom, and a
-  letterboxed centre preview. Phones use a compact version instead of the old
-  right rail; no control is clipped.
-- Exposure is direct: AE/P/S/M chips, ISO and shutter step pills with `−`/`+`,
-  WB and focus cycle pills, and an `AUTO` (AE) bar. Focus and WB still open the
-  Controls deck when tapped.
-- Zoom is a column of circular quick stops (`×0.6 … ×10` on the current lens)
-  beside a continuous vertical slider, vertically centred on the right edge of
-  the **viewfinder frame** (inside the image, not the screen).
-  Slider travel is logarithmic and bottom-to-top. The preset circles follow the
-  same order (`×10` highest, minimum at the bottom); the current zoom sits in a
-  circular amber badge and the nearest stop highlights.
-- Record/stop moved to the bottom-right corner. Controls, Clips and the camera
-  switcher sit bottom-left in that order.
-- Top bar is now one centred tool cluster (flash, guides, histogram, waveform,
-  rotate); VF quality moved to the top-right as a matching circular icon button. The recording-format pill moved to
-  the bottom bar, centred between the left actions and the record button.
-- Exposure controls (AE/P/S/M, ISO, shutter, WB, focus, shoot mode and AUTO) now
-  sit inside the viewfinder's top-left corner, so the image owns the screen.
-  They scale down to leave room for an enabled monitor.
-- Histogram and waveform now stack inside the viewfinder's bottom-left corner
-  (previously the histogram lived in the top bar and only the waveform was a
-  card). Both follow the frame, not the screen. In short landscape they are
-  compact and side by side.
-- Viewfinder is centred and contained for every aspect ratio, with a small
-  screen inset. Short landscape now overlays the top bar, bottom bar and zoom
-  rail on the image instead of reserving 106 lp of height, so the 16:9
-  viewfinder uses the full safe-area height and is substantially wider. The
-  exposure column scales down and monitors switch to compact side-by-side cards.
-  The preview texture uses `FilterQuality.medium` to stop downscale aliasing.
-  Layout decisions remain width/height breakpoints, not device names. The red take border is now drawn in the same box as the
-  texture, so it is visible on all four sides on phones and tablets.
-- The Control deck is restyled as a dark, translucent panel with amber section
-  headers; the viewfinder remains visible through the sheet and card bodies,
-  while the top/bottom capture bars hide until it closes. The media library uses
-  the mcpro `INTERNAL` chip and a `VIDEOS` tab.
-- Added a Shoot mode screen with **Single** and **Vlog** cards, lens
-  include/exclude circles and shoot profiles. It opens by tapping the new
-  `SHOOT` row in the left exposure column; that row's arrows switch mode in
-  place. The bottom-centre mode pill was removed. The user-facing “Lens set”
-  name is now **Vlog** (the wire value stays `set`).
-- `mcpro_ui.md` documents the reference layout, palette and settings panels.
+### Changed
+- **mcpro24fps studio UI**: true-black canvas, flat chrome, a single warm amber
+  accent, a letterboxed centre preview, a direct left exposure column, a right
+  zoom rail, a bottom action bar and a dark translucent Controls deck. The
+  studio frame applies at every size with a compact variant.
+- **Zoom rail**: the slider is a 6 lp track on a 12 lp dark groove with an 18 lp
+  thumb and a 44–48 lp drag lane. The current zoom is an outlined pill above the
+  slider, and rail taps no longer fall through to viewfinder focus.
+- **Shoot mode**: the viewfinder `SHOOT` chip is removed; Single/Vlog, Vlog lens
+  membership and profiles live in the Vlog & profiles card and the Controls
+  deck. The bottom format pill now carries the mode (`SINGLE` / `VLOG · N`).
+- **Recording UI**: start/save feedback replaces the success snackbar; the take
+  timer is a live telemetry readout and updates every second.
 
-### Added — mcpro24fps-inspired studio layout for wide screens
-- Tablets (>= 720 lp) now use a studio frame inspired by
-  [mcpro24fps](https://mcpro24fps.com/): top quick/status bar, left exposure and
-  information column, right record/zoom/action column, unobstructed centre
-  preview.
-- Left column: MODE/ISO/SHUTTER/WB/LENS stack, AE/P/S/M, ISO and shutter
-  steppers, WB cycling and focus mode.
-- Right column: record/stop with standby/timer, compact zoom, gallery, camera
-  flip and Controls.
-- ISO/shutter steppers are enabled only in the exposure mode that owns them.
-- The flashlight quick button has no Kotlin path and shows **“Not implemented”**
-  on tap.
-- Phones keep the right-rail layout; the studio frame is not forced into narrow
-  or short viewports. Phone landscape at `height < 520 lp` uses the dense right
-  rail, not the studio frame.
+### Fixed
+- AE ISO and shutter readouts now follow the HAL-selected exposure; the
+  controller publishes coalesced state and the exposure rail rebuilds from
+  telemetry instead of waiting for a full-state push.
+- The take timer now counts from `00:00` during recording instead of staying at
+  `00:00` until the next full-state push.
 
-### Changed — one right control rail in both orientations
-- Shooting controls now live in a single right-edge rail in portrait and
-  landscape: Controls, zoom, gallery, record and camera flip.
-- The bottom shoot card and capture bar are removed from the viewfinder. Lens
-  set, recording mode and shoot profile live in the Controls deck, while the
-  active mode and lens stay visible in the readout stack.
-- Landscape Controls remains a full-height right-side panel; portrait Controls
-  opens the bottom sheet from the same rail button.
-- Zoom is integrated into the rail in both orientations. The compact track is
-  `92 lp` on short screens and `156 lp` on taller screens, with a 48 lp drag
-  band and 32 lp thumb.
-- Dense landscape spacing keeps the full rail inside the safe area.
-- Portrait no longer reserves a 216 lp bottom band, so the viewfinder uses the
-  full height; the rail floats over the right edge.
-
-### Changed — readouts and naming
-- Replaced the three boxed ISO / shutter / WB chips with one translucent
-  readout panel, one metric per line with a fixed label column: `MODE`, `ISO`,
-  `SHUTTER`, `WB`, `LENS`.
-- `MODE` (`AE/P/S/M`) and `LENS` (active focal length) are new; every row is
-  tappable and opens Controls.
-- Format readouts use recording-mode names (`1080p 16:9 · 30p · H.265 · 8-bit`)
-  instead of raw preview pixel dimensions.
-- Recording mode labels use `p` notation (`4K 16:9 · 24p`, `1440p 16:9 · 24p`);
-  viewfinder-quality menu entries are `Viewfinder Full / 1080p / 720p`.
-- Gallery uses the video-library icon; icons and names match the Controls deck.
+### Package
+- `versionName 1.2.0`, `versionCode 12000`.
+- Min Android 13 (API 33).
 
 ## [1.1.2] - 2026-11-30
 

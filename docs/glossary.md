@@ -21,7 +21,7 @@ keeping both names alive.
 | Term | Canonical meaning | In code | Decision |
 |---|---|---|---|
 | **Lens** | A camera the app can select. "Physical" is a sensor; "logical" is a HAL camera that may switch sensors internally. | `CameraRoles`, `LensCandidate` | ADR 0029 |
-| **Shoot mode** | The top-level choice between **Single** (one lens) and **Vlog** (a multi-lens set). | `shoot_mode_screen.dart` | ADR 0007 |
+| **Shoot mode** | The top-level choice between **Single** (one lens) and **Vlog** (a multi-lens set). | `LensSetMode`, `ControlDeck` (Vlog & profiles) | ADR 0007 |
 | **Vlog** | The multi-lens set. Replaced the older name **Lens set**; use Vlog in product text, `LensSet` in code. | `LensSet`, `LensSetMode` | ADR 0035 |
 | **Shoot profile** | A saved, named configuration of shoot mode and lens membership. | `ShootProfileStore`, `ShootProfileEntry` | ADR 0007 |
 | **Lens pipeline** | The single routing path from a lens request to a camera id and zoom. Not the pixel pipeline. | `LensPipeline`, `LensRoute` | ADR 0040 |

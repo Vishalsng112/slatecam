@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 
 import '../pigeon/slatecam.g.dart';
+import 'shoot_profiles.dart';
 import 'ui_keys.dart';
 import 'ui_tokens.dart';
 import 'widgets.dart';
@@ -240,6 +241,7 @@ class _ControlDeckState extends State<ControlDeck> {
                       child: LayoutBuilder(
                         builder: (context, constraints) {
                           final primary = <Widget>[
+                            _shootSetCard(context),
                             _modeCard(context),
                             ValueListenableBuilder<CameraTelemetry?>(
                               valueListenable: widget.telemetry,
@@ -250,7 +252,6 @@ class _ControlDeckState extends State<ControlDeck> {
                             _focusCard(context),
                           ];
                           final secondary = <Widget>[
-                            _shootSetCard(context),
                             _colourCard(context),
                           ];
                           final tertiary = <Widget>[
@@ -799,7 +800,7 @@ class _ControlDeckState extends State<ControlDeck> {
         children: [
           _modeRow('Resolution', [
             for (final family in resolutions)
-              _modeChip(
+              modeChip(
                 label: family,
                 tooltip: '$family family, exact size follows the aspect',
                 selected: family == resolution,
@@ -808,13 +809,13 @@ class _ControlDeckState extends State<ControlDeck> {
           ]),
           const SizedBox(height: 4),
           _modeRow('Aspect', [
-            _modeChip(
+            modeChip(
               label: _portrait ? '9:16' : '16:9',
               tooltip: _portrait ? 'Vertical 9:16 video' : 'Widescreen 16:9',
               selected: wide,
               onTap: () => _selectAspect(true),
             ),
-            _modeChip(
+            modeChip(
               label: '4:3',
               tooltip: 'Open-gate 4:3',
               selected: !wide,
@@ -824,7 +825,7 @@ class _ControlDeckState extends State<ControlDeck> {
           const SizedBox(height: 4),
           _modeRow('Frame rate', [
             for (final fps in rates)
-              _modeChip(
+              modeChip(
                 label: '$fps',
                 tooltip: '$fps fps',
                 selected: fps == current.fps,
@@ -835,7 +836,7 @@ class _ControlDeckState extends State<ControlDeck> {
           _modeRow('Bit depth', [
             for (final bits in [10, 8])
               if (depths.contains(bits))
-                _modeChip(
+                modeChip(
                   label: '$bits-bit',
                   tooltip: bits == 10
                       ? '10-bit HEVC, probe-verified'
@@ -849,7 +850,7 @@ class _ControlDeckState extends State<ControlDeck> {
             _modeRow('Codec', [
               for (final codec in ['hevc', 'avc'])
                 if (codecs.contains(codec))
-                  _modeChip(
+                  modeChip(
                     label: _codecLabel(codec),
                     tooltip: codec == 'avc'
                         ? 'H.264 (AVC), 8-bit only'
@@ -864,7 +865,7 @@ class _ControlDeckState extends State<ControlDeck> {
             _modeRow('Transfer', [
               for (final transfer in ['sdr', 'hlg'])
                 if (transfers.contains(transfer))
-                  _modeChip(
+                  modeChip(
                     label: _transferLabel(transfer),
                     tooltip: transfer == 'hlg'
                         ? '10-bit HLG HDR'
@@ -876,7 +877,7 @@ class _ControlDeckState extends State<ControlDeck> {
           ],
           const SizedBox(height: 4),
           _modeRow('Bitrate', [
-            _modeChip(
+            modeChip(
               label: 'VBR',
               tooltip:
                   'System variable bitrate · '
@@ -885,7 +886,7 @@ class _ControlDeckState extends State<ControlDeck> {
               onTap: () => widget.host.setRecordingBitrate('vbr', 0),
             ),
             for (final bps in state.bitratePresets)
-              _modeChip(
+              modeChip(
                 label: '${bps ~/ 1000000}M',
                 tooltip: 'Constant bitrate · ${_formatBitrate(bps)}',
                 selected:
@@ -953,29 +954,6 @@ class _ControlDeckState extends State<ControlDeck> {
         ),
         Expanded(child: Wrap(spacing: 4, runSpacing: 4, children: chips)),
       ],
-    );
-  }
-
-  Widget _modeChip({
-    required String label,
-    required String tooltip,
-    required bool selected,
-    required VoidCallback onTap,
-  }) {
-    return Tooltip(
-      message: tooltip,
-      child: ChoiceChip(
-        visualDensity: VisualDensity.compact,
-        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        labelPadding: EdgeInsets.zero,
-        label: Text(
-          label,
-          style: const TextStyle(fontSize: 10, shadows: UiTokens.textShadow),
-        ),
-        selected: selected,
-        onSelected: (_) => onTap(),
-        selectedColor: UiTokens.accent.withValues(alpha: 0.25),
-      ),
     );
   }
 
@@ -1211,64 +1189,8 @@ class _ControlDeckState extends State<ControlDeck> {
     };
   }
 
-  /// Lens badges use the 35 mm-equivalent focal length, e.g. `16mm`, because
-  /// that is how the operator picks a lens on set. Facing is added only when
-  /// two lenses share the same value.
-  Widget _shootLensRow(List<LensSetLens> lenses, bool editable) {
-    final focalCounts = <String, int>{};
-    for (final lens in lenses) {
-      final focal = _focalLabel(lens);
-      focalCounts[focal] = (focalCounts[focal] ?? 0) + 1;
-    }
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        for (final lens in lenses)
-          _shootLensCircle(lens, editable, focalCounts[_focalLabel(lens)]! > 1),
-      ],
-    );
-  }
-
-  Widget _shootLensCircle(LensSetLens lens, bool editable, bool withFacing) {
-    final focal = _focalLabel(lens);
-    final facing = switch (lens.facing) {
-      'front' => 'F',
-      'back' => 'B',
-      _ => 'C',
-    };
-    final label = withFacing ? '$facing$focal' : focal;
-    // Single: the circle switches the active lens. Vlog: it toggles
-    // membership. The amber highlight follows whichever action is active.
-    final single = state.lensSetMode == 'single';
-    final highlighted = single
-        ? lens.id == state.cameraId || lens.id == state.activePhysicalCameraId
-        : lens.selected;
-    return ShootLensCircle(
-      label: label,
-      tooltip: lens.label,
-      semanticLabel: single
-          ? 'switch to lens ${lens.label}'
-          : 'shoot lens ${lens.label}',
-      selected: highlighted,
-      enabled: editable,
-      onTap: editable
-          ? () => single
-                ? widget.host.selectLens(lens.id)
-                : widget.host.setLensInSet(lens.id, !lens.selected)
-          : null,
-    );
-  }
-
-  String _focalLabel(LensSetLens lens) => lensFocalLabel(lens);
-
   Widget _shootSetCard(BuildContext context) {
-    final lenses = state.lensSetLenses;
-    final profiles = state.shootProfiles;
-    final active = profiles.firstWhere(
-      (profile) => profile.id == state.activeShootProfile,
-      orElse: () => ShootProfile(id: '', name: 'Default', lensCount: 0),
-    );
+    final active = activeShootProfile(state);
     final editable = !state.isRecording;
     return DeckCard(
       key: UiKeys.card('lens-set'),
@@ -1277,61 +1199,8 @@ class _ControlDeckState extends State<ControlDeck> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (lenses.isEmpty)
-            Text(
-              'Run a device report to discover lenses.',
-              style: Theme.of(context).textTheme.bodySmall,
-            )
-          else
-            _shootLensRow(lenses, editable),
-          const SizedBox(height: 6),
-          _modeRow('Mode', [
-            _modeChip(
-              label: 'Single',
-              tooltip: 'Record with the active lens only',
-              selected: state.lensSetMode == 'single',
-              onTap: () => widget.host.setLensSetMode('single'),
-            ),
-            _modeChip(
-              label: 'Vlog',
-              tooltip: 'A Vlog set of at least two lenses shares one recording mode',
-              selected: state.lensSetMode == 'set',
-              onTap: () => widget.host.setLensSetMode('set'),
-            ),
-          ]),
-          const SizedBox(height: 4),
-          Text(
-            state.isRecording
-                ? 'Stop recording to edit the Vlog set or profiles.'
-                : 'Single: tap a circle to switch the active lens. '
-                      'Vlog: tap to include/exclude; the shared recording '
-                      'mode follows the selected lenses. Macro lenses are never '
-                      'included.',
-            style: Theme.of(context).textTheme.bodySmall
-                ?.copyWith(fontSize: 10),
-          ),
+          ShootProfilesPanel(state: state, host: widget.host),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final profile in profiles)
-                ChoiceChip(
-                  visualDensity: VisualDensity.compact,
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  label: Text(
-                    '${profile.name} · ${profile.lensCount}',
-                    style: const TextStyle(fontSize: 10),
-                  ),
-                  selected: profile.id == state.activeShootProfile,
-                  onSelected: editable
-                      ? (_) => widget.host.applyShootProfile(profile.id)
-                      : null,
-                  selectedColor: UiTokens.accent.withValues(alpha: 0.25),
-                ),
-            ],
-          ),
-          const SizedBox(height: 4),
           Row(
             children: [
               Expanded(
@@ -1355,7 +1224,7 @@ class _ControlDeckState extends State<ControlDeck> {
               _profileIcon(
                 Icons.delete_outline,
                 'Delete active profile',
-                editable && profiles.length > 1 && active.id.isNotEmpty
+                editable && state.shootProfiles.length > 1 && active.id.isNotEmpty
                     ? _deleteShootProfile
                     : null,
               ),
@@ -1409,7 +1278,7 @@ class _ControlDeckState extends State<ControlDeck> {
         children: [
           _modeRow('Mode', [
             for (final mode in state.exposureModes)
-              _modeChip(
+              modeChip(
                 label: _exposureModeLabel(mode),
                 tooltip: _exposureModeTooltip(mode),
                 selected: state.exposureMode == mode,
@@ -2291,7 +2160,7 @@ class _ControlDeckState extends State<ControlDeck> {
               runSpacing: 4,
               children: [
                 for (final scenario in state.focusScenarios)
-                  _modeChip(
+                  modeChip(
                     label: _scenarioLabel(scenario),
                     tooltip: _scenarioTooltip(scenario),
                     selected:
@@ -2340,7 +2209,7 @@ class _ControlDeckState extends State<ControlDeck> {
               runSpacing: 4,
               children: [
                 for (final mode in state.stabilizationModes)
-                  _modeChip(
+                  modeChip(
                     label: _stabilizationLabel(mode),
                     tooltip: _stabilizationTooltip(mode),
                     selected: state.stabilizationMode == mode,
@@ -2374,7 +2243,7 @@ class _ControlDeckState extends State<ControlDeck> {
           runSpacing: 4,
           children: [
             for (final mode in modes)
-              _modeChip(
+              modeChip(
                 label: _focusModeLabel(mode),
                 tooltip: _focusModeTooltip(mode),
                 selected: state.focusMode == mode,

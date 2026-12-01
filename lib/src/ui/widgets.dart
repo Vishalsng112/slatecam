@@ -582,6 +582,30 @@ String recordingModeBadge(RecordingMode mode) {
 String humanizeWireValue(String value) =>
     value.replaceAll('_', ' ').replaceAll('-', ' ');
 
+/// Compact selectable chip used by the deck and the Vlog profiles card.
+Widget modeChip({
+  required String label,
+  required String tooltip,
+  required bool selected,
+  required VoidCallback onTap,
+}) {
+  return Tooltip(
+    message: tooltip,
+    child: ChoiceChip(
+      visualDensity: VisualDensity.compact,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      labelPadding: EdgeInsets.zero,
+      label: Text(
+        label,
+        style: const TextStyle(fontSize: 10, shadows: UiTokens.textShadow),
+      ),
+      selected: selected,
+      onSelected: (_) => onTap(),
+      selectedColor: UiTokens.accent.withValues(alpha: 0.25),
+    ),
+  );
+}
+
 String formatDuration(int seconds) {
   final minutes = (seconds ~/ 60).toString().padLeft(2, '0');
   final remainder = (seconds % 60).toString().padLeft(2, '0');

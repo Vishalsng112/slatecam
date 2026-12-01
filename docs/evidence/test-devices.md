@@ -10,6 +10,116 @@ Real hardware is the source of truth. Emulators are only for CI smoke tests.
 This list is the Phase 1 test bench; every entry must run the prober before its
 capabilities are trusted.
 
+## Vlog profiles card — debug build 11002 (unreleased), 2026-12-01
+
+OnePlus Pad 3 (OPD2415, `oneplus/op6190l1`, Android 17), debug APK from the
+working tree (`versionName 1.1.2`, `versionCode 11002`).
+
+- The bottom format pill always shows the shoot mode: `1080p · 30p · SINGLE`
+  with the latch closed, `1080p · 30p · VLOG 2` after switching to Vlog.
+- The new top-bar **Vlog & profiles** tool opens a card at the top-right, left
+  of the zoom rail; the rail remains fully visible and usable.
+- The card shows the current mode, `Default · 2 lenses`, the 25 mm/26 mm lens
+  circles, the profile chip and **Manage in Controls**; its tap targets do not
+  draw the focus reticle.
+- Switching Single → Vlog in the card updates the card header to
+  `VLOG · 2 LENSES` and the format pill to `VLOG 2`.
+- **Manage in Controls** closes the card and opens the deck with the Vlog &
+  profiles card as the first card; the deck header still shows `SINGLE`/`VLOG`
+  and the save/rename/delete profile actions.
+- Deselecting the second of the two lenses is refused by the bridge
+  (`Vlog needs at least two selected lenses`); the shared panel now shows that
+  requirement inline before the action.
+
+## Shoot mode entry — debug build 11002 (unreleased), 2026-12-01
+
+OnePlus Pad 3 (OPD2415, `oneplus/op6190l1`, Android 17), debug APK from the
+working tree (`versionName 1.1.2`, `versionCode 11002`).
+
+- The left exposure rail now ends with `FOCUS` followed by the `AUTO` bar; the
+  `SHOOT` cycle row is gone and no `SHOOT` semantic node is emitted.
+- The Controls deck still opens with the `SINGLE` header and the `S` / `V` mode
+  chips, and the Vlog & profiles card still owns Single/Vlog, lens membership
+  and shoot profiles. The viewfinder was the only place the chip was removed.
+
+## Zoom rail hit area and readout — debug build 11002 (unreleased), 2026-12-01
+
+OnePlus Pad 3 (OPD2415, `oneplus/op6190l1`, Android 17), debug APK from the
+working tree (`versionName 1.1.2`, `versionCode 11002`).
+
+- The slider is 6 lp on a 12 lp dark groove with an 18 lp thumb; it is legible
+  over the bright wall in the test scene.
+- Tapping the 44–48 lp lane jumped the slider to the tapped fraction
+  (`Current zoom ×4.0` in the semantics tree) without drawing a focus reticle.
+- Swiping the lane moved the zoom down to `×1.1`; the quick-stop `×10` still
+  worked and set `Current zoom ×10`.
+- The current-zoom readout is a rectangular outlined pill above the slider,
+  aligned with its centre; it no longer reuses the circular selected-stop fill.
+- A tap in the gap beside the stop column is absorbed by the rail and does not
+  focus the preview.
+
+## Recording take feedback — debug build 11002 (unreleased), 2026-12-01
+
+OnePlus Pad 3 (OPD2415, `oneplus/op6190l1`, Android 17), debug APK from the
+working tree (`versionName 1.1.2`, `versionCode 11002`). Screen-recorded the
+viewfinder and stepped through the frames.
+
+- Start: a centred `REC` card with a red dot and `1080p · 30p` appears over the
+  frame, then fades after ~1.2 s. The recording border and timer take over.
+- Stop: `Saving clip` with the take duration and format is shown while the
+  encoder finalizes (observed on a 43 s take: `00:43 · 1080p · 30p`; the saved
+  file is `SlateCam_20261201_061201.mp4`, `duration=43288` ms).
+- Saved: a green-check `Saved` card shows the duration, format and clip file
+  name (`SlateCam_20261201_061350.mp4`, `duration=3001` ms, card
+  `00:02 · 1080p · 30p`), then fades after ~2.8 s.
+- The previous success snackbar is gone; errors still use the snackbar.
+
+## Recording take timer — debug build 11002 (unreleased fix), 2026-12-01
+
+OnePlus Pad 3 (OPD2415, `oneplus/op6190l1`, Android 17), debug APK from the
+working tree (`versionName 1.1.2`, `versionCode 11002`). Reported symptom: the
+take timer stayed at `00:00` for the whole clip, while the clip itself saved.
+
+Root cause: the timer badge below the record circle was rebuilt only by
+full-state pushes. The 1 Hz recording telemetry carried `recordingSeconds` and
+mutated the state, but nothing rebuilt that text.
+
+Measured with the fix:
+
+- ~18 s take: badge read `00:04`, `00:10`, `00:17` across three polls;
+  MediaStore row `SlateCam_20261201_055802.mp4` has `duration=18248` ms.
+- ~10 s take: badge read `00:09` mid-take and `STANDBY` after stop;
+  `SlateCam_20261201_060149.mp4` has `duration=10152` ms.
+
+Clips were written to the app user's MediaStore (user 10 on this device), so
+the save path is unchanged.
+
+## AE ISO readout — debug build 11002 (unreleased fix), 2026-12-01
+
+OnePlus Pad 3 (OPD2415, `oneplus/op6190l1`, Android 17), debug APK built from
+the working tree (`versionName 1.1.2`, `versionCode 11002`). Reported symptom:
+in AE the viewfinder ISO pill never moved when the torch changed the scene.
+
+Root causes confirmed on hardware: `SlateCamMeter` logged a new ISO while the
+accessibility tree still exposed the old pill (the viewfinder exposure column
+was not listening to telemetry), and pure HAL AE results were stored without a
+state emit.
+
+Measured in AE with the viewfinder exposure column visible:
+
+- torch off, dark scene: UI `ISO 1600`, `SlateCamMeter` `iso=1600`;
+- tap torch **on**: UI `ISO 993` within one sampling interval, `SlateCamMeter`
+  `iso=993`, stable for over 30 s;
+- tap torch **off**: UI `ISO 1600`, `SlateCamMeter` `iso=1600`;
+- `M` ISO 100 → `AE`: UI `ISO 100`, `SlateCamAeHold aeLock=true iso=100
+  shutterNs=20000000`.
+
+The same run shows the shutter-floor take-over keeps the controller's software
+ISO loop active (`exposure=AE` meter lines), so the captured changes travelled
+through telemetry and the viewfinder rebuild. The HAL-result emit added in the
+same change covers pure HAL AE; no scene on this bench held HAL AE while ISO
+moved.
+
 ## First-run device scan — builds 10000 (debug) / 11000 (release 1.1.0), 2026-11-30
 
 Verified on the OnePlus Pad 3 (Android 17, `oneplus/op6190l1`). The debug APK

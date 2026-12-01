@@ -99,7 +99,7 @@
       "lib/src/ui/control_deck.dart",
       "lib/src/ui/painters.dart",
       "lib/src/ui/playback_screen.dart",
-      "lib/src/ui/shoot_mode_screen.dart",
+      "lib/src/ui/shoot_profiles.dart",
       "lib/src/ui/ui_keys.dart",
       "lib/src/ui/ui_tokens.dart",
       "lib/src/ui/widgets.dart",
@@ -722,6 +722,7 @@
         "errorMessage",
         "evaluateTorchAuto",
         "exposureController",
+        "exposureEmitPending",
         "exposureMode",
         "exposureModes",
         "focus",
@@ -806,6 +807,7 @@
         "restoreWhiteBalance",
         "retriedStandard",
         "rotationDegrees",
+        "scheduleExposureEmit",
         "selectCamera",
         "selectManualPreset",
         "sensorOrientation",
@@ -2383,7 +2385,8 @@
         "_CameraStateNotifier",
         "_CaptureScreenState",
         "_RecordButton",
-        "_StateListener"
+        "_StateListener",
+        "_TakeCue"
       ],
       "members": []
     },
@@ -2423,10 +2426,14 @@
       ],
       "members": []
     },
-    "lib/src/ui/shoot_mode_screen.dart": {
+    "lib/src/ui/shoot_profiles.dart": {
       "module": "flutter",
       "symbols": [
-        "ShootModeScreen"
+        "ShootLensRow",
+        "ShootModeChips",
+        "ShootProfileChips",
+        "ShootProfilesPanel",
+        "_ShootLensCircle"
       ],
       "members": []
     },
@@ -2465,6 +2472,7 @@
       "symbols": [
         "ZoomPlugin",
         "ZoomStopRail",
+        "_ZoomReadout",
         "_ZoomStopCircle",
         "_ZoomStopRailState",
         "_ZoomTrack",
@@ -3442,6 +3450,10 @@
           "symbols": []
         },
         {
+          "file": "lib/src/ui/shoot_profiles.dart",
+          "symbols": []
+        },
+        {
           "file": "lib/src/ui/ui_keys.dart",
           "symbols": []
         },
@@ -3451,10 +3463,6 @@
         },
         {
           "file": "lib/src/ui/painters.dart",
-          "symbols": []
-        },
-        {
-          "file": "lib/src/ui/shoot_mode_screen.dart",
           "symbols": []
         },
         {

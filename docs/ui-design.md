@@ -44,7 +44,7 @@ module owns the data.
 | Group | Purpose | Primary location |
 |---|---|---|
 | Status | What the camera is doing right now | Top-left format and readout cluster |
-| Record & lens | Record, gallery, camera flip, lens, shoot mode | Bottom capture bar |
+| Record & lens | Record, gallery, camera flip, lens, shoot mode | Bottom capture bar; Vlog & profiles in the Controls deck |
 | Exposure | P/S/M, ISO, shutter time/angle, auto exposure | Readouts open Controls sheet; card in sheet |
 | Focus | CAF / AF / MF / SAF, scenario, stabilization | Controls sheet card |
 | Colour | Profile, LUT, white balance, calibration | Controls sheet card |
@@ -81,10 +81,10 @@ the canvas; the preview is letterboxed and never cropped.
 ```
 
 1. **Top bar** — flat black strip. One centred tool cluster: flash placeholder,
-   framing guides, histogram, waveform and the orientation toggle. Viewfinder
-   quality sits separately at the top-right as the same circular icon button as
-   the other tools; its menu lists `VF Full / 1080p / 720p`. The recording
-   format is not in this bar.
+   framing guides, histogram, waveform, **Vlog & profiles** and the orientation
+   toggle. Viewfinder quality sits separately at the top-right as the same
+   circular icon button as the other tools; its menu lists `VF Full / 1080p / 720p`.
+   The recording format is not in this bar.
 2. **Preview** — `BoxFit.contain`, centred vertically and horizontally for every
    aspect ratio, with a 10 lp horizontal / 6 lp vertical inset so the red take
    border is never clipped by the screen edge. The border is drawn inside the
@@ -93,26 +93,27 @@ the canvas; the preview is letterboxed and never cropped.
 3. **Left exposure column** — floats at the **top-left inside the viewfinder
    frame** with no big panel behind it (scaled down when a monitor is on and the
    frame is short). `AE/P/S/M` chips, ISO step pill, shutter step pill, WB
-   cycle pill, focus cycle pill, a `SHOOT` cycle pill (`SINGLE` / `VLOG`), and
-   an `AUTO` (AE) bar. Tapping the ISO/shutter/WB/focus pills opens the Controls
-   deck; tapping `SHOOT` opens the shoot-mode screen and its arrows switch mode
-   in place. The `−`/`+` circles send the native step.
+   cycle pill, focus cycle pill, and an `AUTO` (AE) bar. Tapping the
+   ISO/shutter/WB/focus pills opens the Controls deck. Shoot mode, Vlog lens
+   membership and shoot profiles live in the deck's **Vlog & profiles** card.
+   The `−`/`+` circles send the native step.
 4. **Right edge of the viewfinder frame** — zoom, vertically centred inside
    the image. Circular quick stops
    (`×10` at the top down to `×0.6` at the bottom) sit beside a continuous
    vertical slider, matching the slider's bottom-to-top travel; the current zoom
-   is shown in a circular amber badge. The slider uses log travel so 1×–2× gets the
-   same room as 2×–4×, and the nearest stop fills amber.
+   is shown in an outlined pill aligned above the slider. The slider uses log
+   travel so 1×–2× gets the same room as 2×–4×, and the nearest stop fills amber.
 5. **Bottom bar** — flat black strip. Left: Controls (tune), Clips, then the
-   camera switcher. Centre: the recording configuration pill (`1080p · 30p`).
+   camera switcher. Centre: the recording configuration pill
+   (`1080p · 30p · SINGLE` or `1080p · 30p · VLOG 2`).
    Right: the record/stop circle with `STANDBY` or the take timer below it.
    Safe-area aware.
 6. **Controls deck** — portrait: bottom sheet; landscape: full-height right
    panel. Semi-transparent neutral surface (the viewfinder stays visible) with
    opaque amber section headers and translucent card bodies. The top/bottom
-   capture bars are hidden while it is open so no chrome shows through. It holds the
-   recording-mode, exposure, audio, focus, lens-set, colour, monitoring,
-   processing, last-clip and device cards.
+   capture bars are hidden while it is open so no chrome shows through. It holds
+   the **Vlog & profiles** card first, then recording-mode, exposure, audio,
+   focus, colour, monitoring, processing, last-clip and device cards.
 7. **Monitor cards** — histogram and waveform sit in the bottom-left corner of
    the actual viewfinder frame while enabled. In short landscape they are
    compact and side by side so the exposure column keeps usable size.
@@ -169,10 +170,18 @@ aliasing on phones in landscape.
 - Recording state replaces the record core with a stop square, turns the timer
   red, draws a 3 lp red border around the recorder frame, and keeps both the
   capture bar and the Controls sheet usable.
+- The take timer below the record circle is a telemetry readout. It rebuilds
+  from `recordingSeconds` on the telemetry notifier (1–2 Hz), not from a
+  full-state push, so it counts during the take without rebuilding the preview.
+- Take feedback is a silent, centred cue over the viewfinder: `REC` with the
+  format on start (1.2 s), `Saving clip` with the take duration and format while
+  the encoder finalizes, then `Saved` with a check, the duration, format and
+  clip file name (2.8 s). It is paired with a haptic tick. No sound is played,
+  so the cue never bleeds into the microphone and works in silent mode.
 - The Clips action closes the sheet, closes the camera and opens the media
   library; recording must be stopped first. Returning reopens the camera.
-- Saved-clip path and gyro sample count appear as a temporary snackbar, not a
-  permanent paragraph.
+- Errors still use the temporary snackbar; a successful save is confirmed by
+  the centre cue instead of a path snackbar.
 
 ### 4.3 Probe running
 
@@ -199,18 +208,6 @@ aliasing on phones in landscape.
   gyro sidecar, then refreshes the grid.
 - Clips are app-owned in `Movies/SlateCam`; the library never uploads anything.
 
-### 4.6 Shoot mode screen
-
-- Opened by tapping the `SHOOT` row in the left exposure column; the row's
-  `‹` / `›` arrows switch between Single and Vlog without opening the screen.
-- Full-screen black surface with a `SHOOT MODE` header and two cards:
-  **SINGLE** (one active lens) and **VLOG** (the multi-lens set; ADR 0035
-  names the view).
-- `LENSES` circles switch the active lens in Single and include/exclude in Vlog;
-  the amber fill means active or included. A Vlog set needs at least two lenses.
-- `SHOOT PROFILES` applies a saved lens set; the footer closes the screen.
-- Edits are blocked while recording, with an explicit hint.
-
 ### 4.6 Audio
 
 - An **Audio** card follows Exposure in the Controls sheet: live input chips, the routed
@@ -224,7 +221,26 @@ aliasing on phones in landscape.
 - Inputs are live-enumerated and hotplug-aware; only real capture routes are
   offered. The source line names `unprocessed`, `camcorder` or `mic`.
 
-### 4.7 First-run device scan
+### 4.7 Vlog profiles card
+
+- The **Vlog & profiles** tool in the Top tool bar (three-circle icon) toggles a
+  compact card in the top-right of the viewfinder, left of the zoom rail so the
+  slider stays usable.
+- The card shows the current mode (`SINGLE LENS` or `VLOG · N LENSES`), active
+  profile and lens count, and the line **One take across the set. Save profiles
+  in Controls.** It contains the Single/Vlog chips, lens focal circles and
+  profile chips.
+- Lens taps follow the mode: Single switches the active camera; Vlog includes or
+  excludes a lens. Vlog requires at least two lenses and the card shows that
+  warning inline. Editing the set is blocked while recording, with an explicit
+  hint.
+- **Manage in Controls** closes the card and opens the Controls deck, where the
+  Vlog & profiles card is now the first card and owns save/rename/delete.
+- The bottom format pill always carries the mode (`1080p · 30p · SINGLE` or
+  `1080p · 30p · VLOG 2`), so the feature is visible with the card closed. The
+  card is a toggle, not permanent chrome; the mode status is always on.
+
+### 4.8 First-run device scan
 
 - After camera permission succeeds and the viewfinder opens on a device with no
   report, a one-time **Prepare this device** dialog explains the local scan,
@@ -233,8 +249,8 @@ aliasing on phones in landscape.
   now** is remembered so the dialog does not return on every launch.
 - The scan stores the newest report locally without opt-in. The opt-in switch
   only keeps archived report history for export.
-- The viewfinder shoot card shows **Scan device** directly while no lenses are
-  known, so the setup remains reachable after Skip.
+- The **Device** card in the Controls deck shows **Scan device** directly while
+  no lenses are known, so the setup remains reachable after Skip.
 - Completion shows a toast with the discovered lens count; errors stay visible
   in the Device card and as a dismissible snackbar.
 
@@ -255,6 +271,7 @@ aliasing on phones in landscape.
 | Active lens readout | `activePhysicalCameraId` / lens focal | Current |
 | Orientation toggle | `toggleOrientation` | Current |
 | Viewfinder quality | `setPreviewQuality`, sensor-feed toggle | Current |
+| Vlog & profiles | Toggles the viewfinder Vlog profiles card; `lensSetMode`, `shootProfiles` | Current |
 | Thermal status | native thermal listener only stops recording; not in state | Future |
 | Battery level | not exposed | Future |
 | Free storage | not exposed | Future |
@@ -266,13 +283,13 @@ aliasing on phones in landscape.
 | Element | Behaviour | Status |
 |---|---|---|
 | Controls (`tune`) | opens the Controls deck | Current |
-| Zoom / lens selector | integrated vertical log-scale rail: max/min labels, lens-switch ticks, thumb readout; tap or drag anywhere | **Current** (`ZoomPlugin`) |
+| Zoom / lens selector | vertical log-scale slider with quick-stop circles, a 6 lp track on a 12 lp groove and a 44–48 lp drag lane; the current zoom is a distinct outlined readout above the slider | **Current** (`ZoomStopRail`) |
 | Gallery | opens the MediaStore clip library | Current |
 | Record / stop | `startRecording` / `stopRecording` | Current |
 | Camera flip | switches to the opposite facing | Current |
 | Readout stack | `MODE`, `ISO`, `SHUTTER`, `WB`, `LENS`; taps open Controls | Current |
 | Lens chips | `selectLens` / `setLensInSet` inside the Controls deck | Current |
-| Single / Vlog | Shoot-mode pill on the bottom bar, or `setLensSetMode` in Controls | Current |
+| Single / Vlog | `setLensSetMode` chips in the Controls deck's Vlog & profiles card | Current |
 | Shoot profiles | `applyShootProfile` inside the Controls deck | Current |
 | Mode selection | recording-mode card in the Controls deck | Current |
 | Photo shutter | not in native API | Future |
@@ -317,7 +334,8 @@ the encoder's default rate control because setting an explicit mode forces an
 8-bit Main stream on tested MediaTek encoders.
 
 The Vlog set lists lenses as focal-length circles (`16mm`, `25mm`, `26mm`).
-The same circles appear in the viewfinder shoot card and in the Controls sheet.
+The same circles appear in the Vlog & profiles card in the Controls deck and in
+the viewfinder Vlog profiles card.
 In **Single lens** mode, tapping a circle switches the active lens (including a
 probe-openable hidden lens); the active circle is amber. In **Vlog** mode,
 tapping a circle includes or excludes that lens from the set; the facing letter
@@ -331,7 +349,7 @@ set mode the card switches the active lens instead of editing membership.
 | Tap on the image | Focus at that point; shows a 32 lp reticle for ~900 ms |
 | Pinch with two fingers | Zoom between the camera's `zoomMin` and `zoomMax` |
 | Swipe up on the image | Opens the Controls sheet |
-| Swipe up on the shoot card or capture bar | Opens the Controls sheet |
+| Swipe up on the capture bar | Opens the Controls sheet |
 | Swipe down on the sheet or the exposed viewfinder above it | Closes the Controls sheet |
 
 The gesture area is the active image (the AspectRatio box), not the black bars,
@@ -362,6 +380,12 @@ The shutter never goes below the active flicker floor: 1/50 s (20 ms) in 50 Hz,
 never loosen it. If HAL AE asks for a slower exposure, the controller takes over
 at the floor and the ISO loop holds the image. The exposure-mode pill is no longer in the bottom
 dock; the mode chips live in the Exposure card.
+
+In AE and P the HAL owns ISO and shutter. The controller republishes the
+HAL-selected values as coalesced telemetry (one snapshot per ~100 ms window) so
+the viewfinder ISO/shutter pills and the deck's Exposure card follow AE
+convergence, including a torch-induced exposure change. The viewfinder exposure
+column rebuilds from the telemetry notifier, not only from full-state pushes.
 
 ### 5.5 Focus and stabilisation card
 
@@ -579,7 +603,7 @@ The scan runs locally with the camera briefly closed and always stores the
 newest `probe.json`; the **Keep report history** switch only controls archived
 copies and is not required to scan. Export copies the latest report to a
 temporary share directory and opens the system share sheet. Skipping leaves the
-shoot card with a direct **Scan device** action and the 10-bit lens gating
+**Device** card with a direct **Scan device** action and the 10-bit lens gating
 reason.
 
 ### 5.10 Future AI tab
@@ -625,8 +649,10 @@ they are the preferred selector for widget tests and AI traversal.
 | `capture.bottom` | Bottom action bar |
 | `capture.exposure-rail` | Studio-left exposure column |
 | `capture.quick.flash` | Torch toggle (disabled when the camera has no flash) |
-| `capture.format` / `capture.readouts` | Format pill / readout stack |
+| `capture.vlog` / `capture.vlog.card` | Vlog & profiles tool / viewfinder card |
+| `capture.format` / `capture.readouts` | Format + shoot-mode pill / readout stack |
 | `capture.rec` | Recording timer pill |
+| `capture.take-cue` | Centre take cue (`REC` / `Saving clip` / `Saved`) |
 | `capture.readout.iso` / `.shutter` / `.wb` | Exposure readouts |
 | `capture.readout.mode` / `.lens` | Exposure mode and active lens readouts |
 | `capture.readout.focus` | Focus-mode cycle pill |
@@ -651,16 +677,15 @@ chips expose `selected: true`.
 ## 6. Interaction rules
 
 - Tapping a top readout opens the Controls sheet.
-- Swiping up on the viewfinder, the shoot card or the capture bar opens the
+- Swiping up on the viewfinder or the capture bar opens the
   sheet; swiping down on the sheet, its handle, the exposed viewfinder above it,
   or the card list at its top closes it. Tapping the exposed viewfinder also
   closes it. In landscape the deck is a right-side panel: tap the exposed
   viewfinder or flick the panel right to close it. The record button never
   moves.
-- The `SHOOT` row in the left column shows `SINGLE` or `VLOG` and opens the
-  shoot-mode screen. The screen has two mode cards, the lens circles and the
-  shoot profiles. In Single mode a lens tap switches the active camera; in Vlog
-  mode it includes or excludes the lens.
+- The Vlog & profiles card in the Controls deck owns Single/Vlog, lens
+  membership and shoot profiles. In Single mode a lens tap switches the active
+  camera; in Vlog mode it includes or excludes the lens.
 - The sheet stays live while recording; its header record button and the bottom
   capture bar are the same command.
 - Sliders preview their value immediately and send the native command on release.

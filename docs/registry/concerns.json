@@ -1022,6 +1022,10 @@
           "symbols": []
         },
         {
+          "file": "lib/src/ui/shoot_profiles.dart",
+          "symbols": []
+        },
+        {
           "file": "lib/src/ui/ui_keys.dart",
           "symbols": []
         },
@@ -1031,10 +1035,6 @@
         },
         {
           "file": "lib/src/ui/painters.dart",
-          "symbols": []
-        },
-        {
-          "file": "lib/src/ui/shoot_mode_screen.dart",
           "symbols": []
         },
         {

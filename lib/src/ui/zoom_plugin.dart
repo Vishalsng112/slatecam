@@ -398,94 +398,150 @@ class _ZoomStopRailState extends State<ZoomStopRail> {
     // the preset circles use the same order (highest value highest on screen).
     final ordered = stops.reversed.toList();
     final circle = widget.compact ? 36.0 : 40.0;
+    // 44 lp is the minimum comfortable touch lane; the visible track stays slim
+    // inside it so a near miss still grabs the slider instead of the preview.
+    final sliderWidth = widget.compact ? 44.0 : 48.0;
     final sliderHeight = stops.length * (circle + 3);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: circle,
-          height: circle,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: UiTokens.selectedFill,
-            border: Border.all(color: Colors.white.withValues(alpha: 0.5)),
-          ),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Padding(
-              padding: const EdgeInsets.all(4),
-              child: Text(
-                _label(_value),
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                  fontFeatures: UiTokens.tabular,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 6),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final stop in ordered) ...[
-                  _ZoomStopCircle(
-                    label: _label(stop),
-                    diameter: circle,
-                    selected: (stop - _value).abs() < 0.06,
-                    onTap: () {
-                      setState(() => _draft = null);
-                      widget.host.setZoom(stop);
-                    },
-                  ),
-                  if (stop != ordered.last) const SizedBox(height: 3),
+    return GestureDetector(
+      // The rail sits on top of the preview's tap-to-focus surface. The stops
+      // and the slider win their own gestures; this opaque no-op keeps taps in
+      // the padding and gaps between them from focusing the camera.
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      onTap: () {},
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          _ZoomReadout(label: _label(_value), width: sliderWidth),
+          const SizedBox(height: 6),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final stop in ordered) ...[
+                    _ZoomStopCircle(
+                      label: _label(stop),
+                      diameter: circle,
+                      selected: (stop - _value).abs() < 0.06,
+                      onTap: () {
+                        setState(() => _draft = null);
+                        widget.host.setZoom(stop);
+                      },
+                    ),
+                    if (stop != ordered.last) const SizedBox(height: 3),
+                  ],
                 ],
-              ],
-            ),
-            const SizedBox(width: 6),
-            SizedBox(
-              width: 28,
-              height: sliderHeight,
-              child: RotatedBox(
-                quarterTurns: 3,
-                child: SliderTheme(
-                  data: SliderTheme.of(context).copyWith(
-                    trackHeight: 2,
-                    thumbShape: const RoundSliderThumbShape(
-                      enabledThumbRadius: 7,
+              ),
+              const SizedBox(width: 6),
+              SizedBox(
+                width: sliderWidth,
+                height: sliderHeight,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    // Dark groove behind the track keeps the thin line legible
+                    // over a bright sky or a white wall.
+                    Positioned(
+                      left: (sliderWidth - 12) / 2,
+                      top: 0,
+                      bottom: 0,
+                      width: 12,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.38),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                      ),
                     ),
-                    overlayShape: const RoundSliderOverlayShape(
-                      overlayRadius: 14,
+                    RotatedBox(
+                      quarterTurns: 3,
+                      child: SliderTheme(
+                        data: SliderTheme.of(context).copyWith(
+                          trackHeight: 6,
+                          thumbShape: const RoundSliderThumbShape(
+                            enabledThumbRadius: 9,
+                            elevation: 0,
+                            pressedElevation: 0,
+                          ),
+                          overlayShape: const RoundSliderOverlayShape(
+                            overlayRadius: 20,
+                          ),
+                          activeTrackColor: UiTokens.accent,
+                          inactiveTrackColor: Colors.white.withValues(
+                            alpha: 0.32,
+                          ),
+                          thumbColor: UiTokens.chrome,
+                          overlayColor: UiTokens.accent.withValues(alpha: 0.2),
+                          showValueIndicator: ShowValueIndicator.never,
+                        ),
+                        child: Slider(
+                          min: 0,
+                          max: 1,
+                          value: _fraction,
+                          onChanged: (fraction) {
+                            final zoom = _min * math.pow(_max / _min, fraction);
+                            setState(() => _draft = zoom.toDouble());
+                            widget.host.setZoom(zoom.toDouble());
+                          },
+                          onChangeEnd: (_) => setState(() => _draft = null),
+                        ),
+                      ),
                     ),
-                    activeTrackColor: UiTokens.selectedFill,
-                    inactiveTrackColor: Colors.white.withValues(alpha: 0.22),
-                    thumbColor: UiTokens.chrome,
-                    overlayColor: UiTokens.accent.withValues(alpha: 0.18),
-                  ),
-                  child: Slider(
-                    min: 0,
-                    max: 1,
-                    value: _fraction,
-                    onChanged: (fraction) {
-                      final zoom = _min * math.pow(_max / _min, fraction);
-                      setState(() => _draft = zoom.toDouble());
-                      widget.host.setZoom(zoom.toDouble());
-                    },
-                    onChangeEnd: (_) => setState(() => _draft = null),
-                  ),
+                  ],
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Current zoom readout, aligned over the slider and visually distinct from
+/// the circular preset stops: translucent black fill, amber outline and text.
+class _ZoomReadout extends StatelessWidget {
+  const _ZoomReadout({required this.label, required this.width});
+
+  final String label;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      container: true,
+      excludeSemantics: true,
+      label: 'Current zoom $label',
+      child: Container(
+        width: width,
+        height: 26,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.38),
+          borderRadius: BorderRadius.circular(4),
+          border: Border.all(color: UiTokens.accent, width: 1.2),
         ),
-      ],
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Text(
+              label,
+              style: const TextStyle(
+                color: UiTokens.accent,
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                fontFeatures: UiTokens.tabular,
+                shadows: UiTokens.textShadow,
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

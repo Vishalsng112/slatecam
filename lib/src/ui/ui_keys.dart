@@ -22,6 +22,7 @@ abstract final class UiKeys {
   static const formatPill = Key('capture.format');
   static const readouts = Key('capture.readouts');
   static const recBadge = Key('capture.rec');
+  static const takeCue = Key('capture.take-cue');
   static const controls = Key('capture.controls');
   static const record = Key('capture.record');
   static const gallery = Key('capture.gallery');
@@ -31,10 +32,9 @@ abstract final class UiKeys {
   static const analysis = Key('capture.analysis');
   static const monitors = Key('capture.monitors');
   static const zoom = Key('capture.zoom');
-  static const shootMode = Key('capture.shoot');
+  static const vlogProfiles = Key('capture.vlog');
+  static const vlogCard = Key('capture.vlog.card');
   static const lenses = Key('capture.lenses');
-  static const shootSingle = Key('capture.shoot.single');
-  static const shootSet = Key('capture.shoot.set');
   static const shootCard = Key('capture.shoot.card');
   static const shootCardToggle = Key('capture.shoot.card.toggle');
   static const shootScan = Key('capture.shoot.scan');

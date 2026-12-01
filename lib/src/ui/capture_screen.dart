@@ -1,12 +1,14 @@
 import 'dart:async' show Timer;
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../pigeon/slatecam.g.dart';
 import 'control_deck.dart';
 import 'painters.dart';
 import 'playback_screen.dart';
-import 'shoot_mode_screen.dart';
+import 'shoot_profiles.dart';
 import 'ui_keys.dart';
 import 'ui_tokens.dart';
 import 'widgets.dart';
@@ -34,6 +36,7 @@ class _CaptureScreenState extends State<CaptureScreen>
   bool _showGuides = false;
   bool _showHistogram = false;
   bool _showWaveform = false;
+  bool _showVlogProfiles = false;
   bool _sensorPreview = false;
   final ValueNotifier<CameraTelemetry?> _telemetry =
       ValueNotifier<CameraTelemetry?>(null);
@@ -53,6 +56,13 @@ class _CaptureScreenState extends State<CaptureScreen>
   bool _reportPromptHandled = false;
   String? _lastReportError;
 
+  /// Centre-of-frame confirmation for take start, save-in-progress and saved.
+  final ValueNotifier<_TakeCue?> _takeCue = ValueNotifier<_TakeCue?>(null);
+  Timer? _takeCueTimer;
+  bool _takeActive = false;
+  int _lastTakeSeconds = 0;
+  String _takeFormat = '';
+
   Offset? _focusReticle;
   Timer? _focusReticleTimer;
   double _scaleStartZoom = 1;
@@ -69,8 +79,10 @@ class _CaptureScreenState extends State<CaptureScreen>
     WidgetsBinding.instance.removeObserver(this);
     _autoOpenTimer?.cancel();
     _focusReticleTimer?.cancel();
+    _takeCueTimer?.cancel();
     _telemetry.dispose();
     _audio.dispose();
+    _takeCue.dispose();
     _stateNotifier.dispose();
     super.dispose();
   }
@@ -121,6 +133,7 @@ class _CaptureScreenState extends State<CaptureScreen>
     final wasReportRunning = _wasReportRunning;
     _wasReportRunning = state.deviceReportRunning;
     setState(() => _state = state);
+    _syncTakeFeedback(state);
     _stateNotifier.publish(state);
     _notifyClipAndError(state);
     _notifyReportState(state, wasReportRunning);
@@ -164,6 +177,7 @@ class _CaptureScreenState extends State<CaptureScreen>
     state.waveformColumns = telemetry.waveformColumns;
     state.waveformBins = telemetry.waveformBins;
     _telemetry.value = telemetry;
+    _syncTakeFeedback(state);
     // The sheet only needs a rebuild when record state or the clock changes;
     // ISO/shutter/zoom already arrive through [_telemetry] builders.
     if (state.isRecording != wasRecording ||
@@ -183,12 +197,74 @@ class _CaptureScreenState extends State<CaptureScreen>
   void _notifyClipAndError(CameraState state) {
     if (state.clipPath != null && state.clipPath != _lastClipPath) {
       _lastClipPath = state.clipPath;
-      _showSnack('Saved clip: ${state.clipPath}', UiTokens.success);
+      final path = state.clipPath!;
+      final name = path.split('/').last;
+      // A subsequent take may already be running when the previous file
+      // finishes finalizing; do not interrupt its REC cue with stale stats.
+      if (!_takeActive) {
+        _setTakeCue(
+          _TakeCue(
+            _TakeCueKind.saved,
+            format: _takeFormat.isEmpty
+                ? _recordingFormatLabel(state)
+                : _takeFormat,
+            seconds: _lastTakeSeconds,
+            fileName: name.isEmpty ? null : name,
+          ),
+          hideAfter: const Duration(milliseconds: 2800),
+        );
+      }
     }
     final error = state.recordingError ?? state.error;
     if (error != null && error != _lastError) {
       _lastError = error;
+      // A failed finalize never produces a clip; do not leave "Saving"
+      // hanging in the frame. The snackbar carries the reason.
+      if (_takeCue.value?.kind == _TakeCueKind.saving) _setTakeCue(null);
       _showSnack(_openErrorMessage(error), UiTokens.danger);
+    }
+  }
+
+  /// Turns the recording flag into one start cue, one saving cue and a haptic
+  /// tick per take. Telemetry and full-state pushes both call this, so the
+  /// [_takeActive] edge guard is what keeps it to one cue per event.
+  void _syncTakeFeedback(CameraState state) {
+    if (state.isRecording) {
+      _lastTakeSeconds = state.recordingSeconds;
+      if (!_takeActive) {
+        _takeActive = true;
+        _lastTakeSeconds = 0;
+        _takeFormat = _recordingFormatLabel(state);
+        _setTakeCue(
+          _TakeCue(_TakeCueKind.recording, format: _takeFormat),
+          hideAfter: const Duration(milliseconds: 1200),
+        );
+        HapticFeedback.mediumImpact();
+      }
+      return;
+    }
+    if (!_takeActive) return;
+    _takeActive = false;
+    _setTakeCue(
+      _TakeCue(
+        _TakeCueKind.saving,
+        format: _takeFormat,
+        seconds: _lastTakeSeconds,
+      ),
+    );
+    HapticFeedback.lightImpact();
+  }
+
+  void _setTakeCue(_TakeCue? cue, {Duration? hideAfter}) {
+    _takeCueTimer?.cancel();
+    _takeCueTimer = null;
+    _takeCue.value = cue;
+    if (cue != null && hideAfter != null) {
+      _takeCueTimer = Timer(hideAfter, () {
+        if (!mounted) return;
+        _takeCue.value = null;
+        _takeCueTimer = null;
+      });
     }
   }
 
@@ -839,6 +915,16 @@ class _CaptureScreenState extends State<CaptureScreen>
                 ),
                 const SizedBox(width: 4),
                 _mcTool(
+                  key: UiKeys.vlogProfiles,
+                  icon: Icons.workspaces_outline,
+                  label: 'Vlog & profiles',
+                  size: tool,
+                  selected: _showVlogProfiles,
+                  onTap: () =>
+                      setState(() => _showVlogProfiles = !_showVlogProfiles),
+                ),
+                const SizedBox(width: 4),
+                _mcTool(
                   key: UiKeys.rotate,
                   icon: Icons.screen_rotation,
                   label: 'Rotate display',
@@ -976,19 +1062,6 @@ class _CaptureScreenState extends State<CaptureScreen>
                 : null,
             onTap: _openControls,
           ),
-          const SizedBox(height: 3),
-          _mcCyclePill(
-            key: UiKeys.shootMode,
-            label: 'SHOOT',
-            value: state.lensSetMode == 'set' ? 'VLOG' : 'SINGLE',
-            onPrevious: () => _host.setLensSetMode(
-              state.lensSetMode == 'set' ? 'single' : 'set',
-            ),
-            onNext: () => _host.setLensSetMode(
-              state.lensSetMode == 'set' ? 'single' : 'set',
-            ),
-            onTap: _openShootMode,
-          ),
           const SizedBox(height: 4),
           SizedBox(
             height: 30,
@@ -1019,9 +1092,8 @@ class _CaptureScreenState extends State<CaptureScreen>
 
   /// Zoom stops centred on the right edge. Record moved to the bottom bar.
   Widget _mcZoomRail(CameraState state, {required bool compact}) {
-    return SizedBox(
+    return KeyedSubtree(
       key: UiKeys.rail,
-      width: compact ? 82 : 98,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.end,
@@ -1111,20 +1183,23 @@ class _CaptureScreenState extends State<CaptureScreen>
                         : () => _host.startRecording(),
                   ),
                   const SizedBox(height: 2),
-                  KeyedSubtree(
-                    key: UiKeys.recBadge,
-                    child: Text(
-                      state.isRecording
-                          ? formatDuration(state.recordingSeconds)
-                          : 'STANDBY',
-                      style: TextStyle(
-                        fontSize: 9,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.8,
-                        fontFeatures: UiTokens.tabular,
-                        color: state.isRecording
-                            ? UiTokens.danger
-                            : UiTokens.muted,
+                  ValueListenableBuilder<CameraTelemetry?>(
+                    valueListenable: _telemetry,
+                    builder: (context, _, _) => KeyedSubtree(
+                      key: UiKeys.recBadge,
+                      child: Text(
+                        state.isRecording
+                            ? formatDuration(state.recordingSeconds)
+                            : 'STANDBY',
+                        style: TextStyle(
+                          fontSize: 9,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.8,
+                          fontFeatures: UiTokens.tabular,
+                          color: state.isRecording
+                              ? UiTokens.danger
+                              : UiTokens.muted,
+                        ),
                       ),
                     ),
                   ),
@@ -1142,49 +1217,168 @@ class _CaptureScreenState extends State<CaptureScreen>
     );
   }
 
-  Future<void> _openShootMode() async {
-    if (!mounted || _state == null) return;
-    await showGeneralDialog<void>(
-      context: context,
-      barrierDismissible: true,
-      barrierLabel: 'Shoot mode',
-      barrierColor: Colors.black.withValues(alpha: 0.55),
-      transitionDuration: const Duration(milliseconds: 180),
-      pageBuilder: (dialogContext, animation, secondaryAnimation) {
-        return ValueListenableBuilder<CameraState?>(
-          valueListenable: _stateNotifier,
-          builder: (context, liveState, _) {
-            final snapshot = liveState ?? _state;
-            if (snapshot == null) return const SizedBox.shrink();
-            return ShootModeScreen(
-              state: snapshot,
-              host: _host,
-              onClose: () => Navigator.of(dialogContext).maybePop(),
-            );
-          },
-        );
-      },
-      transitionBuilder: (context, animation, secondaryAnimation, child) {
-        final curved = CurvedAnimation(
-          parent: animation,
-          curve: Curves.easeOutCubic,
-          reverseCurve: Curves.easeInCubic,
-        );
-        return FadeTransition(
-          opacity: curved,
-          child: SlideTransition(
-            position: Tween<Offset>(
-              begin: const Offset(0, 0.04),
-              end: Offset.zero,
-            ).animate(curved),
-            child: child,
+  Widget _vlogProfilesCard(
+    CameraState state, {
+    required bool compact,
+    required double maxHeight,
+  }) {
+    final active = activeShootProfile(state);
+    final selected = state.lensSetLenses
+        .where((lens) => lens.selected)
+        .length;
+    final vlog = state.lensSetMode == 'set';
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {},
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxHeight),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: UiTokens.surface.withValues(alpha: 0.96),
+            borderRadius: BorderRadius.circular(UiTokens.radius),
+            border: Border.all(
+              color: UiTokens.panelActive.withValues(alpha: 0.9),
+            ),
           ),
-        );
-      },
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                color: UiTokens.panelActive,
+                padding: const EdgeInsets.fromLTRB(9, 4, 4, 4),
+                child: Row(
+                  children: [
+                    const Text(
+                      'VLOG & PROFILES',
+                      style: TextStyle(
+                        color: UiTokens.onPanel,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.2,
+                      ),
+                    ),
+                    const Spacer(),
+                    IconButton(
+                      tooltip: 'Close Vlog profiles',
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 28,
+                        height: 28,
+                      ),
+                      iconSize: 16,
+                      color: UiTokens.onPanel,
+                      onPressed: () =>
+                          setState(() => _showVlogProfiles = false),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 7, 10, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      vlog ? 'VLOG · $selected LENSES' : 'SINGLE LENS',
+                      style: const TextStyle(
+                        color: UiTokens.accent,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.8,
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      '${active.name} · ${active.lensCount} lenses',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: UiTokens.text,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    const Text(
+                      'One take across the set. Save profiles in Controls.',
+                      style: TextStyle(
+                        color: UiTokens.muted,
+                        fontSize: 9,
+                        height: 1.25,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
+                  child: ShootProfilesPanel(
+                    state: state,
+                    host: _host,
+                    compact: compact,
+                  ),
+                ),
+              ),
+              const Divider(height: 1, color: UiTokens.border),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () {
+                    setState(() => _showVlogProfiles = false);
+                    _openControls();
+                  },
+                  icon: const Icon(Icons.tune, size: 14),
+                  label: const Text(
+                    'Manage in Controls',
+                    style: TextStyle(fontSize: 10),
+                  ),
+                  style: TextButton.styleFrom(
+                    foregroundColor: UiTokens.accent,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
   Widget _formatChip(CameraState state) {
+    final text = _recordingFormatLabel(state);
+    final shoot = state.lensSetMode == 'set'
+        ? 'VLOG ${state.lensSetLenses.where((lens) => lens.selected).length}'
+        : 'SINGLE';
+    return Container(
+      key: UiKeys.formatPill,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.35),
+        border: Border.all(color: UiTokens.accent),
+      ),
+      child: Text(
+        _sensorPreview ? 'SENSOR · $text · $shoot' : '$text · $shoot',
+        style: const TextStyle(
+          color: UiTokens.accent,
+          fontSize: 10,
+          fontWeight: FontWeight.w700,
+          fontFeatures: UiTokens.tabular,
+        ),
+      ),
+    );
+  }
+
+  /// Compact recording format shared by the bottom pill and the take cue.
+  String _recordingFormatLabel(CameraState state) {
     final matches = state.recordingModes.where(
       (candidate) => candidate.id == state.recordingMode,
     );
@@ -1197,27 +1391,117 @@ class _CaptureScreenState extends State<CaptureScreen>
       '720' => '720p',
       final other => other,
     };
-    final text = mode == null
+    return mode == null
         ? '${state.previewWidth}×${state.previewHeight} · ${state.frameRate}p'
         : '${sizeLabel ?? mode.resolution} · ${mode.fps.toInt()}p';
-    return Container(
-      key: UiKeys.formatPill,
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.35),
-        border: Border.all(color: UiTokens.accent),
-      ),
-      child: Text(
-        _sensorPreview ? 'SENSOR · $text' : text,
-        style: const TextStyle(
-          color: UiTokens.accent,
-          fontSize: 10,
-          fontWeight: FontWeight.w700,
-          fontFeatures: UiTokens.tabular,
+  }
+
+  Widget _takeCueCard(_TakeCue cue) {
+    final accent = switch (cue.kind) {
+      _TakeCueKind.recording => UiTokens.danger,
+      _TakeCueKind.saving => UiTokens.accent,
+      _TakeCueKind.saved => UiTokens.success,
+    };
+    final title = switch (cue.kind) {
+      _TakeCueKind.recording => 'REC',
+      _TakeCueKind.saving => 'Saving clip',
+      _TakeCueKind.saved => 'Saved',
+    };
+    final detail = cue.kind == _TakeCueKind.recording
+        ? cue.format
+        : [
+            formatDuration(cue.seconds),
+            if (cue.format.isNotEmpty) cue.format,
+          ].join(' · ');
+    final semantics = switch (cue.kind) {
+      _TakeCueKind.recording => 'Recording started',
+      _TakeCueKind.saving => 'Saving clip',
+      _TakeCueKind.saved => 'Clip saved · $detail',
+    };
+    return Semantics(
+      key: UiKeys.takeCue,
+      liveRegion: true,
+      label: semantics,
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 280),
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 13),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.74),
+          borderRadius: BorderRadius.circular(2),
+          border: Border.all(color: accent.withValues(alpha: 0.85)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                switch (cue.kind) {
+                  _TakeCueKind.recording => Container(
+                    width: 9,
+                    height: 9,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: UiTokens.danger,
+                    ),
+                  ),
+                  _TakeCueKind.saving => SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: accent,
+                    ),
+                  ),
+                  _TakeCueKind.saved => Icon(
+                    Icons.check_circle_outline,
+                    size: 17,
+                    color: accent,
+                  ),
+                },
+                const SizedBox(width: 8),
+                Text(
+                  title,
+                  style: TextStyle(
+                    color: accent,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.6,
+                  ),
+                ),
+              ],
+            ),
+            if (detail.isNotEmpty) ...[
+              const SizedBox(height: 3),
+              Text(
+                detail,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: UiTokens.text,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: UiTokens.tabular,
+                ),
+              ),
+            ],
+            if (cue.fileName != null) ...[
+              const SizedBox(height: 2),
+              Text(
+                cue.fileName!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: UiTokens.muted,
+                  fontSize: 9,
+                  fontFeatures: UiTokens.tabular,
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );
   }
+
 
   Widget _mcLabel(String text) {
     return Text(
@@ -1653,6 +1937,27 @@ class _CaptureScreenState extends State<CaptureScreen>
             ),
             if (_showGuides)
               IgnorePointer(child: CustomPaint(painter: GuidesPainter())),
+            // Silent take feedback, centred on the frame. An overlay instead
+            // of a sound keeps the cue out of the recorded mic and independent
+            // of the ringer/silent mode.
+            Positioned.fill(
+              child: IgnorePointer(
+                child: Center(
+                  child: ValueListenableBuilder<_TakeCue?>(
+                    valueListenable: _takeCue,
+                    builder: (context, cue, _) => AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 160),
+                      child: cue == null
+                          ? const SizedBox.shrink()
+                          : KeyedSubtree(
+                              key: ValueKey(cue.kind),
+                              child: _takeCueCard(cue),
+                            ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
             if (!_sheetOpen)
               Positioned(
                 left: 6,
@@ -1668,11 +1973,14 @@ class _CaptureScreenState extends State<CaptureScreen>
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.topLeft,
-                  child: _mcExposureColumn(
-                    state,
-                    compact:
-                        MediaQuery.sizeOf(context).width < 720 ||
-                        MediaQuery.sizeOf(context).height < 560,
+                  child: ValueListenableBuilder<CameraTelemetry?>(
+                    valueListenable: _telemetry,
+                    builder: (context, _, _) => _mcExposureColumn(
+                      state,
+                      compact:
+                          MediaQuery.sizeOf(context).width < 720 ||
+                          MediaQuery.sizeOf(context).height < 560,
+                    ),
                   ),
                 ),
               ),
@@ -1693,6 +2001,22 @@ class _CaptureScreenState extends State<CaptureScreen>
                           MediaQuery.sizeOf(context).height < 560,
                     ),
                   ),
+                ),
+              ),
+            if (_showVlogProfiles)
+              Positioned(
+                top: 6,
+                right: 104,
+                width: math.max(
+                  200.0,
+                  math.min(300.0, size.width - 116),
+                ),
+                child: _vlogProfilesCard(
+                  state,
+                  compact:
+                      MediaQuery.sizeOf(context).width < 720 ||
+                      MediaQuery.sizeOf(context).height < 560,
+                  maxHeight: size.height - 12,
                 ),
               ),
             if (!_sheetOpen && (_showHistogram || _showWaveform))
@@ -1848,6 +2172,23 @@ class _StateListener implements SlateCamFlutterApi {
 
   @override
   Future<void> onAudio(AudioTelemetry audio) async => _onAudio(audio);
+}
+
+/// A single centre-frame recording confirmation.
+enum _TakeCueKind { recording, saving, saved }
+
+class _TakeCue {
+  const _TakeCue(
+    this.kind, {
+    this.seconds = 0,
+    this.format = '',
+    this.fileName,
+  });
+
+  final _TakeCueKind kind;
+  final int seconds;
+  final String format;
+  final String? fileName;
 }
 
 /// Forces a rebuild even when telemetry mutates the same [CameraState]

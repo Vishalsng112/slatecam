@@ -202,6 +202,7 @@ class CameraController(private val context: Context) {
     private var aeCompensationStepEv = 0f
     private var aeCompensationAccumulator = 0f
     private var lastPCompensationMs = 0L
+    private var exposureEmitPending = false
 
     private var lastFocusLogMs = 0L
     private var lastWbLog: String? = null
@@ -1771,6 +1772,24 @@ class CameraController(private val context: Context) {
         }
     }
 
+    /**
+     * Coalesces HAL exposure updates into one state publish per window.
+     *
+     * AE convergence changes ISO and shutter on many consecutive results; the
+     * readout needs the latest value, not every intermediate step.
+     */
+    private fun scheduleExposureEmit() {
+        if (exposureEmitPending) return
+        exposureEmitPending = true
+        handler.postDelayed(
+            {
+                exposureEmitPending = false
+                emit()
+            },
+            EXPOSURE_EMIT_MS,
+        )
+    }
+
     private fun emit() {
         val state = CameraUiState(
             isOpen = open,
@@ -1909,18 +1928,31 @@ class CameraController(private val context: Context) {
             // chose. A HAL request slower than the 1/50 s floor is taken over at
             // the cap so ghosting cannot enter the recording.
             if (autoExposure) {
+                var exposureChanged = false
                 result.get(CaptureResult.SENSOR_EXPOSURE_TIME)?.let {
                     if (it > shutterMaxNs + 1_000_000L) {
                         autoExposure = false
                         shutterNs = snapShutter(shutterMaxNs)
                         applyAndEmit()
                     } else {
-                        shutterNs = it.coerceIn(shutterMinNs, shutterMaxNs)
+                        val next = it.coerceIn(shutterMinNs, shutterMaxNs)
+                        if (next != shutterNs) {
+                            shutterNs = next
+                            exposureChanged = true
+                        }
                     }
                 }
                 result.get(CaptureResult.SENSOR_SENSITIVITY)?.let {
-                    iso = it.coerceIn(isoMin, isoMax)
+                    val next = it.coerceIn(isoMin, isoMax)
+                    if (next != iso) {
+                        iso = next
+                        exposureChanged = true
+                    }
                 }
+                // The HAL owns exposure in AE/P, so the readouts only move when
+                // its result is published. Coalesce to one snapshot per window:
+                // converge emits every frame otherwise.
+                if (exposureChanged) scheduleExposureEmit()
             }
             evaluateTorchAuto(SystemClock.elapsedRealtime())
 
@@ -2157,6 +2189,9 @@ class CameraController(private val context: Context) {
         private const val METERING_SPEED = 0.35f
         private const val ZOOM_TICK_MS = 33L
         private const val FOCUS_RAMP_MS = 33L
+
+        /** Maximum rate for publishing HAL-selected ISO/shutter readouts. */
+        private const val EXPOSURE_EMIT_MS = 100L
 
         /** Enough results for AE/AWB to settle before a lens match reads them. */
         private const val LENS_SAMPLE_FRAMES = 8

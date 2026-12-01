@@ -136,15 +136,15 @@ Every source file, its module and its top-level declarations. Generated from the
 |---|---|
 | `main.dart` | `SlateCamApp` |
 | `slatecam.g.dart` | `LensOption`, `RecordingMode`, `ShootProfile`, `LensSetLens`, `ProfileSettings`, `PictureProfileInfo`, `MediaClip`, `MediaStorageInfo` … |
-| `capture_screen.dart` | `CaptureScreen`, `_CaptureScreenState`, `_StateListener`, `_CameraStateNotifier`, `_RecordButton` |
+| `capture_screen.dart` | `CaptureScreen`, `_CaptureScreenState`, `_StateListener`, `_TakeCue`, `_CameraStateNotifier`, `_RecordButton` |
 | `control_deck.dart` | `ControlDeck`, `_ControlDeckState`, `_ProfileNameDialog`, `_ProfileNameDialogState`, `_AudioMeter`, `_AudioMeterState`, `_MeterBar` |
 | `painters.dart` | `HistogramPainter`, `WaveformPainter`, `GuidesPainter` |
 | `playback_screen.dart` | `PlaybackScreen`, `_PlaybackScreenState`, `_ClipTile` |
-| `shoot_mode_screen.dart` | `ShootModeScreen` |
+| `shoot_profiles.dart` | `ShootModeChips`, `ShootLensRow`, `_ShootLensCircle`, `ShootProfileChips`, `ShootProfilesPanel` |
 | `ui_keys.dart` | `UiKeys` |
 | `ui_tokens.dart` | `UiTokens` |
 | `widgets.dart` | `GlassSurface`, `GlassPill`, `GlassIconButton`, `DeckCard`, `ShootLensCircle`, `SwipeUpDetector`, `_SwipeUpDetectorState`, `LabeledSlider` … |
-| `zoom_plugin.dart` | `ZoomPlugin`, `_ZoomTrack`, `_ZoomTrackState`, `ZoomStopRail`, `_ZoomStopRailState`, `_ZoomStopCircle` |
+| `zoom_plugin.dart` | `ZoomPlugin`, `_ZoomTrack`, `_ZoomTrackState`, `ZoomStopRail`, `_ZoomStopRailState`, `_ZoomReadout`, `_ZoomStopCircle` |
 
 ## `other`
 
