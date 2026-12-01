@@ -130,9 +130,7 @@ class RecordingModeCatalogTest {
 
         assertTrue(hd60.enabled)
         assertTrue(twoPointSevenK30.enabled)
-        // Dynamic sizes only list rates their own stream map supports.
         assertTrue(modes.none { it.id == "2688x1512@60/8-sdr-hevc" })
-        // 10-bit stays on the probe-verified cinema rates.
         assertTrue(modes.none { it.fps == 60 && it.bitDepth.bits == 10 })
     }
 
@@ -152,7 +150,6 @@ class RecordingModeCatalogTest {
         val hd200 = modes.first { it.id == "1920x1080@200/8-sdr-hevc" }
         assertTrue(hd100.enabled)
         assertTrue(hd200.enabled)
-        // High-speed stays 8-bit; it is not a 10-bit cinema rate.
         assertTrue(modes.none { it.fps >= 100 && it.bitDepth.bits == 10 })
     }
 
@@ -175,7 +172,6 @@ class RecordingModeCatalogTest {
         assertEquals(RecordingBitDepth.TEN, hevc10Sdr.bitDepth)
         assertEquals(VideoTransfer.SDR, hevc10Sdr.transfer)
         assertEquals(VideoTransfer.HLG, hevc10Hlg.transfer)
-        // Ten-bit is HEVC only.
         assertTrue(modes.none { it.bitDepth.bits == 10 && it.codec == VideoCodec.AVC })
     }
 

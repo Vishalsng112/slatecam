@@ -201,35 +201,18 @@ class FlutterError (
   val details: Any? = null
 ) : RuntimeException()
 
-/**
- * One selectable lens, derived from the probe report rather than a model list.
- *
- * Generated class from Pigeon that represents data sent in messages.
- */
+/** Generated class from Pigeon that represents data sent in messages. */
 data class LensOption (
-  /**
-   * Camera2 ID; may be absent from cameraIdList on vendor-hidden lenses.
-   * For a logical stop this is the logical multi-camera ID.
-   */
   val id: String,
-  /** Short UI label, e.g. `0.6x - 16mm`, `1x - 25mm`, `MACRO`. */
   val label: String,
-  /** default | ultrawide | tele | macro */
   val role: String,
   val facing: String,
-  /** Zoom relative to the assessed default lens; < 1 is wider, > 1 narrower. */
   val zoomRatio: Double,
-  /** 35 mm-equivalent focal length; 0 when unknown. */
   val focalLength35mm: Double,
-  /** True when this lens was opened successfully by the prober. */
   val openable: Boolean,
-  /** True when the ID appears in CameraManager.cameraIdList. */
   val exposed: Boolean,
-  /** True when this option is a zoom stop on a logical multi-camera. */
   val logical: Boolean,
-  /** Target CONTROL_ZOOM_RATIO for a logical stop; 0 for a physical lens. */
   val stopRatio: Double,
-  /** Physical sensor behind the option; empty when unknown. */
   val physicalCameraId: String
 )
  {
@@ -295,35 +278,22 @@ data class LensOption (
   }
 }
 
-/**
- * One recording mode offered by the selected camera.
- *
- * Generated class from Pigeon that represents data sent in messages.
- */
+/** Generated class from Pigeon that represents data sent in messages. */
 data class RecordingMode (
   val id: String,
   val label: String,
-  /** Resolution family from the native catalog (4K, 1440, 1080, 720). */
   val resolution: String,
-  /** Aspect family label (16:9, 4:3); exact size is in width/height. */
   val aspect: String,
   val width: Long,
   val height: Long,
   val fps: Long,
-  /** Operator-facing rate label: 24, 23.976, 29.97, 59.94. */
   val fpsLabel: String,
-  /** True for the 1000/1001 NTSC family. */
   val ntsc: Boolean,
-  /** Encoder bitrate in bits per second. */
   val bitrate: Long,
-  /** 8 or 10. */
   val bitDepth: Long,
-  /** hevc (H.265) or avc (H.264). */
   val codec: String,
-  /** sdr or hlg. Ten-bit SDR is HEVC Main10 with BT.709 metadata. */
   val transfer: String,
   val enabled: Boolean,
-  /** Why the mode is disabled; empty when enabled. */
   val reason: String
 )
  {
@@ -401,11 +371,7 @@ data class RecordingMode (
   }
 }
 
-/**
- * A named stored lens selection and its profile.
- *
- * Generated class from Pigeon that represents data sent in messages.
- */
+/** Generated class from Pigeon that represents data sent in messages. */
 data class ShootProfile (
   val id: String,
   val name: String,
@@ -450,11 +416,7 @@ data class ShootProfile (
   }
 }
 
-/**
- * A lens the user can include in the lens set.
- *
- * Generated class from Pigeon that represents data sent in messages.
- */
+/** Generated class from Pigeon that represents data sent in messages. */
 data class LensSetLens (
   val id: String,
   val label: String,
@@ -507,37 +469,20 @@ data class LensSetLens (
   }
 }
 
-/**
- * Editable settings for a user picture profile.
- *
- * Generated class from Pigeon that represents data sent in messages.
- */
+/** Generated class from Pigeon that represents data sent in messages. */
 data class ProfileSettings (
-  /** -15..+15 linear pedestal. */
   val blackLevel: Long,
-  /** standard | movie | still | cine1..cine4 | itu709 | itu709_800 | scinetone */
   val gamma: String,
-  /** wide | middle | narrow */
   val blackGammaRange: String,
-  /** -7..+7 */
   val blackGammaLevel: Long,
-  /** auto | manual */
   val kneeMode: String,
-  /** 90..100 */
   val kneeAutoMaxPoint: Long,
-  /** high | mid | low */
   val kneeAutoSensitivity: String,
-  /** 75..105 */
   val kneePoint: Long,
-  /** -5..+5 */
   val kneeSlope: Long,
-  /** movie | still | cinema | pro | itu709_matrix | mono | bt2020 | bt709 */
   val colorMode: String,
-  /** -32..+32 */
   val saturation: Long,
-  /** -7..+7 */
   val colorPhase: Long,
-  /** -7..+7 per hue axis. */
   val colorDepthR: Long,
   val colorDepthG: Long,
   val colorDepthB: Long,
@@ -629,12 +574,7 @@ data class ProfileSettings (
   }
 }
 
-/**
- * One selectable picture profile. Built-ins are read-only; user profiles can
- * be renamed, edited and deleted.
- *
- * Generated class from Pigeon that represents data sent in messages.
- */
+/** Generated class from Pigeon that represents data sent in messages. */
 data class PictureProfileInfo (
   val id: String,
   val name: String,
@@ -679,11 +619,7 @@ data class PictureProfileInfo (
   }
 }
 
-/**
- * A recorded clip in the SlateCam media library.
- *
- * Generated class from Pigeon that represents data sent in messages.
- */
+/** Generated class from Pigeon that represents data sent in messages. */
 data class MediaClip (
   val id: String,
   val name: String,
@@ -789,18 +725,11 @@ data class MediaStorageInfo (
   }
 }
 
-/**
- * One selectable audio input.
- *
- * Generated class from Pigeon that represents data sent in messages.
- */
+/** Generated class from Pigeon that represents data sent in messages. */
 data class AudioInputOption (
-  /** Persisted identity; `default` means the system route. */
   val key: String,
   val name: String,
-  /** Built-in mic / USB audio / wired headset / ... */
   val type: String,
-  /** e.g. `48 kHz · 2 ch` */
   val detail: String
 )
  {
@@ -845,18 +774,13 @@ data class AudioInputOption (
   }
 }
 
-/**
- * One audio meter snapshot in dBFS.
- *
- * Generated class from Pigeon that represents data sent in messages.
- */
+/** Generated class from Pigeon that represents data sent in messages. */
 data class AudioTelemetry (
   val peakDbL: Double,
   val peakDbR: Double,
   val rmsDbL: Double,
   val rmsDbR: Double,
   val clipped: Boolean,
-  /** True while the monitor or recorder is actually capturing. */
   val active: Boolean
 )
  {
@@ -907,16 +831,11 @@ data class AudioTelemetry (
   }
 }
 
-/**
- * Immutable camera snapshot. Kotlin owns this state; Dart only renders it.
- *
- * Generated class from Pigeon that represents data sent in messages.
- */
+/** Generated class from Pigeon that represents data sent in messages. */
 data class CameraState (
   val isOpen: Boolean,
   val error: String? = null,
   val cameraId: String,
-  /** LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID of the latest result. */
   val activePhysicalCameraId: String? = null,
   val cameraIds: List<String>,
   val cameraLabels: List<String>,
@@ -932,68 +851,40 @@ data class CameraState (
   val focusShiftSpeed: Double,
   val whiteBalanceMode: String,
   val whiteBalanceModes: List<String>,
-  /** Colour temperature for manual white balance, in kelvin (2000..10000). */
   val whiteBalanceKelvin: Long,
-  /** Green/magenta trim for manual white balance (-100..100). */
   val whiteBalanceTint: Long,
-  /** True when the sensor advertises AWB off, so manual WB can be offered. */
   val manualWhiteBalanceSupported: Boolean,
   val autoExposure: Boolean,
   val autoFocus: Boolean,
   val autoFocusSupported: Boolean,
-  /** Wire focus mode: off | auto | continuous_video | continuous_picture ... */
   val focusMode: String,
-  /** Focus modes reported by the active camera, excluding unsupported values. */
   val focusModes: List<String>,
-  /** Software focus subject-shift sensitivity, 0..1. */
-  val focusShiftSensitivity: Double,
-  /** Software focus transition speed, 0..1. */
-  val focusTransitionSpeed: Double,
+  val focusLocked: Boolean,
+  val focusLockAvailable: Boolean,
+  val aeLocked: Boolean,
+  val aeLockAvailable: Boolean,
   val previewWidth: Long,
   val previewHeight: Long,
-  /** Actual preview surface size; may be a downsampled viewfinder. */
   val previewOutputWidth: Long,
   val previewOutputHeight: Long,
-  /** full | 1080 | 720 */
   val previewQuality: String,
   val previewRotationDegrees: Long,
-  /** Clockwise MP4 orientation hint; 0 when portrait is encoded natively. */
   val recordingOrientationHint: Long,
-  /** Quarter turns the viewfinder applies for the current display. */
   val previewQuarterTurns: Long,
-  /** Current optical/digital zoom ratio applied to the active camera. */
   val zoomRatio: Double,
   val zoomMin: Double,
   val zoomMax: Double,
-  /** Lenses offered by the probe for this device, back lenses only. */
   val lenses: List<LensOption>,
-  /** Selected recording-mode id. */
   val recordingMode: String,
-  /** Modes available for the active camera. */
   val recordingModes: List<RecordingMode>,
-  /** vbr (system variable) or cbr (fixed target). */
   val bitrateMode: String,
-  /** Encoder target for the next take, in bits per second. */
   val bitrateTarget: Long,
-  /** Fixed CBR targets offered by the core, in bits per second. */
   val bitratePresets: List<Long>,
-  /**
-   * single | set — set uses the common mode of at least two selected lenses.
-   * single | set — set uses the common mode of at least two lenses.
-   */
   val lensSetMode: String,
-  /** Probe-visible, openable lenses with their shoot-set selection. */
   val lensSetLenses: List<LensSetLens>,
-  /** Named shoot profiles for this device. */
   val shootProfiles: List<ShootProfile>,
-  /** Currently active shoot profile id. */
   val activeShootProfile: String,
-  /**
-   * True while the camera session or the clip in flight really carries a
-   * ten-bit stream (HEVC Main10, SDR or HLG).
-   */
   val tenBit: Boolean,
-  /** Probe verdict for HLG at this camera, size and frame rate. */
   val hlgAvailable: Boolean,
   val hlgReason: String,
   val isRecording: Boolean,
@@ -1006,22 +897,14 @@ data class CameraState (
   val gyroSampleCount: Long,
   val profile: String,
   val pictureProfiles: List<PictureProfileInfo>,
-  /** Settings of the active profile; editable only for `custom`. */
   val profileSettings: ProfileSettings,
-  /** Selected creative LUT id, or empty for none. */
   val creativeLut: String,
-  /** LUTs available on this device, including `none`. */
   val creativeLuts: List<String>,
-  /** True while a document picker/import is running. */
   val lutImporting: Boolean,
-  /** Import error, or null. */
   val lutError: String? = null,
   val zebra: Boolean,
-  /** Zebra exposure threshold, 0.0-1.0 luma (0.7 = 70 IRE). */
   val zebraThreshold: Double,
-  /** True when the device has a rotation-vector or accelerometer sensor. */
   val levelSupported: Boolean,
-  /** True while the gravity level overlay is running. */
   val levelVisible: Boolean,
   val falseColor: Boolean,
   val peaking: Boolean,
@@ -1031,43 +914,25 @@ data class CameraState (
   val edgeModes: List<String>,
   val noiseReduction: String,
   val noiseReductionModes: List<String>,
-  /** off | fast | high_quality */
   val hotPixelMode: String,
   val hotPixelModes: List<String>,
-  /** off | fast | high_quality */
   val aberrationMode: String,
   val aberrationModes: List<String>,
-  /** off | fast | high_quality */
   val distortionMode: String,
   val distortionModes: List<String>,
   val antibanding: String,
   val antibandingModes: List<String>,
-  /** Lens-shading (vignette) correction for the active sensor. */
   val shadingCorrection: Boolean,
-  /** True when the active sensor offers FAST or HIGH_QUALITY shading. */
   val shadingSupported: Boolean,
-  /** Optical image stabilisation is available on this sensor. */
   val oisSupported: Boolean,
-  /** OIS preference; on by default where supported. */
   val oisEnabled: Boolean,
-  /** Electronic (video) stabilisation is available on this sensor. */
   val eisSupported: Boolean,
-  /** EIS preference; on by default where supported. */
   val eisEnabled: Boolean,
-  /** True when this camera advertises a flash unit usable as a torch. */
   val torchAvailable: Boolean,
-  /** True while the preview request is holding FLASH_MODE_TORCH. */
   val torchEnabled: Boolean,
-  /** User preference: off | on | auto. */
   val torchMode: String,
-  /** One of off | ois | eis | gyro. */
   val stabilizationMode: String,
-  /**
-   * Off plus every stabiliser the active lens can run. Gyro is reserved until
-   * a software engine is installed.
-   */
   val stabilizationModes: List<String>,
-  /** AE | P | S | M */
   val exposureMode: String,
   val exposureModes: List<String>,
   val deviceKey: String,
@@ -1077,27 +942,18 @@ data class CameraState (
   val deviceDatabaseVersion: Long,
   val deviceReportOptIn: Boolean,
   val deviceReportRunning: Boolean,
-  /** True when a local probe report exists for this device. */
   val deviceReportReady: Boolean,
-  /** Latest probe report time on disk, or null when the device was never probed. */
   val deviceReportAtMs: Long? = null,
-  /** True after the one-time first-run scan prompt was skipped. */
   val deviceReportPromptDismissed: Boolean,
   val deviceReportPath: String? = null,
   val deviceReportError: String? = null,
-  /** Selectable inputs, including a synthetic `default` entry. */
   val audioInputs: List<AudioInputOption>,
-  /** Persisted input key; `default` asks the platform for its route. */
   val audioInputKey: String,
-  /** Software input trim in dB, applied before metering and encoding. */
   val audioGainDb: Double,
-  /** True when the peak limiter is active for the next take. */
   val audioLimiter: Boolean,
   val audioPermissionGranted: Boolean,
-  /** True when the monitor or recorder currently owns a working input. */
   val audioAvailable: Boolean,
   val audioError: String? = null,
-  /** Platform source actually used: `unprocessed`, `camcorder` or `mic`. */
   val audioSource: String? = null,
   val audioSampleRate: Long,
   val audioChannels: Long,
@@ -1135,107 +991,109 @@ data class CameraState (
       val autoFocusSupported = pigeonVar_list[23] as Boolean
       val focusMode = pigeonVar_list[24] as String
       val focusModes = pigeonVar_list[25] as List<String>
-      val focusShiftSensitivity = pigeonVar_list[26] as Double
-      val focusTransitionSpeed = pigeonVar_list[27] as Double
-      val previewWidth = pigeonVar_list[28] as Long
-      val previewHeight = pigeonVar_list[29] as Long
-      val previewOutputWidth = pigeonVar_list[30] as Long
-      val previewOutputHeight = pigeonVar_list[31] as Long
-      val previewQuality = pigeonVar_list[32] as String
-      val previewRotationDegrees = pigeonVar_list[33] as Long
-      val recordingOrientationHint = pigeonVar_list[34] as Long
-      val previewQuarterTurns = pigeonVar_list[35] as Long
-      val zoomRatio = pigeonVar_list[36] as Double
-      val zoomMin = pigeonVar_list[37] as Double
-      val zoomMax = pigeonVar_list[38] as Double
-      val lenses = pigeonVar_list[39] as List<LensOption>
-      val recordingMode = pigeonVar_list[40] as String
-      val recordingModes = pigeonVar_list[41] as List<RecordingMode>
-      val bitrateMode = pigeonVar_list[42] as String
-      val bitrateTarget = pigeonVar_list[43] as Long
-      val bitratePresets = pigeonVar_list[44] as List<Long>
-      val lensSetMode = pigeonVar_list[45] as String
-      val lensSetLenses = pigeonVar_list[46] as List<LensSetLens>
-      val shootProfiles = pigeonVar_list[47] as List<ShootProfile>
-      val activeShootProfile = pigeonVar_list[48] as String
-      val tenBit = pigeonVar_list[49] as Boolean
-      val hlgAvailable = pigeonVar_list[50] as Boolean
-      val hlgReason = pigeonVar_list[51] as String
-      val isRecording = pigeonVar_list[52] as Boolean
-      val isRecordingPaused = pigeonVar_list[53] as Boolean
-      val recordingSeconds = pigeonVar_list[54] as Long
-      val clipPath = pigeonVar_list[55] as String?
-      val recordingError = pigeonVar_list[56] as String?
-      val shutterAngle = pigeonVar_list[57] as Double
-      val frameRate = pigeonVar_list[58] as Long
-      val gyroSampleCount = pigeonVar_list[59] as Long
-      val profile = pigeonVar_list[60] as String
-      val pictureProfiles = pigeonVar_list[61] as List<PictureProfileInfo>
-      val profileSettings = pigeonVar_list[62] as ProfileSettings
-      val creativeLut = pigeonVar_list[63] as String
-      val creativeLuts = pigeonVar_list[64] as List<String>
-      val lutImporting = pigeonVar_list[65] as Boolean
-      val lutError = pigeonVar_list[66] as String?
-      val zebra = pigeonVar_list[67] as Boolean
-      val zebraThreshold = pigeonVar_list[68] as Double
-      val levelSupported = pigeonVar_list[69] as Boolean
-      val levelVisible = pigeonVar_list[70] as Boolean
-      val falseColor = pigeonVar_list[71] as Boolean
-      val peaking = pigeonVar_list[72] as Boolean
-      val peakingSensitivity = pigeonVar_list[73] as Double
-      val peakingStrength = pigeonVar_list[74] as Double
-      val edgeMode = pigeonVar_list[75] as String
-      val edgeModes = pigeonVar_list[76] as List<String>
-      val noiseReduction = pigeonVar_list[77] as String
-      val noiseReductionModes = pigeonVar_list[78] as List<String>
-      val hotPixelMode = pigeonVar_list[79] as String
-      val hotPixelModes = pigeonVar_list[80] as List<String>
-      val aberrationMode = pigeonVar_list[81] as String
-      val aberrationModes = pigeonVar_list[82] as List<String>
-      val distortionMode = pigeonVar_list[83] as String
-      val distortionModes = pigeonVar_list[84] as List<String>
-      val antibanding = pigeonVar_list[85] as String
-      val antibandingModes = pigeonVar_list[86] as List<String>
-      val shadingCorrection = pigeonVar_list[87] as Boolean
-      val shadingSupported = pigeonVar_list[88] as Boolean
-      val oisSupported = pigeonVar_list[89] as Boolean
-      val oisEnabled = pigeonVar_list[90] as Boolean
-      val eisSupported = pigeonVar_list[91] as Boolean
-      val eisEnabled = pigeonVar_list[92] as Boolean
-      val torchAvailable = pigeonVar_list[93] as Boolean
-      val torchEnabled = pigeonVar_list[94] as Boolean
-      val torchMode = pigeonVar_list[95] as String
-      val stabilizationMode = pigeonVar_list[96] as String
-      val stabilizationModes = pigeonVar_list[97] as List<String>
-      val exposureMode = pigeonVar_list[98] as String
-      val exposureModes = pigeonVar_list[99] as List<String>
-      val deviceKey = pigeonVar_list[100] as String
-      val deviceQuirks = pigeonVar_list[101] as List<String>
-      val deviceCalibrationActive = pigeonVar_list[102] as Boolean
-      val deviceCalibrationSource = pigeonVar_list[103] as String?
-      val deviceDatabaseVersion = pigeonVar_list[104] as Long
-      val deviceReportOptIn = pigeonVar_list[105] as Boolean
-      val deviceReportRunning = pigeonVar_list[106] as Boolean
-      val deviceReportReady = pigeonVar_list[107] as Boolean
-      val deviceReportAtMs = pigeonVar_list[108] as Long?
-      val deviceReportPromptDismissed = pigeonVar_list[109] as Boolean
-      val deviceReportPath = pigeonVar_list[110] as String?
-      val deviceReportError = pigeonVar_list[111] as String?
-      val audioInputs = pigeonVar_list[112] as List<AudioInputOption>
-      val audioInputKey = pigeonVar_list[113] as String
-      val audioGainDb = pigeonVar_list[114] as Double
-      val audioLimiter = pigeonVar_list[115] as Boolean
-      val audioPermissionGranted = pigeonVar_list[116] as Boolean
-      val audioAvailable = pigeonVar_list[117] as Boolean
-      val audioError = pigeonVar_list[118] as String?
-      val audioSource = pigeonVar_list[119] as String?
-      val audioSampleRate = pigeonVar_list[120] as Long
-      val audioChannels = pigeonVar_list[121] as Long
-      val histogram = pigeonVar_list[122] as List<Long>
-      val waveform = pigeonVar_list[123] as List<Long>
-      val waveformColumns = pigeonVar_list[124] as Long
-      val waveformBins = pigeonVar_list[125] as Long
-      return CameraState(isOpen, error, cameraId, activePhysicalCameraId, cameraIds, cameraLabels, iso, isoMin, isoMax, shutterNs, shutterMinNs, shutterMaxNs, focusDiopters, focusMin, focusMax, focusShiftSpeed, whiteBalanceMode, whiteBalanceModes, whiteBalanceKelvin, whiteBalanceTint, manualWhiteBalanceSupported, autoExposure, autoFocus, autoFocusSupported, focusMode, focusModes, focusShiftSensitivity, focusTransitionSpeed, previewWidth, previewHeight, previewOutputWidth, previewOutputHeight, previewQuality, previewRotationDegrees, recordingOrientationHint, previewQuarterTurns, zoomRatio, zoomMin, zoomMax, lenses, recordingMode, recordingModes, bitrateMode, bitrateTarget, bitratePresets, lensSetMode, lensSetLenses, shootProfiles, activeShootProfile, tenBit, hlgAvailable, hlgReason, isRecording, isRecordingPaused, recordingSeconds, clipPath, recordingError, shutterAngle, frameRate, gyroSampleCount, profile, pictureProfiles, profileSettings, creativeLut, creativeLuts, lutImporting, lutError, zebra, zebraThreshold, levelSupported, levelVisible, falseColor, peaking, peakingSensitivity, peakingStrength, edgeMode, edgeModes, noiseReduction, noiseReductionModes, hotPixelMode, hotPixelModes, aberrationMode, aberrationModes, distortionMode, distortionModes, antibanding, antibandingModes, shadingCorrection, shadingSupported, oisSupported, oisEnabled, eisSupported, eisEnabled, torchAvailable, torchEnabled, torchMode, stabilizationMode, stabilizationModes, exposureMode, exposureModes, deviceKey, deviceQuirks, deviceCalibrationActive, deviceCalibrationSource, deviceDatabaseVersion, deviceReportOptIn, deviceReportRunning, deviceReportReady, deviceReportAtMs, deviceReportPromptDismissed, deviceReportPath, deviceReportError, audioInputs, audioInputKey, audioGainDb, audioLimiter, audioPermissionGranted, audioAvailable, audioError, audioSource, audioSampleRate, audioChannels, histogram, waveform, waveformColumns, waveformBins)
+      val focusLocked = pigeonVar_list[26] as Boolean
+      val focusLockAvailable = pigeonVar_list[27] as Boolean
+      val aeLocked = pigeonVar_list[28] as Boolean
+      val aeLockAvailable = pigeonVar_list[29] as Boolean
+      val previewWidth = pigeonVar_list[30] as Long
+      val previewHeight = pigeonVar_list[31] as Long
+      val previewOutputWidth = pigeonVar_list[32] as Long
+      val previewOutputHeight = pigeonVar_list[33] as Long
+      val previewQuality = pigeonVar_list[34] as String
+      val previewRotationDegrees = pigeonVar_list[35] as Long
+      val recordingOrientationHint = pigeonVar_list[36] as Long
+      val previewQuarterTurns = pigeonVar_list[37] as Long
+      val zoomRatio = pigeonVar_list[38] as Double
+      val zoomMin = pigeonVar_list[39] as Double
+      val zoomMax = pigeonVar_list[40] as Double
+      val lenses = pigeonVar_list[41] as List<LensOption>
+      val recordingMode = pigeonVar_list[42] as String
+      val recordingModes = pigeonVar_list[43] as List<RecordingMode>
+      val bitrateMode = pigeonVar_list[44] as String
+      val bitrateTarget = pigeonVar_list[45] as Long
+      val bitratePresets = pigeonVar_list[46] as List<Long>
+      val lensSetMode = pigeonVar_list[47] as String
+      val lensSetLenses = pigeonVar_list[48] as List<LensSetLens>
+      val shootProfiles = pigeonVar_list[49] as List<ShootProfile>
+      val activeShootProfile = pigeonVar_list[50] as String
+      val tenBit = pigeonVar_list[51] as Boolean
+      val hlgAvailable = pigeonVar_list[52] as Boolean
+      val hlgReason = pigeonVar_list[53] as String
+      val isRecording = pigeonVar_list[54] as Boolean
+      val isRecordingPaused = pigeonVar_list[55] as Boolean
+      val recordingSeconds = pigeonVar_list[56] as Long
+      val clipPath = pigeonVar_list[57] as String?
+      val recordingError = pigeonVar_list[58] as String?
+      val shutterAngle = pigeonVar_list[59] as Double
+      val frameRate = pigeonVar_list[60] as Long
+      val gyroSampleCount = pigeonVar_list[61] as Long
+      val profile = pigeonVar_list[62] as String
+      val pictureProfiles = pigeonVar_list[63] as List<PictureProfileInfo>
+      val profileSettings = pigeonVar_list[64] as ProfileSettings
+      val creativeLut = pigeonVar_list[65] as String
+      val creativeLuts = pigeonVar_list[66] as List<String>
+      val lutImporting = pigeonVar_list[67] as Boolean
+      val lutError = pigeonVar_list[68] as String?
+      val zebra = pigeonVar_list[69] as Boolean
+      val zebraThreshold = pigeonVar_list[70] as Double
+      val levelSupported = pigeonVar_list[71] as Boolean
+      val levelVisible = pigeonVar_list[72] as Boolean
+      val falseColor = pigeonVar_list[73] as Boolean
+      val peaking = pigeonVar_list[74] as Boolean
+      val peakingSensitivity = pigeonVar_list[75] as Double
+      val peakingStrength = pigeonVar_list[76] as Double
+      val edgeMode = pigeonVar_list[77] as String
+      val edgeModes = pigeonVar_list[78] as List<String>
+      val noiseReduction = pigeonVar_list[79] as String
+      val noiseReductionModes = pigeonVar_list[80] as List<String>
+      val hotPixelMode = pigeonVar_list[81] as String
+      val hotPixelModes = pigeonVar_list[82] as List<String>
+      val aberrationMode = pigeonVar_list[83] as String
+      val aberrationModes = pigeonVar_list[84] as List<String>
+      val distortionMode = pigeonVar_list[85] as String
+      val distortionModes = pigeonVar_list[86] as List<String>
+      val antibanding = pigeonVar_list[87] as String
+      val antibandingModes = pigeonVar_list[88] as List<String>
+      val shadingCorrection = pigeonVar_list[89] as Boolean
+      val shadingSupported = pigeonVar_list[90] as Boolean
+      val oisSupported = pigeonVar_list[91] as Boolean
+      val oisEnabled = pigeonVar_list[92] as Boolean
+      val eisSupported = pigeonVar_list[93] as Boolean
+      val eisEnabled = pigeonVar_list[94] as Boolean
+      val torchAvailable = pigeonVar_list[95] as Boolean
+      val torchEnabled = pigeonVar_list[96] as Boolean
+      val torchMode = pigeonVar_list[97] as String
+      val stabilizationMode = pigeonVar_list[98] as String
+      val stabilizationModes = pigeonVar_list[99] as List<String>
+      val exposureMode = pigeonVar_list[100] as String
+      val exposureModes = pigeonVar_list[101] as List<String>
+      val deviceKey = pigeonVar_list[102] as String
+      val deviceQuirks = pigeonVar_list[103] as List<String>
+      val deviceCalibrationActive = pigeonVar_list[104] as Boolean
+      val deviceCalibrationSource = pigeonVar_list[105] as String?
+      val deviceDatabaseVersion = pigeonVar_list[106] as Long
+      val deviceReportOptIn = pigeonVar_list[107] as Boolean
+      val deviceReportRunning = pigeonVar_list[108] as Boolean
+      val deviceReportReady = pigeonVar_list[109] as Boolean
+      val deviceReportAtMs = pigeonVar_list[110] as Long?
+      val deviceReportPromptDismissed = pigeonVar_list[111] as Boolean
+      val deviceReportPath = pigeonVar_list[112] as String?
+      val deviceReportError = pigeonVar_list[113] as String?
+      val audioInputs = pigeonVar_list[114] as List<AudioInputOption>
+      val audioInputKey = pigeonVar_list[115] as String
+      val audioGainDb = pigeonVar_list[116] as Double
+      val audioLimiter = pigeonVar_list[117] as Boolean
+      val audioPermissionGranted = pigeonVar_list[118] as Boolean
+      val audioAvailable = pigeonVar_list[119] as Boolean
+      val audioError = pigeonVar_list[120] as String?
+      val audioSource = pigeonVar_list[121] as String?
+      val audioSampleRate = pigeonVar_list[122] as Long
+      val audioChannels = pigeonVar_list[123] as Long
+      val histogram = pigeonVar_list[124] as List<Long>
+      val waveform = pigeonVar_list[125] as List<Long>
+      val waveformColumns = pigeonVar_list[126] as Long
+      val waveformBins = pigeonVar_list[127] as Long
+      return CameraState(isOpen, error, cameraId, activePhysicalCameraId, cameraIds, cameraLabels, iso, isoMin, isoMax, shutterNs, shutterMinNs, shutterMaxNs, focusDiopters, focusMin, focusMax, focusShiftSpeed, whiteBalanceMode, whiteBalanceModes, whiteBalanceKelvin, whiteBalanceTint, manualWhiteBalanceSupported, autoExposure, autoFocus, autoFocusSupported, focusMode, focusModes, focusLocked, focusLockAvailable, aeLocked, aeLockAvailable, previewWidth, previewHeight, previewOutputWidth, previewOutputHeight, previewQuality, previewRotationDegrees, recordingOrientationHint, previewQuarterTurns, zoomRatio, zoomMin, zoomMax, lenses, recordingMode, recordingModes, bitrateMode, bitrateTarget, bitratePresets, lensSetMode, lensSetLenses, shootProfiles, activeShootProfile, tenBit, hlgAvailable, hlgReason, isRecording, isRecordingPaused, recordingSeconds, clipPath, recordingError, shutterAngle, frameRate, gyroSampleCount, profile, pictureProfiles, profileSettings, creativeLut, creativeLuts, lutImporting, lutError, zebra, zebraThreshold, levelSupported, levelVisible, falseColor, peaking, peakingSensitivity, peakingStrength, edgeMode, edgeModes, noiseReduction, noiseReductionModes, hotPixelMode, hotPixelModes, aberrationMode, aberrationModes, distortionMode, distortionModes, antibanding, antibandingModes, shadingCorrection, shadingSupported, oisSupported, oisEnabled, eisSupported, eisEnabled, torchAvailable, torchEnabled, torchMode, stabilizationMode, stabilizationModes, exposureMode, exposureModes, deviceKey, deviceQuirks, deviceCalibrationActive, deviceCalibrationSource, deviceDatabaseVersion, deviceReportOptIn, deviceReportRunning, deviceReportReady, deviceReportAtMs, deviceReportPromptDismissed, deviceReportPath, deviceReportError, audioInputs, audioInputKey, audioGainDb, audioLimiter, audioPermissionGranted, audioAvailable, audioError, audioSource, audioSampleRate, audioChannels, histogram, waveform, waveformColumns, waveformBins)
     }
   }
   fun toList(): List<Any?> {
@@ -1266,8 +1124,10 @@ data class CameraState (
       autoFocusSupported,
       focusMode,
       focusModes,
-      focusShiftSensitivity,
-      focusTransitionSpeed,
+      focusLocked,
+      focusLockAvailable,
+      aeLocked,
+      aeLockAvailable,
       previewWidth,
       previewHeight,
       previewOutputWidth,
@@ -1376,7 +1236,7 @@ data class CameraState (
       return true
     }
     val other = other as CameraState
-    return SlateCamPigeonPigeonUtils.deepEquals(this.isOpen, other.isOpen) && SlateCamPigeonPigeonUtils.deepEquals(this.error, other.error) && SlateCamPigeonPigeonUtils.deepEquals(this.cameraId, other.cameraId) && SlateCamPigeonPigeonUtils.deepEquals(this.activePhysicalCameraId, other.activePhysicalCameraId) && SlateCamPigeonPigeonUtils.deepEquals(this.cameraIds, other.cameraIds) && SlateCamPigeonPigeonUtils.deepEquals(this.cameraLabels, other.cameraLabels) && SlateCamPigeonPigeonUtils.deepEquals(this.iso, other.iso) && SlateCamPigeonPigeonUtils.deepEquals(this.isoMin, other.isoMin) && SlateCamPigeonPigeonUtils.deepEquals(this.isoMax, other.isoMax) && SlateCamPigeonPigeonUtils.deepEquals(this.shutterNs, other.shutterNs) && SlateCamPigeonPigeonUtils.deepEquals(this.shutterMinNs, other.shutterMinNs) && SlateCamPigeonPigeonUtils.deepEquals(this.shutterMaxNs, other.shutterMaxNs) && SlateCamPigeonPigeonUtils.deepEquals(this.focusDiopters, other.focusDiopters) && SlateCamPigeonPigeonUtils.deepEquals(this.focusMin, other.focusMin) && SlateCamPigeonPigeonUtils.deepEquals(this.focusMax, other.focusMax) && SlateCamPigeonPigeonUtils.deepEquals(this.focusShiftSpeed, other.focusShiftSpeed) && SlateCamPigeonPigeonUtils.deepEquals(this.whiteBalanceMode, other.whiteBalanceMode) && SlateCamPigeonPigeonUtils.deepEquals(this.whiteBalanceModes, other.whiteBalanceModes) && SlateCamPigeonPigeonUtils.deepEquals(this.whiteBalanceKelvin, other.whiteBalanceKelvin) && SlateCamPigeonPigeonUtils.deepEquals(this.whiteBalanceTint, other.whiteBalanceTint) && SlateCamPigeonPigeonUtils.deepEquals(this.manualWhiteBalanceSupported, other.manualWhiteBalanceSupported) && SlateCamPigeonPigeonUtils.deepEquals(this.autoExposure, other.autoExposure) && SlateCamPigeonPigeonUtils.deepEquals(this.autoFocus, other.autoFocus) && SlateCamPigeonPigeonUtils.deepEquals(this.autoFocusSupported, other.autoFocusSupported) && SlateCamPigeonPigeonUtils.deepEquals(this.focusMode, other.focusMode) && SlateCamPigeonPigeonUtils.deepEquals(this.focusModes, other.focusModes) && SlateCamPigeonPigeonUtils.deepEquals(this.focusShiftSensitivity, other.focusShiftSensitivity) && SlateCamPigeonPigeonUtils.deepEquals(this.focusTransitionSpeed, other.focusTransitionSpeed) && SlateCamPigeonPigeonUtils.deepEquals(this.previewWidth, other.previewWidth) && SlateCamPigeonPigeonUtils.deepEquals(this.previewHeight, other.previewHeight) && SlateCamPigeonPigeonUtils.deepEquals(this.previewOutputWidth, other.previewOutputWidth) && SlateCamPigeonPigeonUtils.deepEquals(this.previewOutputHeight, other.previewOutputHeight) && SlateCamPigeonPigeonUtils.deepEquals(this.previewQuality, other.previewQuality) && SlateCamPigeonPigeonUtils.deepEquals(this.previewRotationDegrees, other.previewRotationDegrees) && SlateCamPigeonPigeonUtils.deepEquals(this.recordingOrientationHint, other.recordingOrientationHint) && SlateCamPigeonPigeonUtils.deepEquals(this.previewQuarterTurns, other.previewQuarterTurns) && SlateCamPigeonPigeonUtils.deepEquals(this.zoomRatio, other.zoomRatio) && SlateCamPigeonPigeonUtils.deepEquals(this.zoomMin, other.zoomMin) && SlateCamPigeonPigeonUtils.deepEquals(this.zoomMax, other.zoomMax) && SlateCamPigeonPigeonUtils.deepEquals(this.lenses, other.lenses) && SlateCamPigeonPigeonUtils.deepEquals(this.recordingMode, other.recordingMode) && SlateCamPigeonPigeonUtils.deepEquals(this.recordingModes, other.recordingModes) && SlateCamPigeonPigeonUtils.deepEquals(this.bitrateMode, other.bitrateMode) && SlateCamPigeonPigeonUtils.deepEquals(this.bitrateTarget, other.bitrateTarget) && SlateCamPigeonPigeonUtils.deepEquals(this.bitratePresets, other.bitratePresets) && SlateCamPigeonPigeonUtils.deepEquals(this.lensSetMode, other.lensSetMode) && SlateCamPigeonPigeonUtils.deepEquals(this.lensSetLenses, other.lensSetLenses) && SlateCamPigeonPigeonUtils.deepEquals(this.shootProfiles, other.shootProfiles) && SlateCamPigeonPigeonUtils.deepEquals(this.activeShootProfile, other.activeShootProfile) && SlateCamPigeonPigeonUtils.deepEquals(this.tenBit, other.tenBit) && SlateCamPigeonPigeonUtils.deepEquals(this.hlgAvailable, other.hlgAvailable) && SlateCamPigeonPigeonUtils.deepEquals(this.hlgReason, other.hlgReason) && SlateCamPigeonPigeonUtils.deepEquals(this.isRecording, other.isRecording) && SlateCamPigeonPigeonUtils.deepEquals(this.isRecordingPaused, other.isRecordingPaused) && SlateCamPigeonPigeonUtils.deepEquals(this.recordingSeconds, other.recordingSeconds) && SlateCamPigeonPigeonUtils.deepEquals(this.clipPath, other.clipPath) && SlateCamPigeonPigeonUtils.deepEquals(this.recordingError, other.recordingError) && SlateCamPigeonPigeonUtils.deepEquals(this.shutterAngle, other.shutterAngle) && SlateCamPigeonPigeonUtils.deepEquals(this.frameRate, other.frameRate) && SlateCamPigeonPigeonUtils.deepEquals(this.gyroSampleCount, other.gyroSampleCount) && SlateCamPigeonPigeonUtils.deepEquals(this.profile, other.profile) && SlateCamPigeonPigeonUtils.deepEquals(this.pictureProfiles, other.pictureProfiles) && SlateCamPigeonPigeonUtils.deepEquals(this.profileSettings, other.profileSettings) && SlateCamPigeonPigeonUtils.deepEquals(this.creativeLut, other.creativeLut) && SlateCamPigeonPigeonUtils.deepEquals(this.creativeLuts, other.creativeLuts) && SlateCamPigeonPigeonUtils.deepEquals(this.lutImporting, other.lutImporting) && SlateCamPigeonPigeonUtils.deepEquals(this.lutError, other.lutError) && SlateCamPigeonPigeonUtils.deepEquals(this.zebra, other.zebra) && SlateCamPigeonPigeonUtils.deepEquals(this.zebraThreshold, other.zebraThreshold) && SlateCamPigeonPigeonUtils.deepEquals(this.levelSupported, other.levelSupported) && SlateCamPigeonPigeonUtils.deepEquals(this.levelVisible, other.levelVisible) && SlateCamPigeonPigeonUtils.deepEquals(this.falseColor, other.falseColor) && SlateCamPigeonPigeonUtils.deepEquals(this.peaking, other.peaking) && SlateCamPigeonPigeonUtils.deepEquals(this.peakingSensitivity, other.peakingSensitivity) && SlateCamPigeonPigeonUtils.deepEquals(this.peakingStrength, other.peakingStrength) && SlateCamPigeonPigeonUtils.deepEquals(this.edgeMode, other.edgeMode) && SlateCamPigeonPigeonUtils.deepEquals(this.edgeModes, other.edgeModes) && SlateCamPigeonPigeonUtils.deepEquals(this.noiseReduction, other.noiseReduction) && SlateCamPigeonPigeonUtils.deepEquals(this.noiseReductionModes, other.noiseReductionModes) && SlateCamPigeonPigeonUtils.deepEquals(this.hotPixelMode, other.hotPixelMode) && SlateCamPigeonPigeonUtils.deepEquals(this.hotPixelModes, other.hotPixelModes) && SlateCamPigeonPigeonUtils.deepEquals(this.aberrationMode, other.aberrationMode) && SlateCamPigeonPigeonUtils.deepEquals(this.aberrationModes, other.aberrationModes) && SlateCamPigeonPigeonUtils.deepEquals(this.distortionMode, other.distortionMode) && SlateCamPigeonPigeonUtils.deepEquals(this.distortionModes, other.distortionModes) && SlateCamPigeonPigeonUtils.deepEquals(this.antibanding, other.antibanding) && SlateCamPigeonPigeonUtils.deepEquals(this.antibandingModes, other.antibandingModes) && SlateCamPigeonPigeonUtils.deepEquals(this.shadingCorrection, other.shadingCorrection) && SlateCamPigeonPigeonUtils.deepEquals(this.shadingSupported, other.shadingSupported) && SlateCamPigeonPigeonUtils.deepEquals(this.oisSupported, other.oisSupported) && SlateCamPigeonPigeonUtils.deepEquals(this.oisEnabled, other.oisEnabled) && SlateCamPigeonPigeonUtils.deepEquals(this.eisSupported, other.eisSupported) && SlateCamPigeonPigeonUtils.deepEquals(this.eisEnabled, other.eisEnabled) && SlateCamPigeonPigeonUtils.deepEquals(this.torchAvailable, other.torchAvailable) && SlateCamPigeonPigeonUtils.deepEquals(this.torchEnabled, other.torchEnabled) && SlateCamPigeonPigeonUtils.deepEquals(this.torchMode, other.torchMode) && SlateCamPigeonPigeonUtils.deepEquals(this.stabilizationMode, other.stabilizationMode) && SlateCamPigeonPigeonUtils.deepEquals(this.stabilizationModes, other.stabilizationModes) && SlateCamPigeonPigeonUtils.deepEquals(this.exposureMode, other.exposureMode) && SlateCamPigeonPigeonUtils.deepEquals(this.exposureModes, other.exposureModes) && SlateCamPigeonPigeonUtils.deepEquals(this.deviceKey, other.deviceKey) && SlateCamPigeonPigeonUtils.deepEquals(this.deviceQuirks, other.deviceQuirks) && SlateCamPigeonPigeonUtils.deepEquals(this.deviceCalibrationActive, other.deviceCalibrationActive) && SlateCamPigeonPigeonUtils.deepEquals(this.deviceCalibrationSource, other.deviceCalibrationSource) && SlateCamPigeonPigeonUtils.deepEquals(this.deviceDatabaseVersion, other.deviceDatabaseVersion) && SlateCamPigeonPigeonUtils.deepEquals(this.deviceReportOptIn, other.deviceReportOptIn) && SlateCamPigeonPigeonUtils.deepEquals(this.deviceReportRunning, other.deviceReportRunning) && SlateCamPigeonPigeonUtils.deepEquals(this.deviceReportReady, other.deviceReportReady) && SlateCamPigeonPigeonUtils.deepEquals(this.deviceReportAtMs, other.deviceReportAtMs) && SlateCamPigeonPigeonUtils.deepEquals(this.deviceReportPromptDismissed, other.deviceReportPromptDismissed) && SlateCamPigeonPigeonUtils.deepEquals(this.deviceReportPath, other.deviceReportPath) && SlateCamPigeonPigeonUtils.deepEquals(this.deviceReportError, other.deviceReportError) && SlateCamPigeonPigeonUtils.deepEquals(this.audioInputs, other.audioInputs) && SlateCamPigeonPigeonUtils.deepEquals(this.audioInputKey, other.audioInputKey) && SlateCamPigeonPigeonUtils.deepEquals(this.audioGainDb, other.audioGainDb) && SlateCamPigeonPigeonUtils.deepEquals(this.audioLimiter, other.audioLimiter) && SlateCamPigeonPigeonUtils.deepEquals(this.audioPermissionGranted, other.audioPermissionGranted) && SlateCamPigeonPigeonUtils.deepEquals(this.audioAvailable, other.audioAvailable) && SlateCamPigeonPigeonUtils.deepEquals(this.audioError, other.audioError) && SlateCamPigeonPigeonUtils.deepEquals(this.audioSource, other.audioSource) && SlateCamPigeonPigeonUtils.deepEquals(this.audioSampleRate, other.audioSampleRate) && SlateCamPigeonPigeonUtils.deepEquals(this.audioChannels, other.audioChannels) && SlateCamPigeonPigeonUtils.deepEquals(this.histogram, other.histogram) && SlateCamPigeonPigeonUtils.deepEquals(this.waveform, other.waveform) && SlateCamPigeonPigeonUtils.deepEquals(this.waveformColumns, other.waveformColumns) && SlateCamPigeonPigeonUtils.deepEquals(this.waveformBins, other.waveformBins)
+    return SlateCamPigeonPigeonUtils.deepEquals(this.isOpen, other.isOpen) && SlateCamPigeonPigeonUtils.deepEquals(this.error, other.error) && SlateCamPigeonPigeonUtils.deepEquals(this.cameraId, other.cameraId) && SlateCamPigeonPigeonUtils.deepEquals(this.activePhysicalCameraId, other.activePhysicalCameraId) && SlateCamPigeonPigeonUtils.deepEquals(this.cameraIds, other.cameraIds) && SlateCamPigeonPigeonUtils.deepEquals(this.cameraLabels, other.cameraLabels) && SlateCamPigeonPigeonUtils.deepEquals(this.iso, other.iso) && SlateCamPigeonPigeonUtils.deepEquals(this.isoMin, other.isoMin) && SlateCamPigeonPigeonUtils.deepEquals(this.isoMax, other.isoMax) && SlateCamPigeonPigeonUtils.deepEquals(this.shutterNs, other.shutterNs) && SlateCamPigeonPigeonUtils.deepEquals(this.shutterMinNs, other.shutterMinNs) && SlateCamPigeonPigeonUtils.deepEquals(this.shutterMaxNs, other.shutterMaxNs) && SlateCamPigeonPigeonUtils.deepEquals(this.focusDiopters, other.focusDiopters) && SlateCamPigeonPigeonUtils.deepEquals(this.focusMin, other.focusMin) && SlateCamPigeonPigeonUtils.deepEquals(this.focusMax, other.focusMax) && SlateCamPigeonPigeonUtils.deepEquals(this.focusShiftSpeed, other.focusShiftSpeed) && SlateCamPigeonPigeonUtils.deepEquals(this.whiteBalanceMode, other.whiteBalanceMode) && SlateCamPigeonPigeonUtils.deepEquals(this.whiteBalanceModes, other.whiteBalanceModes) && SlateCamPigeonPigeonUtils.deepEquals(this.whiteBalanceKelvin, other.whiteBalanceKelvin) && SlateCamPigeonPigeonUtils.deepEquals(this.whiteBalanceTint, other.whiteBalanceTint) && SlateCamPigeonPigeonUtils.deepEquals(this.manualWhiteBalanceSupported, other.manualWhiteBalanceSupported) && SlateCamPigeonPigeonUtils.deepEquals(this.autoExposure, other.autoExposure) && SlateCamPigeonPigeonUtils.deepEquals(this.autoFocus, other.autoFocus) && SlateCamPigeonPigeonUtils.deepEquals(this.autoFocusSupported, other.autoFocusSupported) && SlateCamPigeonPigeonUtils.deepEquals(this.focusMode, other.focusMode) && SlateCamPigeonPigeonUtils.deepEquals(this.focusModes, other.focusModes) && SlateCamPigeonPigeonUtils.deepEquals(this.focusLocked, other.focusLocked) && SlateCamPigeonPigeonUtils.deepEquals(this.focusLockAvailable, other.focusLockAvailable) && SlateCamPigeonPigeonUtils.deepEquals(this.aeLocked, other.aeLocked) && SlateCamPigeonPigeonUtils.deepEquals(this.aeLockAvailable, other.aeLockAvailable) && SlateCamPigeonPigeonUtils.deepEquals(this.previewWidth, other.previewWidth) && SlateCamPigeonPigeonUtils.deepEquals(this.previewHeight, other.previewHeight) && SlateCamPigeonPigeonUtils.deepEquals(this.previewOutputWidth, other.previewOutputWidth) && SlateCamPigeonPigeonUtils.deepEquals(this.previewOutputHeight, other.previewOutputHeight) && SlateCamPigeonPigeonUtils.deepEquals(this.previewQuality, other.previewQuality) && SlateCamPigeonPigeonUtils.deepEquals(this.previewRotationDegrees, other.previewRotationDegrees) && SlateCamPigeonPigeonUtils.deepEquals(this.recordingOrientationHint, other.recordingOrientationHint) && SlateCamPigeonPigeonUtils.deepEquals(this.previewQuarterTurns, other.previewQuarterTurns) && SlateCamPigeonPigeonUtils.deepEquals(this.zoomRatio, other.zoomRatio) && SlateCamPigeonPigeonUtils.deepEquals(this.zoomMin, other.zoomMin) && SlateCamPigeonPigeonUtils.deepEquals(this.zoomMax, other.zoomMax) && SlateCamPigeonPigeonUtils.deepEquals(this.lenses, other.lenses) && SlateCamPigeonPigeonUtils.deepEquals(this.recordingMode, other.recordingMode) && SlateCamPigeonPigeonUtils.deepEquals(this.recordingModes, other.recordingModes) && SlateCamPigeonPigeonUtils.deepEquals(this.bitrateMode, other.bitrateMode) && SlateCamPigeonPigeonUtils.deepEquals(this.bitrateTarget, other.bitrateTarget) && SlateCamPigeonPigeonUtils.deepEquals(this.bitratePresets, other.bitratePresets) && SlateCamPigeonPigeonUtils.deepEquals(this.lensSetMode, other.lensSetMode) && SlateCamPigeonPigeonUtils.deepEquals(this.lensSetLenses, other.lensSetLenses) && SlateCamPigeonPigeonUtils.deepEquals(this.shootProfiles, other.shootProfiles) && SlateCamPigeonPigeonUtils.deepEquals(this.activeShootProfile, other.activeShootProfile) && SlateCamPigeonPigeonUtils.deepEquals(this.tenBit, other.tenBit) && SlateCamPigeonPigeonUtils.deepEquals(this.hlgAvailable, other.hlgAvailable) && SlateCamPigeonPigeonUtils.deepEquals(this.hlgReason, other.hlgReason) && SlateCamPigeonPigeonUtils.deepEquals(this.isRecording, other.isRecording) && SlateCamPigeonPigeonUtils.deepEquals(this.isRecordingPaused, other.isRecordingPaused) && SlateCamPigeonPigeonUtils.deepEquals(this.recordingSeconds, other.recordingSeconds) && SlateCamPigeonPigeonUtils.deepEquals(this.clipPath, other.clipPath) && SlateCamPigeonPigeonUtils.deepEquals(this.recordingError, other.recordingError) && SlateCamPigeonPigeonUtils.deepEquals(this.shutterAngle, other.shutterAngle) && SlateCamPigeonPigeonUtils.deepEquals(this.frameRate, other.frameRate) && SlateCamPigeonPigeonUtils.deepEquals(this.gyroSampleCount, other.gyroSampleCount) && SlateCamPigeonPigeonUtils.deepEquals(this.profile, other.profile) && SlateCamPigeonPigeonUtils.deepEquals(this.pictureProfiles, other.pictureProfiles) && SlateCamPigeonPigeonUtils.deepEquals(this.profileSettings, other.profileSettings) && SlateCamPigeonPigeonUtils.deepEquals(this.creativeLut, other.creativeLut) && SlateCamPigeonPigeonUtils.deepEquals(this.creativeLuts, other.creativeLuts) && SlateCamPigeonPigeonUtils.deepEquals(this.lutImporting, other.lutImporting) && SlateCamPigeonPigeonUtils.deepEquals(this.lutError, other.lutError) && SlateCamPigeonPigeonUtils.deepEquals(this.zebra, other.zebra) && SlateCamPigeonPigeonUtils.deepEquals(this.zebraThreshold, other.zebraThreshold) && SlateCamPigeonPigeonUtils.deepEquals(this.levelSupported, other.levelSupported) && SlateCamPigeonPigeonUtils.deepEquals(this.levelVisible, other.levelVisible) && SlateCamPigeonPigeonUtils.deepEquals(this.falseColor, other.falseColor) && SlateCamPigeonPigeonUtils.deepEquals(this.peaking, other.peaking) && SlateCamPigeonPigeonUtils.deepEquals(this.peakingSensitivity, other.peakingSensitivity) && SlateCamPigeonPigeonUtils.deepEquals(this.peakingStrength, other.peakingStrength) && SlateCamPigeonPigeonUtils.deepEquals(this.edgeMode, other.edgeMode) && SlateCamPigeonPigeonUtils.deepEquals(this.edgeModes, other.edgeModes) && SlateCamPigeonPigeonUtils.deepEquals(this.noiseReduction, other.noiseReduction) && SlateCamPigeonPigeonUtils.deepEquals(this.noiseReductionModes, other.noiseReductionModes) && SlateCamPigeonPigeonUtils.deepEquals(this.hotPixelMode, other.hotPixelMode) && SlateCamPigeonPigeonUtils.deepEquals(this.hotPixelModes, other.hotPixelModes) && SlateCamPigeonPigeonUtils.deepEquals(this.aberrationMode, other.aberrationMode) && SlateCamPigeonPigeonUtils.deepEquals(this.aberrationModes, other.aberrationModes) && SlateCamPigeonPigeonUtils.deepEquals(this.distortionMode, other.distortionMode) && SlateCamPigeonPigeonUtils.deepEquals(this.distortionModes, other.distortionModes) && SlateCamPigeonPigeonUtils.deepEquals(this.antibanding, other.antibanding) && SlateCamPigeonPigeonUtils.deepEquals(this.antibandingModes, other.antibandingModes) && SlateCamPigeonPigeonUtils.deepEquals(this.shadingCorrection, other.shadingCorrection) && SlateCamPigeonPigeonUtils.deepEquals(this.shadingSupported, other.shadingSupported) && SlateCamPigeonPigeonUtils.deepEquals(this.oisSupported, other.oisSupported) && SlateCamPigeonPigeonUtils.deepEquals(this.oisEnabled, other.oisEnabled) && SlateCamPigeonPigeonUtils.deepEquals(this.eisSupported, other.eisSupported) && SlateCamPigeonPigeonUtils.deepEquals(this.eisEnabled, other.eisEnabled) && SlateCamPigeonPigeonUtils.deepEquals(this.torchAvailable, other.torchAvailable) && SlateCamPigeonPigeonUtils.deepEquals(this.torchEnabled, other.torchEnabled) && SlateCamPigeonPigeonUtils.deepEquals(this.torchMode, other.torchMode) && SlateCamPigeonPigeonUtils.deepEquals(this.stabilizationMode, other.stabilizationMode) && SlateCamPigeonPigeonUtils.deepEquals(this.stabilizationModes, other.stabilizationModes) && SlateCamPigeonPigeonUtils.deepEquals(this.exposureMode, other.exposureMode) && SlateCamPigeonPigeonUtils.deepEquals(this.exposureModes, other.exposureModes) && SlateCamPigeonPigeonUtils.deepEquals(this.deviceKey, other.deviceKey) && SlateCamPigeonPigeonUtils.deepEquals(this.deviceQuirks, other.deviceQuirks) && SlateCamPigeonPigeonUtils.deepEquals(this.deviceCalibrationActive, other.deviceCalibrationActive) && SlateCamPigeonPigeonUtils.deepEquals(this.deviceCalibrationSource, other.deviceCalibrationSource) && SlateCamPigeonPigeonUtils.deepEquals(this.deviceDatabaseVersion, other.deviceDatabaseVersion) && SlateCamPigeonPigeonUtils.deepEquals(this.deviceReportOptIn, other.deviceReportOptIn) && SlateCamPigeonPigeonUtils.deepEquals(this.deviceReportRunning, other.deviceReportRunning) && SlateCamPigeonPigeonUtils.deepEquals(this.deviceReportReady, other.deviceReportReady) && SlateCamPigeonPigeonUtils.deepEquals(this.deviceReportAtMs, other.deviceReportAtMs) && SlateCamPigeonPigeonUtils.deepEquals(this.deviceReportPromptDismissed, other.deviceReportPromptDismissed) && SlateCamPigeonPigeonUtils.deepEquals(this.deviceReportPath, other.deviceReportPath) && SlateCamPigeonPigeonUtils.deepEquals(this.deviceReportError, other.deviceReportError) && SlateCamPigeonPigeonUtils.deepEquals(this.audioInputs, other.audioInputs) && SlateCamPigeonPigeonUtils.deepEquals(this.audioInputKey, other.audioInputKey) && SlateCamPigeonPigeonUtils.deepEquals(this.audioGainDb, other.audioGainDb) && SlateCamPigeonPigeonUtils.deepEquals(this.audioLimiter, other.audioLimiter) && SlateCamPigeonPigeonUtils.deepEquals(this.audioPermissionGranted, other.audioPermissionGranted) && SlateCamPigeonPigeonUtils.deepEquals(this.audioAvailable, other.audioAvailable) && SlateCamPigeonPigeonUtils.deepEquals(this.audioError, other.audioError) && SlateCamPigeonPigeonUtils.deepEquals(this.audioSource, other.audioSource) && SlateCamPigeonPigeonUtils.deepEquals(this.audioSampleRate, other.audioSampleRate) && SlateCamPigeonPigeonUtils.deepEquals(this.audioChannels, other.audioChannels) && SlateCamPigeonPigeonUtils.deepEquals(this.histogram, other.histogram) && SlateCamPigeonPigeonUtils.deepEquals(this.waveform, other.waveform) && SlateCamPigeonPigeonUtils.deepEquals(this.waveformColumns, other.waveformColumns) && SlateCamPigeonPigeonUtils.deepEquals(this.waveformBins, other.waveformBins)
   }
 
   override fun hashCode(): Int {
@@ -1407,8 +1267,10 @@ data class CameraState (
     result = 31 * result + SlateCamPigeonPigeonUtils.deepHash(this.autoFocusSupported)
     result = 31 * result + SlateCamPigeonPigeonUtils.deepHash(this.focusMode)
     result = 31 * result + SlateCamPigeonPigeonUtils.deepHash(this.focusModes)
-    result = 31 * result + SlateCamPigeonPigeonUtils.deepHash(this.focusShiftSensitivity)
-    result = 31 * result + SlateCamPigeonPigeonUtils.deepHash(this.focusTransitionSpeed)
+    result = 31 * result + SlateCamPigeonPigeonUtils.deepHash(this.focusLocked)
+    result = 31 * result + SlateCamPigeonPigeonUtils.deepHash(this.focusLockAvailable)
+    result = 31 * result + SlateCamPigeonPigeonUtils.deepHash(this.aeLocked)
+    result = 31 * result + SlateCamPigeonPigeonUtils.deepHash(this.aeLockAvailable)
     result = 31 * result + SlateCamPigeonPigeonUtils.deepHash(this.previewWidth)
     result = 31 * result + SlateCamPigeonPigeonUtils.deepHash(this.previewHeight)
     result = 31 * result + SlateCamPigeonPigeonUtils.deepHash(this.previewOutputWidth)
@@ -1510,22 +1372,14 @@ data class CameraState (
     return result
   }
   override fun toString(): String {
-    return "CameraState(isOpen=$isOpen, error=$error, cameraId=$cameraId, activePhysicalCameraId=$activePhysicalCameraId, cameraIds=$cameraIds, cameraLabels=$cameraLabels, iso=$iso, isoMin=$isoMin, isoMax=$isoMax, shutterNs=$shutterNs, shutterMinNs=$shutterMinNs, shutterMaxNs=$shutterMaxNs, focusDiopters=$focusDiopters, focusMin=$focusMin, focusMax=$focusMax, focusShiftSpeed=$focusShiftSpeed, whiteBalanceMode=$whiteBalanceMode, whiteBalanceModes=$whiteBalanceModes, whiteBalanceKelvin=$whiteBalanceKelvin, whiteBalanceTint=$whiteBalanceTint, manualWhiteBalanceSupported=$manualWhiteBalanceSupported, autoExposure=$autoExposure, autoFocus=$autoFocus, autoFocusSupported=$autoFocusSupported, focusMode=$focusMode, focusModes=$focusModes, focusShiftSensitivity=$focusShiftSensitivity, focusTransitionSpeed=$focusTransitionSpeed, previewWidth=$previewWidth, previewHeight=$previewHeight, previewOutputWidth=$previewOutputWidth, previewOutputHeight=$previewOutputHeight, previewQuality=$previewQuality, previewRotationDegrees=$previewRotationDegrees, recordingOrientationHint=$recordingOrientationHint, previewQuarterTurns=$previewQuarterTurns, zoomRatio=$zoomRatio, zoomMin=$zoomMin, zoomMax=$zoomMax, lenses=$lenses, recordingMode=$recordingMode, recordingModes=$recordingModes, bitrateMode=$bitrateMode, bitrateTarget=$bitrateTarget, bitratePresets=$bitratePresets, lensSetMode=$lensSetMode, lensSetLenses=$lensSetLenses, shootProfiles=$shootProfiles, activeShootProfile=$activeShootProfile, tenBit=$tenBit, hlgAvailable=$hlgAvailable, hlgReason=$hlgReason, isRecording=$isRecording, isRecordingPaused=$isRecordingPaused, recordingSeconds=$recordingSeconds, clipPath=$clipPath, recordingError=$recordingError, shutterAngle=$shutterAngle, frameRate=$frameRate, gyroSampleCount=$gyroSampleCount, profile=$profile, pictureProfiles=$pictureProfiles, profileSettings=$profileSettings, creativeLut=$creativeLut, creativeLuts=$creativeLuts, lutImporting=$lutImporting, lutError=$lutError, zebra=$zebra, zebraThreshold=$zebraThreshold, levelSupported=$levelSupported, levelVisible=$levelVisible, falseColor=$falseColor, peaking=$peaking, peakingSensitivity=$peakingSensitivity, peakingStrength=$peakingStrength, edgeMode=$edgeMode, edgeModes=$edgeModes, noiseReduction=$noiseReduction, noiseReductionModes=$noiseReductionModes, hotPixelMode=$hotPixelMode, hotPixelModes=$hotPixelModes, aberrationMode=$aberrationMode, aberrationModes=$aberrationModes, distortionMode=$distortionMode, distortionModes=$distortionModes, antibanding=$antibanding, antibandingModes=$antibandingModes, shadingCorrection=$shadingCorrection, shadingSupported=$shadingSupported, oisSupported=$oisSupported, oisEnabled=$oisEnabled, eisSupported=$eisSupported, eisEnabled=$eisEnabled, torchAvailable=$torchAvailable, torchEnabled=$torchEnabled, torchMode=$torchMode, stabilizationMode=$stabilizationMode, stabilizationModes=$stabilizationModes, exposureMode=$exposureMode, exposureModes=$exposureModes, deviceKey=$deviceKey, deviceQuirks=$deviceQuirks, deviceCalibrationActive=$deviceCalibrationActive, deviceCalibrationSource=$deviceCalibrationSource, deviceDatabaseVersion=$deviceDatabaseVersion, deviceReportOptIn=$deviceReportOptIn, deviceReportRunning=$deviceReportRunning, deviceReportReady=$deviceReportReady, deviceReportAtMs=$deviceReportAtMs, deviceReportPromptDismissed=$deviceReportPromptDismissed, deviceReportPath=$deviceReportPath, deviceReportError=$deviceReportError, audioInputs=$audioInputs, audioInputKey=$audioInputKey, audioGainDb=$audioGainDb, audioLimiter=$audioLimiter, audioPermissionGranted=$audioPermissionGranted, audioAvailable=$audioAvailable, audioError=$audioError, audioSource=$audioSource, audioSampleRate=$audioSampleRate, audioChannels=$audioChannels, histogram=$histogram, waveform=$waveform, waveformColumns=$waveformColumns, waveformBins=$waveformBins)"
+    return "CameraState(isOpen=$isOpen, error=$error, cameraId=$cameraId, activePhysicalCameraId=$activePhysicalCameraId, cameraIds=$cameraIds, cameraLabels=$cameraLabels, iso=$iso, isoMin=$isoMin, isoMax=$isoMax, shutterNs=$shutterNs, shutterMinNs=$shutterMinNs, shutterMaxNs=$shutterMaxNs, focusDiopters=$focusDiopters, focusMin=$focusMin, focusMax=$focusMax, focusShiftSpeed=$focusShiftSpeed, whiteBalanceMode=$whiteBalanceMode, whiteBalanceModes=$whiteBalanceModes, whiteBalanceKelvin=$whiteBalanceKelvin, whiteBalanceTint=$whiteBalanceTint, manualWhiteBalanceSupported=$manualWhiteBalanceSupported, autoExposure=$autoExposure, autoFocus=$autoFocus, autoFocusSupported=$autoFocusSupported, focusMode=$focusMode, focusModes=$focusModes, focusLocked=$focusLocked, focusLockAvailable=$focusLockAvailable, aeLocked=$aeLocked, aeLockAvailable=$aeLockAvailable, previewWidth=$previewWidth, previewHeight=$previewHeight, previewOutputWidth=$previewOutputWidth, previewOutputHeight=$previewOutputHeight, previewQuality=$previewQuality, previewRotationDegrees=$previewRotationDegrees, recordingOrientationHint=$recordingOrientationHint, previewQuarterTurns=$previewQuarterTurns, zoomRatio=$zoomRatio, zoomMin=$zoomMin, zoomMax=$zoomMax, lenses=$lenses, recordingMode=$recordingMode, recordingModes=$recordingModes, bitrateMode=$bitrateMode, bitrateTarget=$bitrateTarget, bitratePresets=$bitratePresets, lensSetMode=$lensSetMode, lensSetLenses=$lensSetLenses, shootProfiles=$shootProfiles, activeShootProfile=$activeShootProfile, tenBit=$tenBit, hlgAvailable=$hlgAvailable, hlgReason=$hlgReason, isRecording=$isRecording, isRecordingPaused=$isRecordingPaused, recordingSeconds=$recordingSeconds, clipPath=$clipPath, recordingError=$recordingError, shutterAngle=$shutterAngle, frameRate=$frameRate, gyroSampleCount=$gyroSampleCount, profile=$profile, pictureProfiles=$pictureProfiles, profileSettings=$profileSettings, creativeLut=$creativeLut, creativeLuts=$creativeLuts, lutImporting=$lutImporting, lutError=$lutError, zebra=$zebra, zebraThreshold=$zebraThreshold, levelSupported=$levelSupported, levelVisible=$levelVisible, falseColor=$falseColor, peaking=$peaking, peakingSensitivity=$peakingSensitivity, peakingStrength=$peakingStrength, edgeMode=$edgeMode, edgeModes=$edgeModes, noiseReduction=$noiseReduction, noiseReductionModes=$noiseReductionModes, hotPixelMode=$hotPixelMode, hotPixelModes=$hotPixelModes, aberrationMode=$aberrationMode, aberrationModes=$aberrationModes, distortionMode=$distortionMode, distortionModes=$distortionModes, antibanding=$antibanding, antibandingModes=$antibandingModes, shadingCorrection=$shadingCorrection, shadingSupported=$shadingSupported, oisSupported=$oisSupported, oisEnabled=$oisEnabled, eisSupported=$eisSupported, eisEnabled=$eisEnabled, torchAvailable=$torchAvailable, torchEnabled=$torchEnabled, torchMode=$torchMode, stabilizationMode=$stabilizationMode, stabilizationModes=$stabilizationModes, exposureMode=$exposureMode, exposureModes=$exposureModes, deviceKey=$deviceKey, deviceQuirks=$deviceQuirks, deviceCalibrationActive=$deviceCalibrationActive, deviceCalibrationSource=$deviceCalibrationSource, deviceDatabaseVersion=$deviceDatabaseVersion, deviceReportOptIn=$deviceReportOptIn, deviceReportRunning=$deviceReportRunning, deviceReportReady=$deviceReportReady, deviceReportAtMs=$deviceReportAtMs, deviceReportPromptDismissed=$deviceReportPromptDismissed, deviceReportPath=$deviceReportPath, deviceReportError=$deviceReportError, audioInputs=$audioInputs, audioInputKey=$audioInputKey, audioGainDb=$audioGainDb, audioLimiter=$audioLimiter, audioPermissionGranted=$audioPermissionGranted, audioAvailable=$audioAvailable, audioError=$audioError, audioSource=$audioSource, audioSampleRate=$audioSampleRate, audioChannels=$audioChannels, histogram=$histogram, waveform=$waveform, waveformColumns=$waveformColumns, waveformBins=$waveformBins)"
   }
 }
 
-/**
- * High-frequency camera readouts. Pushed much more often than [CameraState];
- * keep it small so the preview presentation thread is not blocked.
- * Roll/pitch snapshot for the level overlay, pushed at ~30 Hz while visible.
- *
- * Generated class from Pigeon that represents data sent in messages.
- */
+/** Generated class from Pigeon that represents data sent in messages. */
 data class LevelTelemetry (
   val available: Boolean,
-  /** Roll around the screen normal, in degrees. 0 is level. */
   val rollDegrees: Double,
-  /** Pitch around the screen horizontal, in degrees. */
   val pitchDegrees: Double
 )
  {
@@ -1593,7 +1447,6 @@ data class CameraTelemetry (
   val tenBit: Boolean,
   val hlgAvailable: Boolean,
   val hlgReason: String,
-  /** Physical sensor behind a logical camera, when the HAL reports it. */
   val activePhysicalCameraId: String? = null,
   val histogram: List<Long>,
   val waveform: List<Long>,
@@ -1848,17 +1701,8 @@ private open class SlateCamPigeonPigeonCodec : StandardMessageCodec() {
 
 /** Generated interface from Pigeon that represents a handler of messages from Flutter. */
 interface SlateCamHostApi {
-  /**
-   * Creates the preview texture and opens the camera. Returns the Flutter
-   * texture id to render with `Texture(textureId:)`.
-   */
   fun openCamera(): Long
-  /** True when the app currently holds the camera runtime permission. */
   fun cameraPermissionGranted(): Boolean
-  /**
-   * Shows the system camera prompt when the permission is missing. The answer
-   * arrives through the app lifecycle, not as a return value.
-   */
   fun requestCameraPermissions()
   fun closeCamera()
   fun setIso(iso: Long)
@@ -1866,92 +1710,43 @@ interface SlateCamHostApi {
   fun setShutterAngle(degrees: Double)
   fun setFocusDiopters(diopters: Double)
   fun setWhiteBalanceMode(mode: String)
-  /** Sets the manual colour temperature and tint; switches to manual WB. */
   fun setManualWhiteBalance(kelvin: Long, tint: Long)
-  /** Selects AE, P (HAL AE + bias), S (fixed shutter, auto ISO) or M. */
   fun setExposureMode(mode: String)
-  /**
-   * Selects the torch preference: off | on | auto. No-op when the camera has
-   * no flash. Auto follows the live exposure and switches the LED on in low
-   * light with hysteresis.
-   */
   fun setTorchMode(mode: String)
-  /**
-   * Tells the bridge whether histogram/waveform data is visible, so the
-   * high-frequency telemetry does not carry the arrays when nobody draws them.
-   */
   fun setAnalysisOverlayVisible(visible: Boolean)
-  /** Runs the rotation sensor only while the level overlay is visible. */
   fun setLevelOverlayVisible(visible: Boolean)
-  /** Switches to another CameraManager camera ID. */
   fun setCameraId(id: String)
-  /**
-   * Selects a lens from the probe report. Hidden lenses are allowed when the
-   * probe marked them openable.
-   */
   fun selectLens(id: String)
-  /**
-   * Selects a logical-camera zoom stop atomically (switch if needed, then
-   * drive CONTROL_ZOOM_RATIO). Used by the 0.6x/1x/... lens chips.
-   */
   fun selectLensStop(id: String, ratio: Double)
-  /** Applies a zoom ratio to the active camera (optical or digital). */
   fun setZoom(ratio: Double)
-  /** Taps to focus at a viewfinder position (0..1 in the displayed frame). */
   fun setFocusPoint(x: Double, y: Double)
-  /** full | 1080 | 720. The recording stream stays at its mode size. */
   fun setPreviewQuality(quality: String)
-  /** Flips the activity between portrait and landscape. */
   fun toggleOrientation()
-  /** Switches recording mode: size, frame rate and bit depth. */
   fun selectRecordingMode(id: String)
-  /**
-   * vbr | cbr. CBR uses one of the fixed preset targets; persisted for the
-   * next take. Ignored while recording.
-   */
   fun setRecordingBitrate(mode: String, targetBps: Long)
-  /** Selects a single lens or a multi-lens set (at least two lenses). */
   fun setLensSetMode(mode: String)
-  /** Includes/excludes a lens from the persisted lens set. */
   fun setLensInSet(id: String, selected: Boolean)
-  /** Saves the current lens set as a named profile (updates a same-name profile). */
   fun saveShootProfile(name: String)
-  /** Applies a named shoot profile. */
   fun applyShootProfile(id: String)
-  /** Renames a shoot profile. */
   fun renameShootProfile(id: String, name: String)
-  /** Deletes a shoot profile. */
   fun deleteShootProfile(id: String)
   fun setFocusMode(mode: String)
-  fun setFocusShiftSensitivity(value: Double)
-  fun setFocusTransitionSpeed(value: Double)
+  fun setFocusLock(locked: Boolean)
+  fun setAeLock(locked: Boolean)
   fun startRecording()
-  /**
-   * Freezes the take without finalizing it. Video and audio stop advancing
-   * while preview keeps running.
-   */
   fun pauseRecording()
-  /** Continues the same take after [pauseRecording]. */
   fun resumeRecording()
   fun stopRecording()
   fun setProfile(profileId: String)
-  /** Rewrites the active user profile's settings. */
   fun setProfileSettings(settings: ProfileSettings)
-  /** Resets the active user profile to default values. */
   fun resetProfile()
-  /** Resets one parameter of the active user profile to its default. */
   fun resetProfileParameter(key: String)
-  /** Creates and selects a user profile; returns its id. */
   fun createPictureProfile(name: String): String
   fun renamePictureProfile(id: String, name: String)
-  /** Deletes a user profile. Built-ins cannot be deleted. */
   fun deletePictureProfile(id: String)
-  /** Selects a creative LUT, or `none` to disable it. */
   fun setCreativeLut(lutId: String)
   fun setZebra(enabled: Boolean)
-  /** Launches the system document picker for a `.cube` LUT. */
   fun importLut()
-  /** Zebra threshold as luma 0.0-1.0; clamped to 0.5-1.0. */
   fun setZebraThreshold(threshold: Double)
   fun setFalseColor(enabled: Boolean)
   fun setPeaking(enabled: Boolean, sensitivity: Double, strength: Double)
@@ -1961,51 +1756,24 @@ interface SlateCamHostApi {
   fun setAberrationMode(mode: String)
   fun setDistortionMode(mode: String)
   fun setAntibanding(mode: String)
-  /**
-   * Enables or disables lens-shading (vignette) correction for the active
-   * sensor. The choice is persisted per camera ID.
-   */
   fun setShadingCorrection(enabled: Boolean)
-  /** Selects one stabilisation mode: off | ois | eis | gyro. */
   fun setStabilizationMode(mode: String)
-  /**
-   * Opt-in for persisted/exported device report history. Off by default.
-   * Running the local probe does not require it; the newest report is always
-   * kept on device for capability gating.
-   */
   fun setDeviceReportOptIn(enabled: Boolean)
-  /**
-   * Runs the prober on a background thread, closing preview first. Allowed
-   * without opt-in; opt-in only controls archived report history.
-   */
   fun runDeviceReport()
-  /** Marks the one-time first-run scan prompt as skipped. */
   fun dismissDeviceReportPrompt()
-  /** Opens the system share sheet for the latest probe report. */
   fun shareDeviceReport(): Boolean
-  /** Reloads the bundled + user device database and reapplies calibration/quirks. */
   fun reloadDeviceDatabase()
   fun reloadLuts()
-  /** True when the app was launched to run a probe: preview must stay closed. */
   fun isProbeMode(): Boolean
-  /** Recorded clips under Movies/SlateCam, newest first. */
   fun listMediaClips(): List<MediaClip>
   fun mediaStorageInfo(): MediaStorageInfo
-  /** Cached JPEG thumbnail path, or null when the clip has no readable frame. */
   fun mediaClipThumbnail(id: String): String?
-  /** Deletes a SlateCam-owned clip (and its gyro sidecar). */
   fun deleteMediaClip(id: String): Boolean
-  /** Opens the system share sheet for a clip. */
   fun shareMediaClip(id: String): Boolean
-  /** Live audio inputs, with a synthetic `default` route first. */
   fun listAudioInputs(): List<AudioInputOption>
-  /** Persists the input choice and restarts the monitor. Ignored while recording. */
   fun setAudioInput(key: String)
-  /** Applies a software input trim; takes effect immediately, even mid-take. */
   fun setAudioGain(db: Double)
-  /** Enables or disables the peak limiter for the next take. */
   fun setAudioLimiter(enabled: Boolean)
-  /** Re-enumerates inputs (after plugging/unplugging a microphone). */
   fun refreshAudioInputs()
 
   companion object {
@@ -2552,13 +2320,13 @@ interface SlateCamHostApi {
         }
       }
       run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.slatecam.SlateCamHostApi.setFocusShiftSensitivity$separatedMessageChannelSuffix", codec)
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.slatecam.SlateCamHostApi.setFocusLock$separatedMessageChannelSuffix", codec)
         if (api != null) {
           channel.setMessageHandler { message, reply ->
             val args = message as List<Any?>
-            val valueArg = args[0] as Double
+            val lockedArg = args[0] as Boolean
             val wrapped: List<Any?> = try {
-              api.setFocusShiftSensitivity(valueArg)
+              api.setFocusLock(lockedArg)
               listOf(null)
             } catch (exception: Throwable) {
               SlateCamPigeonPigeonUtils.wrapError(exception)
@@ -2570,13 +2338,13 @@ interface SlateCamHostApi {
         }
       }
       run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.slatecam.SlateCamHostApi.setFocusTransitionSpeed$separatedMessageChannelSuffix", codec)
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.slatecam.SlateCamHostApi.setAeLock$separatedMessageChannelSuffix", codec)
         if (api != null) {
           channel.setMessageHandler { message, reply ->
             val args = message as List<Any?>
-            val valueArg = args[0] as Double
+            val lockedArg = args[0] as Boolean
             val wrapped: List<Any?> = try {
-              api.setFocusTransitionSpeed(valueArg)
+              api.setAeLock(lockedArg)
               listOf(null)
             } catch (exception: Throwable) {
               SlateCamPigeonPigeonUtils.wrapError(exception)
@@ -3335,7 +3103,6 @@ class SlateCamFlutterApi(private val binaryMessenger: BinaryMessenger, private v
       }
     }
   }
-  /** Fast-changing readouts; merges into the last [CameraState] on the Dart side. */
   suspend fun onTelemetry(telemetryArg: CameraTelemetry)
 {
     val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
@@ -3355,7 +3122,6 @@ class SlateCamFlutterApi(private val binaryMessenger: BinaryMessenger, private v
       }
     }
   }
-  /** Audio meter snapshot, pushed at ~10 Hz. */
   suspend fun onAudio(audioArg: AudioTelemetry)
 {
     val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
@@ -3375,7 +3141,6 @@ class SlateCamFlutterApi(private val binaryMessenger: BinaryMessenger, private v
       }
     }
   }
-  /** Level snapshot, pushed at ~30 Hz while the overlay is visible. */
   suspend fun onLevel(levelArg: LevelTelemetry)
 {
     val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""

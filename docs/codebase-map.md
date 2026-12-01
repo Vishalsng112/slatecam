@@ -131,7 +131,7 @@ The source of truth stays `pigeon/slatecam.dart`.
 - **Lens-shading (vignette) correction:** ADR 0009.
 - **Stabilisation and focus modes:** ADR 0010, unified stabilisation and gyro: ADR 0038.
 - **Manual exposure and shutter floor:** `ExposureLimits` (ADR 0011 is superseded by the manual-only interface).
-- **Software focus engine:** ADR 0012; SAF-C default: ADR 0043; continuous sweep: ADR 0044.
+- **Focus modes:** ADR 0031; software AF removed in ADR 0054 (CAF default).
 - **Viewfinder gestures and tap-to-focus:** ADR 0013.
 - **Viewfinder presentation and resolution control:** ADR 0022.
 - **Telemetry push and preview presentation:** ADR 0024.

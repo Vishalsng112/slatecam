@@ -16,7 +16,7 @@ Status answers "is this still the goal?" without reading the body.
 | [0009](../adr/0009-lens-shading.md) | Lens-shading (vignette) correction | `Accepted` | 2026-11-24 |
 | [0010](../adr/0010-stabilisation-focus.md) | Stabilisation and focus modes | `Accepted` | 2026-11-24 |
 | [0011](../adr/0011-metering.md) | Exposure metering patterns and response speed | `Superseded in part` | 2026-11-24 |
-| [0012](../adr/0012-software-focus.md) | Software focus engine and shooting scenarios | `Superseded in part` | 2026-11-24 |
+| [0012](../adr/0012-software-focus.md) | Software focus engine and shooting scenarios | `Superseded` | 2026-11-24 |
 | [0013](../adr/0013-viewfinder-gestures.md) | Viewfinder gestures and tap-to-focus | `Accepted` | 2026-11-24 |
 | [0014](../adr/0014-color-science.md) | Live colour-science trim | `Superseded` | 2026-11-24 |
 | [0015](../adr/0015-preview-resolution.md) | Independent viewfinder resolution | `Accepted` | 2026-11-24 |
@@ -46,8 +46,8 @@ Status answers "is this still the goal?" without reading the body.
 | [0040](../adr/0040-unified-lens-pipeline.md) | Unified lens pipeline and take-scoped orientation | `Accepted` | 2026-11-30 |
 | [0041](../adr/0041-mcpro-studio-layout.md) | mcpro24fps-inspired studio layout | `Accepted` | 2026-11-30 |
 | [0042](../adr/0042-continuous-manual-shutter.md) | Continuous manual shutter under a flicker-derived ghost floor | `Accepted` | 2026-12-01 |
-| [0043](../adr/0043-saf-default.md) | SAF default and a noise-tolerant focus search | `Accepted` | 2026-12-01 |
-| [0044](../adr/0044-smooth-saf-sweep.md) | Remove focus scenarios and sweep SAF continuously | `Accepted` | 2026-12-01 |
+| [0043](../adr/0043-saf-default.md) | SAF default and a noise-tolerant focus search | `Superseded in part` | 2026-12-01 |
+| [0044](../adr/0044-smooth-saf-sweep.md) | Remove focus scenarios and sweep SAF continuously | `Superseded in part` | 2026-12-01 |
 | [0045](../adr/0045-temporal-exposure-smoothing.md) | Temporal exposure smoothing | `Accepted` | 2026-12-01 |
 | [0046](../adr/0046-frame-rate-lineup.md) | Frame-rate lineup and gating | `Superseded in part` | 2026-12-01 |
 | [0047](../adr/0047-hal-tone-map-default.md) | HAL tone map and colour-correction mode stay at the default | `Accepted` | 2026-12-01 |
@@ -57,3 +57,5 @@ Status answers "is this still the goal?" without reading the body.
 | [0051](../adr/0051-encoder-bitrate-clamp.md) | One encoder selection for gating, clamping and recording | `Accepted` | 2026-12-01 |
 | [0052](../adr/0052-level-overlay.md) | Gravity level overlay | `Accepted` | 2026-12-01 |
 | [0053](../adr/0053-lut-import-and-atlas.md) | User LUT import and a tiled 2D atlas | `Accepted` | 2026-12-01 |
+| [0054](../adr/0054-remove-software-af.md) | Remove the software AF engine; CAF is the default | `Accepted` | 2026-12-01 |
+| [0055](../adr/0055-focus-and-ae-lock.md) | Operator focus and AE lock | `Accepted` | 2026-12-01 |

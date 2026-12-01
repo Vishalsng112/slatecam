@@ -1,14 +1,6 @@
 package io.github.vishalsng112.slatecam.core.profile
 
-/**
- * Per-device, per-camera normalisation applied before any shared look.
- *
- * Defaults to identity. Calibration data (a ColorChecker-derived 3×3 matrix plus
- * trims) fills it in Phase 7, so the same creative LUT behaves consistently
- * across different sensors without device-specific code.
- *
- * The matrix is row-major RGB.
- */
+
 data class InputProfile(
     val version: Int = 1,
     val deviceKey: String? = null,
@@ -16,10 +8,8 @@ data class InputProfile(
     val matrix: List<Float> = IDENTITY_MATRIX,
     val exposureTrim: Float = 1f,
     val saturationTrim: Float = 1f,
-    /** Per-lens white-balance multipliers applied before the CCM. */
     val wbROffset: Float = 1f,
     val wbBOffset: Float = 1f,
-    /** Small display-space shadow lift used to align uncalibrated lenses. */
     val shadowLift: Float = 0f,
 ) {
     init {
@@ -34,7 +24,6 @@ data class InputProfile(
             wbBOffset == 1f &&
             shadowLift == 0f
 
-    /** CPU reference of the shader stage, used by tests and future tooling. */
     fun transform(r: Float, g: Float, b: Float): FloatArray {
         val wr = r * wbROffset
         val wg = g
@@ -48,7 +37,6 @@ data class InputProfile(
         var outB = mb * exposureTrim
 
         if (saturationTrim != 1f) {
-            // Working space is linear Rec.2020.
             val luma = 0.2627f * outR + 0.6780f * outG + 0.0593f * outB
             outR = luma + (outR - luma) * saturationTrim
             outG = luma + (outG - luma) * saturationTrim
@@ -64,10 +52,7 @@ data class InputProfile(
 
     fun matrixArray(): FloatArray = matrix.toFloatArray()
 
-    /**
-     * Combines a device calibration with a live lens-match trim. The camera
-     * module owns the trim policy; this module only composes the numbers.
-     */
+
     fun withLensTrim(
         exposureGain: Float,
         wbRedGain: Float,

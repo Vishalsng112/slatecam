@@ -32,6 +32,5 @@ dependencies {
     implementation(project(":core:common"))
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
 
-    // The evaluators are pure Kotlin so the contract is testable without a device.
     testImplementation("junit:junit:4.13.2")
 }

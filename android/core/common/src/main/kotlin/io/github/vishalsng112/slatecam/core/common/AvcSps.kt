@@ -1,13 +1,6 @@
 package io.github.vishalsng112.slatecam.core.common
 
-/**
- * Minimal H.264 SPS reader for the probe verdict.
- *
- * MediaCodec exposes AVC configuration as an avcC record in `csd-0` on most
- * devices, and as Annex-B SPS/PPS in the first access unit on others. Both
- * begin with the three fields the verdict needs: profile_idc, constraint flags
- * and level_idc.
- */
+
 object AvcSps {
     data class Info(
         val profileIdc: Int,
@@ -31,8 +24,6 @@ object AvcSps {
 
     fun parse(bytes: ByteArray): Info? {
         if (bytes.size >= 4 && bytes[0].toInt() and 0xff == 1) {
-            // avcC: configurationVersion, AVCProfileIndication,
-            // profile_compatibility, AVCLevelIndication.
             return info(
                 bytes[1].toInt() and 0xff,
                 bytes[3].toInt() and 0xff,

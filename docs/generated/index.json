@@ -31,7 +31,6 @@
       "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/RecordingModeCatalog.kt",
       "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/ShadingCorrection.kt",
       "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/SmoothZoom.kt",
-      "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/SoftwareFocus.kt",
       "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/TakeOrientation.kt"
     ],
     ":core:codec": [
@@ -416,6 +415,7 @@
         "selectedModeId",
         "sessionOpen",
         "setAberrationMode",
+        "setAeLock",
         "setAnalysisOverlayVisible",
         "setAntibanding",
         "setAudioGain",
@@ -429,10 +429,9 @@
         "setExposureMode",
         "setFalseColor",
         "setFocusDiopters",
+        "setFocusLock",
         "setFocusMode",
         "setFocusPoint",
-        "setFocusShiftSensitivity",
-        "setFocusTransitionSpeed",
         "setHotPixelMode",
         "setIso",
         "setLensInSet",
@@ -631,6 +630,7 @@
         "AeHoldController"
       ],
       "members": [
+        "autoLocked",
         "convergedFrames",
         "currentLuma",
         "deviationFrames",
@@ -638,8 +638,10 @@
         "lockRequested",
         "onFrame",
         "onLuma",
+        "operatorLocked",
         "referenceLuma",
         "reset",
+        "setOperatorLock",
         "unlockEv",
         "unlockFrames"
       ]
@@ -696,6 +698,8 @@
         "aeCompensationSteps",
         "aeHold",
         "aeLockApplied",
+        "aeLockAvailable",
+        "aeLocked",
         "afRegion",
         "antibanding",
         "antibandingModes",
@@ -754,15 +758,15 @@
         "exposureModes",
         "focus",
         "focusDiopters",
+        "focusLockAvailable",
+        "focusLocked",
         "focusMax",
         "focusMin",
         "focusMode",
         "focusModes",
         "focusRampScheduled",
         "focusRampTick",
-        "focusShiftSensitivity",
         "focusShiftSpeed",
-        "focusTransitionSpeed",
         "fpsRange",
         "frameRate",
         "gainsSeen",
@@ -783,7 +787,6 @@
         "iso",
         "isoMax",
         "isoMin",
-        "lastFocusLogMs",
         "lastFocusRampMs",
         "lastMeterLogMs",
         "lastMeteringNs",
@@ -829,7 +832,6 @@
         "refreshShutterCeiling",
         "refreshState",
         "restoreFocusMode",
-        "restoreFocusSettings",
         "restoreWhiteBalance",
         "retriedStandard",
         "rotationDegrees",
@@ -840,16 +842,16 @@
         "sensorShutterMaxNs",
         "session",
         "setAberrationMode",
+        "setAeLock",
         "setAntibanding",
         "setCameraId",
         "setDistortionMode",
         "setEdgeMode",
         "setExposureMode",
         "setFocusDiopters",
+        "setFocusLock",
         "setFocusMode",
         "setFocusPoint",
-        "setFocusShiftSensitivity",
-        "setFocusTransitionSpeed",
         "setFrameRate",
         "setHotPixelMode",
         "setIso",
@@ -879,7 +881,6 @@
         "stabilizationModes",
         "startPreview",
         "stopZoomRamp",
-        "submitFocus",
         "submitMetering",
         "takeOrientation",
         "takeOrientationSnapshot",
@@ -949,35 +950,35 @@
         "autoFocusSupported",
         "availableHalModes",
         "availableModes",
+        "beginRelock",
         "bind",
         "consumeTrigger",
         "diopters",
+        "engageLock",
+        "hasReport",
         "isContinuous",
         "isRamping",
-        "isSearching",
+        "isRelocking",
+        "lensLocked",
+        "lockAvailable",
+        "lockDiopters",
         "maxDiopters",
         "mode",
         "onCaptureResult",
         "onPointFocus",
-        "onSharpness",
         "preferredChosen",
         "preferredMode",
+        "relockPending",
+        "relockSawScan",
+        "relockSinceMs",
         "reportedDiopters",
         "resetLensPosition",
-        "restoreFocusSettings",
         "restorePreferredMode",
         "selectManual",
         "selectMode",
-        "setShiftSensitivity",
-        "setTransitionSpeed",
-        "settleUntilMs",
-        "shiftSensitivity",
+        "setLensLock",
         "shiftSpeed",
-        "softwareFocus",
-        "softwareInitialized",
         "targetDiopters",
-        "transitionSpeed",
-        "transitionToSpeed",
         "triggerPending"
       ]
     },
@@ -990,7 +991,6 @@
         "CONTINUOUS",
         "MANUAL",
         "SINGLE",
-        "SOFTWARE",
         "defaultFor",
         "fromWire",
         "halName",
@@ -998,7 +998,6 @@
         "isContinuous",
         "isKnown",
         "isManual",
-        "isSoftware",
         "options",
         "order",
         "toHal"
@@ -1206,43 +1205,6 @@
         "target",
         "upperBound",
         "value"
-      ]
-    },
-    "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/SoftwareFocus.kt": {
-      "module": ":core:camera",
-      "symbols": [
-        "SoftwareFocusEngine",
-        "SoftwareFocusSettings"
-      ],
-      "members": [
-        "Update",
-        "beginSearch",
-        "belowSinceMs",
-        "bestDiopters",
-        "bestScore",
-        "declineSamples",
-        "direction",
-        "flatSamples",
-        "hasSmoothedScore",
-        "lastScore",
-        "lastUpdateMs",
-        "lockBest",
-        "lockVerifyAtMs",
-        "lockVerifyPending",
-        "locked",
-        "lockedAtMs",
-        "lockedDiopters",
-        "lockedScore",
-        "rangeEnd",
-        "reset",
-        "searching",
-        "sensitivity",
-        "shiftSensitivity",
-        "smoothedScore",
-        "speed",
-        "targetDiopters",
-        "transitionSpeed",
-        "update"
       ]
     },
     "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/TakeOrientation.kt": {
@@ -1818,7 +1780,6 @@
         "FrameAnalysis"
       ],
       "members": [
-        "focusScore",
         "gridHeight",
         "gridWidth",
         "histogram",
@@ -1879,7 +1840,6 @@
         "exposureSmoothing",
         "firstEncoderFrameReported",
         "firstFrameLogged",
-        "focusScore",
         "frameCounter",
         "handler",
         "holdCameraFrames",
@@ -1930,7 +1890,6 @@
         "setEncoderRotation",
         "setExposureFrame",
         "setFalseColor",
-        "setFocusRoi",
         "setGlRotation",
         "setInputProfile",
         "setLut",
@@ -2914,7 +2873,8 @@
         {
           "file": "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/AeHoldController.kt",
           "symbols": [
-            "AeHoldController"
+            "AeHoldController",
+            "operatorLocked"
           ]
         },
         {
@@ -2941,7 +2901,8 @@
         "0034",
         "0019",
         "0042",
-        "0045"
+        "0045",
+        "0055"
       ]
     },
     {
@@ -2965,7 +2926,7 @@
     },
     {
       "id": "focus",
-      "title": "Focus modes, interface and software focus",
+      "title": "Focus modes and interface",
       "modules": [
         ":core:camera"
       ],
@@ -2979,14 +2940,8 @@
         {
           "file": "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/FocusController.kt",
           "symbols": [
-            "FocusController"
-          ]
-        },
-        {
-          "file": "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/SoftwareFocus.kt",
-          "symbols": [
-            "SoftwareFocusEngine",
-            "SoftwareFocusSettings"
+            "FocusController",
+            "setLensLock"
           ]
         }
       ],
@@ -2995,7 +2950,9 @@
         "0012",
         "0031",
         "0043",
-        "0044"
+        "0044",
+        "0054",
+        "0055"
       ]
     },
     {
@@ -3019,7 +2976,7 @@
     },
     {
       "id": "frame-analysis",
-      "title": "Luma grid, histogram and focus score",
+      "title": "Luma grid, histogram, waveform and scene means",
       "modules": [
         ":core:gpu"
       ],
@@ -3033,8 +2990,7 @@
         {
           "file": "android/core/gpu/src/main/kotlin/io/github/vishalsng112/slatecam/core/gpu/GlPreviewRenderer.kt",
           "symbols": [
-            "runAnalysis",
-            "focusScore"
+            "runAnalysis"
           ]
         }
       ],
@@ -4348,7 +4304,7 @@
     {
       "number": "0012",
       "title": "Software focus engine and shooting scenarios",
-      "status": "Superseded in part",
+      "status": "Superseded",
       "date": "2026-11-24",
       "path": "docs/adr/0012-software-focus.md"
     },
@@ -4558,14 +4514,14 @@
     {
       "number": "0043",
       "title": "SAF default and a noise-tolerant focus search",
-      "status": "Accepted",
+      "status": "Superseded in part",
       "date": "2026-12-01",
       "path": "docs/adr/0043-saf-default.md"
     },
     {
       "number": "0044",
       "title": "Remove focus scenarios and sweep SAF continuously",
-      "status": "Accepted",
+      "status": "Superseded in part",
       "date": "2026-12-01",
       "path": "docs/adr/0044-smooth-saf-sweep.md"
     },
@@ -4631,6 +4587,20 @@
       "status": "Accepted",
       "date": "2026-12-01",
       "path": "docs/adr/0053-lut-import-and-atlas.md"
+    },
+    {
+      "number": "0054",
+      "title": "Remove the software AF engine; CAF is the default",
+      "status": "Accepted",
+      "date": "2026-12-01",
+      "path": "docs/adr/0054-remove-software-af.md"
+    },
+    {
+      "number": "0055",
+      "title": "Operator focus and AE lock",
+      "status": "Accepted",
+      "date": "2026-12-01",
+      "path": "docs/adr/0055-focus-and-ae-lock.md"
     }
   ],
   "pigeon": {
@@ -4817,15 +4787,15 @@
       },
       {
         "returns": "void",
-        "name": "setFocusShiftSensitivity",
-        "args": "double value",
-        "doc": ""
+        "name": "setFocusLock",
+        "args": "bool locked",
+        "doc": "Freezes the lens at its last reported distance, or releases it."
       },
       {
         "returns": "void",
-        "name": "setFocusTransitionSpeed",
-        "args": "double value",
-        "doc": ""
+        "name": "setAeLock",
+        "args": "bool locked",
+        "doc": "Freezes auto exposure in AE/P until released."
       },
       {
         "returns": "void",

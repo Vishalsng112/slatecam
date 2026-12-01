@@ -25,8 +25,6 @@ kotlin {
 }
 
 dependencies {
-    // Public snapshot types expose ProbeReport, so the probe model is part of
-    // this module's API and must reach :bridge transitively.
     api(project(":core:probe"))
     implementation(project(":core:profile"))
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")

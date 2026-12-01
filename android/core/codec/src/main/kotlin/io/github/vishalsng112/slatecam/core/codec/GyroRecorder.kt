@@ -9,13 +9,7 @@ import io.github.vishalsng112.slatecam.core.common.GyroAligner
 import io.github.vishalsng112.slatecam.core.common.GyroSample
 import java.io.File
 
-/**
- * Captures gyroscope samples during a recording and writes frame-aligned
- * rotations to a sidecar.
- *
- * Alignment is only meaningful when `SENSOR_INFO_TIMESTAMP_SOURCE` is `realtime`,
- * which the caller checks. Embedding the data in the container is a later step.
- */
+
 class GyroRecorder(private val context: Context) {
 
     private var manager: SensorManager? = null
@@ -68,10 +62,7 @@ class GyroRecorder(private val context: Context) {
 
     fun sampleCount(): Int = samples.size
 
-    /**
-     * Integrates samples into per-frame rotations and writes a versioned sidecar.
-     * Returns the number of frames written, or -1 on failure.
-     */
+
     fun writeAlignedSidecar(
         file: File,
         fps: Int,

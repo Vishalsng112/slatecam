@@ -1,21 +1,4 @@
 #!/usr/bin/env python3
-"""Locate a concern, file, symbol, ADR or verdict in SlateCam.
-
-Answers "where is X" from the generated index in one step, instead of reading
-the docs tree or grepping several modules.
-
-  scripts/where torch                 free text across ids, titles, symbols
-                                      files, ADRs and Pigeon methods
-  scripts/where --file CameraController.kt
-  scripts/where --symbol LensTrim
-  scripts/where --adr 0030
-  scripts/where --verdict logicalZoom
-  scripts/where --module :core:codec
-  scripts/where --json torch          machine-readable, for agents
-
-Exit status is 1 when nothing matches, so a script can gate on it.
-Regenerate the index with `python3 scripts/docs_gen.py`.
-"""
 
 from __future__ import annotations
 

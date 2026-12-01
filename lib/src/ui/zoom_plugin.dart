@@ -6,11 +6,6 @@ import '../pigeon/slatecam.g.dart';
 import 'ui_tokens.dart';
 import 'widgets.dart';
 
-/// Lens + zoom control driven entirely by the probe report.
-///
-/// The rail is a single vertical strip: min/max zoom at the ends, lens switch
-/// points marked on the track, and the current zoom printed inside the thumb.
-/// Lens names are no longer repeated above the bar.
 class ZoomPlugin extends StatelessWidget {
   const ZoomPlugin({
     super.key,
@@ -22,7 +17,6 @@ class ZoomPlugin extends StatelessWidget {
   final CameraState state;
   final SlateCamHostApi host;
 
-  /// Short landscape rail; keeps the control proportionate on phone screens.
   final bool compact;
 
   @override
@@ -114,7 +108,6 @@ class ZoomPlugin extends StatelessWidget {
     return null;
   }
 
-  /// Absolute ratios of every lens stop inside the current zoom range.
   List<double> _lensMarks(List<LensOption> lenses, double min, double max) {
     final seen = <int>{};
     final marks = <double>[];
@@ -135,12 +128,6 @@ class ZoomPlugin extends StatelessWidget {
   }
 }
 
-/// A full-width zoom strip with a large thumb.
-///
-/// The whole 48 lp area is an opaque drag target: a tap or drag anywhere jumps
-/// the thumb there, so there is no tiny track or separate hit box to miss. The
-/// thumb follows the finger during a gesture and holds the requested value until
-/// the camera ramp catches up.
 class _ZoomTrack extends StatefulWidget {
   const _ZoomTrack({
     required this.min,
@@ -199,7 +186,6 @@ class _ZoomTrackState extends State<_ZoomTrack> {
   }
 
   void _step(double direction) {
-    // A constant ratio per step feels even across a 0.6-10x rail.
     final factor = math.pow(widget.max / widget.min, 1 / 20).toDouble();
     final value = (widget.value * (direction > 0 ? factor : 1 / factor)).clamp(
       widget.min,
@@ -319,11 +305,6 @@ class _ZoomTrackState extends State<_ZoomTrack> {
   }
 }
 
-/// Named zoom stops with a continuous slider between them.
-///
-/// The stops are circular quick presets; the slider covers every value between
-/// the lens limits (log scale, so 1×–2× gets as much travel as 2×–4×). The
-/// active/nearest stop fills amber. All native calls stay in this widget.
 class ZoomStopRail extends StatefulWidget {
   const ZoomStopRail({
     super.key,
@@ -349,7 +330,6 @@ class _ZoomStopRailState extends State<ZoomStopRail> {
   double get _max => state.zoomMax < _min ? _min : state.zoomMax;
   double get _value => (_draft ?? state.zoomRatio).clamp(_min, _max);
 
-  /// Log travel: 1×–2× gets as much slider room as 2×–4×.
   double get _fraction {
     if (_max <= _min) return 0;
     return (math.log(_value / _min) / math.log(_max / _min)).clamp(0.0, 1.0);
@@ -384,8 +364,6 @@ class _ZoomStopRailState extends State<ZoomStopRail> {
   @override
   void didUpdateWidget(covariant ZoomStopRail oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // The native readout caught up with the gesture: release the local draft so
-    // the thumb tracks the authoritative zoom again.
     if (oldWidget.state.zoomRatio != state.zoomRatio && _draft != null) {
       if ((state.zoomRatio - _draft!).abs() < 0.02) _draft = null;
     }
@@ -393,8 +371,6 @@ class _ZoomStopRailState extends State<ZoomStopRail> {
 
   @override
   Widget build(BuildContext context) {
-    // Vlog uses the selected back-lens set as one absolute zoom scale so the
-    // rail includes wide through tele stops; front lenses are not integrated.
     if (widget.state.lensSetMode == 'set' &&
         _vlogLensStops(widget.state).isNotEmpty) {
       return _VlogZoomRail(
@@ -404,18 +380,11 @@ class _ZoomStopRailState extends State<ZoomStopRail> {
       );
     }
     final stops = _stops;
-    // The slider puts the minimum at the bottom and the maximum at the top, so
-    // the preset circles use the same order (highest value highest on screen).
     final ordered = stops.reversed.toList();
     final circle = widget.compact ? 36.0 : 40.0;
-    // 44 lp is the minimum comfortable touch lane; the visible track stays slim
-    // inside it so a near miss still grabs the slider instead of the preview.
     final sliderWidth = widget.compact ? 44.0 : 48.0;
     final sliderHeight = stops.length * (circle + 3);
     return GestureDetector(
-      // The rail sits on top of the preview's tap-to-focus surface. The stops
-      // and the slider win their own gestures; this opaque no-op keeps taps in
-      // the padding and gaps between them from focusing the camera.
       behavior: HitTestBehavior.opaque,
       excludeFromSemantics: true,
       onTap: () {},
@@ -453,8 +422,6 @@ class _ZoomStopRailState extends State<ZoomStopRail> {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    // Dark groove behind the track keeps the thin line legible
-                    // over a bright sky or a white wall.
                     Positioned(
                       left: (sliderWidth - 12) / 2,
                       top: 0,
@@ -512,8 +479,6 @@ class _ZoomStopRailState extends State<ZoomStopRail> {
   }
 }
 
-/// Current zoom readout, aligned over the slider and visually distinct from
-/// the circular preset stops: translucent black fill, amber outline and text.
 class _ZoomReadout extends StatelessWidget {
   const _ZoomReadout({required this.label, required this.width});
 
@@ -556,7 +521,6 @@ class _ZoomReadout extends StatelessWidget {
   }
 }
 
-/// One selected back lens on Vlog's absolute zoom scale.
 class _VlogLensStop {
   const _VlogLensStop({
     required this.lens,
@@ -571,7 +535,6 @@ class _VlogLensStop {
   final double? logicalStop;
 }
 
-/// Absolute stops of the selected back lenses, lowest first.
 List<_VlogLensStop> _vlogLensStops(CameraState state) {
   final selected = state.lensSetLenses.where(
     (lens) => lens.selected && lens.facing == 'back',
@@ -606,11 +569,6 @@ List<_VlogLensStop> _vlogLensStops(CameraState state) {
   return unique;
 }
 
-/// Vlog's integrated back-lens zoom rail.
-///
-/// The rail is absolute (0.6×, 1×, 2×…), not relative to the active lens. A
-/// lens stop switches the physical lens and then applies the requested digital
-/// offset; a digital stop stays on the highest lens at or below the value.
 class _VlogZoomRail extends StatefulWidget {
   const _VlogZoomRail({
     required this.state,

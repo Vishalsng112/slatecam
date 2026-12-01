@@ -23,15 +23,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
 
-/**
- * Records a short camera stream while sweeping `CONTROL_ZOOM_RATIO` across a
- * logical camera's discovered stops, then checks frame continuity and 3A jumps.
- *
- * This is the `logicalZoomHandoff` verdict: advertising a logical camera and a
- * zoom range is not evidence that the HAL hands off cleanly. The verifier runs
- * last in the probe because opening a vendor-hidden logical ID can disturb the
- * camera list for other checks.
- */
+
 class LogicalZoomHandoffVerifier(private val context: Context) {
 
     fun verify(camera: CameraInfo, checkId: String): VerificationCheck {
@@ -200,10 +192,7 @@ class LogicalZoomHandoffVerifier(private val context: Context) {
         )
     }
 
-    /**
-     * Start at 1.0×, visit every stop, and return to 1.0×. This exercises both
-     * directions of the handoff and keeps the camera on its normal lens.
-     */
+
     private fun sweepSequence(
         stops: List<Double>,
         min: Double,

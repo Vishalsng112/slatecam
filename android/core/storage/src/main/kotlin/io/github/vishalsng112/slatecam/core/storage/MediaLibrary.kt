@@ -12,7 +12,6 @@ import android.util.Size
 import java.io.File
 import java.io.FileOutputStream
 
-/** One recorded SlateCam clip as MediaStore reports it. */
 data class StoredClip(
     val id: String,
     val name: String,
@@ -26,10 +25,7 @@ data class StoredClip(
 
 data class StorageInfo(val freeBytes: Long, val totalBytes: Long)
 
-/**
- * Read/delete/share access to the clips SlateCam wrote under
- * `Movies/SlateCam`. Playback itself lives in the Flutter media screen.
- */
+
 class MediaLibrary(private val context: Context) {
 
     private val resolver get() = context.contentResolver
@@ -85,7 +81,6 @@ class MediaLibrary(private val context: Context) {
         return clips
     }
 
-    /** JPEG in the app cache. Generated once per clip and reused. */
     fun thumbnail(id: String): String? {
         val numericId = id.toLongOrNull() ?: return null
         val dir = File(context.cacheDir, THUMB_DIR).apply { mkdirs() }

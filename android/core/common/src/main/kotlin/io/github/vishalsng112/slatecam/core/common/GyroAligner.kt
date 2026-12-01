@@ -7,14 +7,7 @@ data class GyroSample(
     val z: Float,
 )
 
-/**
- * Integrates angular velocity into a per-frame rotation.
- *
- * For each pair of consecutive encoded frame timestamps, samples inside the
- * interval are integrated (`rate × dt`) and the tail is closed at the frame
- * boundary. Output is radians per frame interval, which is what a stabiliser
- * or motion-blur tool needs.
- */
+
 object GyroAligner {
 
     data class FrameRotation(

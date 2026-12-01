@@ -62,7 +62,6 @@ class AudioMeterTest {
         val buffer = stereo(8_192, 8_192, 256)
         val level = AudioMeter.process(buffer, buffer.size, 2, 12f)
 
-        // 8192 * 3.981 = 32610, just below full scale.
         assertFalse(level.clipped)
         assertEquals(-0.04f, level.peakDbL, 0.1f)
     }
@@ -74,7 +73,6 @@ class AudioMeterTest {
 
         assertTrue(level.clipped)
         assertEquals(0f, level.peakDbL, 0.02f)
-        // Clamped to 32767, not wrapped to a negative sample.
         assertEquals(32_767, readSample(buffer, 0))
     }
 

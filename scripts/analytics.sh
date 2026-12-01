@@ -1,15 +1,4 @@
 #!/usr/bin/env bash
-# Print SlateCam site and download counts.
-#
-#   scripts/analytics.sh
-#
-# Site counters are anonymous integers hosted by Abacus. The GitHub release
-# asset counts are the authoritative download numbers for the GitHub build.
-# F-Droid does not publish per-app download counts.
-#
-# The Abacus namespace is public (it is in the website JavaScript). Admin keys
-# for resetting a counter live in ~/.slatecam-analytics.env and must never be
-# committed.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

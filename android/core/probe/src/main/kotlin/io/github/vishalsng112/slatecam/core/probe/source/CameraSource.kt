@@ -60,12 +60,7 @@ class CameraSource(private val context: Context) {
         return assignRoles(exposed + unlisted)
     }
 
-    /**
-     * Reads the OEM auxiliary-camera policy. Android has no standard way to see
-     * sensors hidden from `cameraIdList`; most vendors gate them with a system
-     * property instead. Reporting the policy explains why a three-lens phone can
-     * expose only one back camera to this package.
-     */
+
     fun auxInfo(): CameraAuxInfo? {
         val allowKey = "vendor.camera.aux.packagelist"
         val allowlist = systemProperty(allowKey)
@@ -186,7 +181,6 @@ class CameraSource(private val context: Context) {
             controls = readControls(c),
             dynamicRange = DynamicRangeInfo(
                 tenBitStreams = tenBit,
-                // HLG10 is the mandatory baseline profile for the ten-bit capability.
                 profiles = if (tenBit) listOf("hlg10") else emptyList(),
                 recommendedProfile = if (tenBit) recommendedTenBitProfile(c) else null,
             ),
@@ -209,11 +203,7 @@ class CameraSource(private val context: Context) {
             ?: emptyList()
     }.getOrDefault(emptyList())
 
-    /**
-     * Reads whatever characteristics the platform exposes for physical sub-cameras
-     * and classifies their lens roles by field of view. Physical IDs are not
-     * always openable, so every read is best-effort.
-     */
+
     private fun readPhysicalCameras(
         manager: CameraManager,
         ids: List<String>,
@@ -277,11 +267,7 @@ class CameraSource(private val context: Context) {
         }
     }
 
-    /**
-     * Some ROMs let an app read characteristics for camera IDs that are not in
-     * `cameraIdList`. This is not a public guarantee, so the scan is capped and
-     * every result is marked `exposed = false`.
-     */
+
     private fun readUnlistedCameras(
         manager: CameraManager,
         listed: Set<String>,
@@ -302,14 +288,8 @@ class CameraSource(private val context: Context) {
                 readCamera(manager, id, concurrentSets, exposed = false)
             }.getOrNull() ?: continue
             val openable = canOpen(manager, id)
-            // A hidden camera is a discovery result, not a recording proposal:
-            // keep identity, optics, roles and openability, but leave the full
-            // preset/control tables out of the summary. They can be probed on
-            // demand if the user selects the lens.
             found += camera.copy(
                 openable = openable,
-                // Keep the 10-bit verdict surface so movie-mode alignment can be
-                // evaluated, but drop the rest of the summary payload.
                 presets = camera.presets.filterKeys { it.endsWith("_10bit") },
                 controls = null,
             )
@@ -322,20 +302,13 @@ class CameraSource(private val context: Context) {
         return found
     }
 
-    /**
-     * Best-effort open/close test for an unlisted ID. This is the only way to
-     * know whether a vendor-hidden lens is usable, as opposed to merely
-     * readable.
-     */
+
     private fun canOpen(manager: CameraManager, id: String): Boolean {
         if (context.checkSelfPermission(android.Manifest.permission.CAMERA) !=
             android.content.pm.PackageManager.PERMISSION_GRANTED
         ) {
             return false
         }
-        // A transient CAMERA_IN_USE while another session is still releasing,
-        // or a vendor service hiccup, must not permanently mark a lens hidden.
-        // Retry the dynamic open test before deciding the probed verdict.
         repeat(3) { attempt ->
             if (openOnce(manager, id, attempt)) return true
             if (attempt < 2) {
@@ -375,7 +348,6 @@ class CameraSource(private val context: Context) {
             .onFailure { latch.countDown() }
         latch.await(2, java.util.concurrent.TimeUnit.SECONDS)
         runCatching { device?.close() }
-        // device.close() dispatches onClosed on this executor.
         handler.postDelayed({ thread.quitSafely() }, 500)
         return opened
     }
@@ -594,8 +566,6 @@ class CameraSource(private val context: Context) {
                 map.getHighSpeedVideoFpsRangesFor(size)
             }.getOrNull() ?: continue
             for (range in ranges) {
-                // Values are frames per second on current platform versions; the
-                // /1000 guard covers older HALs that reported milli-fps.
                 val maxFps = if (range.upper > 1000) range.upper / 1000 else range.upper
                 entries += HighSpeedEntry(size.width, size.height, maxFps)
             }
@@ -678,11 +648,7 @@ class CameraSource(private val context: Context) {
         else -> "mode_$mode"
     }
 
-    /**
-     * The public field is not present in every supported Android release even
-     * though it exists in the compile SDK. Read it reflectively and report an
-     * empty list rather than failing the whole camera probe on older builds.
-     */
+
     private fun colorCorrectionModesFor(c: CameraCharacteristics): List<String> =
         runCatching {
             val field = CameraCharacteristics::class.java
@@ -716,7 +682,6 @@ class CameraSource(private val context: Context) {
     }
 
     private fun rotateAndCropName(value: Int): String = when (value) {
-        // The mode values are documented but not exposed as public constants.
         0 -> "none"
         1 -> "90"
         2 -> "180"
@@ -786,12 +751,7 @@ class CameraSource(private val context: Context) {
     }.getOrNull()
 
     private companion object {
-        /** Numeric IDs above the last listed camera are worth a read attempt. */
-        /**
-         * Highest numeric ID probed for vendor-hidden cameras. Devices with
-         * many aux sensors enumerate IDs into the teens; the old cap of 7 was
-         * enough for the test bench and missed later lenses elsewhere.
-         */
+
         const val MAX_SCAN_CAMERA_ID = 15
 
         val CAPABILITY_NAMES: Map<Int, String> = mapOf(

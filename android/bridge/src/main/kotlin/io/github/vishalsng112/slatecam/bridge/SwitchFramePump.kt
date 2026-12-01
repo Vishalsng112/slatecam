@@ -1,26 +1,16 @@
 package io.github.vishalsng112.slatecam.bridge
 
-/**
- * Decides whether a lens switch needs a repeated frame.
- *
- * The camera session is recreated between lenses; until the new session
- * produces frames, the encoder would otherwise see a timestamp gap. The pump
- * fills that gap with the last frame at the active frame rate and stops as soon
- * as the new session has been ready for [readyGraceMs].
- */
+
 internal class SwitchFramePump(
     val frameIntervalMs: Long,
     private val readyGraceMs: Long = 2 * frameIntervalMs,
     private val timeoutMs: Long = 2500L,
 ) {
     enum class Decision {
-        /** No new camera frame this tick: the caller should repeat the last one. */
         REPEAT,
 
-        /** A real frame arrived or the switch is still settling: keep ticking. */
         HOLD,
 
-        /** The switch is finished, failed or timed out: stop the pump. */
         DONE,
     }
 

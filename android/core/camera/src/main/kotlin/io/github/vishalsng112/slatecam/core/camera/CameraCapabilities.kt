@@ -4,14 +4,7 @@ import android.content.Context
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 
-/**
- * Capabilities read from one camera, in a form the mode engine can compare across
- * devices and lenses.
- *
- * Android exposes different sizes, frame rates, autofocus support and dynamic
- * ranges per camera. Nothing here assumes that the main, ultra-wide, tele or
- * front camera share a configuration.
- */
+
 data class CameraSize(val width: Int, val height: Int)
 
 data class CameraCapabilities(
@@ -19,20 +12,12 @@ data class CameraCapabilities(
     val facing: String,
     val hardwareLevel: String,
     val sizes: List<CameraSize>,
-    /** Exact AE frame-rate ranges, i.e. fps the camera can frame-lock. */
     val exactFrameRates: Set<Int>,
     val tenBitClaimed: Boolean,
     val afModes: List<String>,
     val zoomRange: ClosedFloatingPointRange<Float>?,
-    /**
-     * Highest frame rate the stream map reports for each output size.
-     *
-     * `CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES` is camera-wide; it cannot tell
-     * an app that 4K is limited to 30 while 1080p reaches 60. The stream map's
-     * per-size `minFrameDuration` can. Empty when the vendor does not report it.
-     */
+
     val maxFrameRateBySize: Map<CameraSize, Int> = emptyMap(),
-    /** All advertised AE target ranges, used as an upper bound when the map is absent. */
     val aeFrameRateRanges: List<IntRange> = emptyList(),
 ) {
     val autoFocusSupported: Boolean
@@ -43,23 +28,14 @@ data class CameraCapabilities(
 
     fun supportsExactFrameRate(fps: Int): Boolean = fps in exactFrameRates
 
-    /**
-     * Highest frame rate this exact size can produce, or null when the device
-     * does not publish enough information. Both the per-size stream limit and
-     * the camera-wide AE ceiling must allow the rate, so the lower wins.
-     */
+
     fun maxFrameRateAt(width: Int, height: Int): Int? {
         val streamLimit = maxFrameRateBySize[CameraSize(width, height)]
         val aeLimit = aeFrameRateRanges.maxOfOrNull { it.last }
         return listOfNotNull(streamLimit, aeLimit).minOrNull()
     }
 
-    /**
-     * Whether [fps] can be requested at this size.
-     *
-     * Per-size stream data is authoritative when present. Otherwise fall back
-     * to the exact AE ranges, preserving the older, conservative behaviour.
-     */
+
     fun supportsFrameRate(width: Int, height: Int, fps: Int): Boolean {
         val limit = maxFrameRateAt(width, height)
         return if (limit != null) fps <= limit else supportsExactFrameRate(fps)

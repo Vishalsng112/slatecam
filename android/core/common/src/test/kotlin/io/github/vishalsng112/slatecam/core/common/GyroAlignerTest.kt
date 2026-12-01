@@ -18,7 +18,6 @@ class GyroAlignerTest {
 
     @Test
     fun `constant rate integrates to rate times interval`() {
-        // 1 rad/s, frames every 100 ms -> 0.1 rad per frame
         val frames = longArrayOf(0, 100_000_000, 200_000_000, 300_000_000)
         val rotations = GyroAligner.align(frames, samples(31, 10_000_000, 1f))
 

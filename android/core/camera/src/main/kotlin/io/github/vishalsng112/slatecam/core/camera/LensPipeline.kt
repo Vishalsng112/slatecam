@@ -1,40 +1,27 @@
 package io.github.vishalsng112.slatecam.core.camera
 
-/**
- * A requested lens, independent of where the request came from.
- *
- * The lens card, header camera circles and zoom rail all produce this target;
- * they differ only in whether they also carry a logical zoom stop.
- */
+
 data class LensTarget(
     val id: String,
-    /** Requested logical stop, or null for a plain lens selection. */
     val stopRatio: Double? = null,
 )
 
-/**
- * One routable lens from the probe report. A hidden physical sensor can be
- * directly unreachable while an eligible logical camera exposes it at a stop.
- */
+
 data class LensCandidate(
     val id: String,
     val physicalId: String,
     val logical: Boolean,
     val directReachable: Boolean,
-    /** Set for logical candidates. */
     val stopRatio: Double? = null,
-    /** Intrinsic zoom of a physical candidate, when measured. */
     val intrinsicZoomRatio: Double? = null,
 )
 
 sealed interface LensRoute {
-    /** Open the camera directly; an optional zoom is applied after it opens. */
     data class Direct(
         val cameraId: String,
         val zoomRatio: Double? = null,
     ) : LensRoute
 
-    /** Switch to (or stay on) a logical camera and drive its zoom ratio. */
     data class LogicalStop(
         val cameraId: String,
         val stopRatio: Double,
@@ -44,11 +31,7 @@ sealed interface LensRoute {
     data class Unavailable(val reason: String) : LensRoute
 }
 
-/**
- * Pure lens routing. All UI entry points resolve to one [LensRoute], so a lens
- * cannot behave differently depending on whether it was tapped in the shoot
- * card, the header or the zoom rail.
- */
+
 object LensPipeline {
 
     fun route(target: LensTarget, candidates: List<LensCandidate>): LensRoute {

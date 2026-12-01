@@ -21,7 +21,6 @@ class ExposureSmoothingTest {
         smoothing.advance(1f)
 
         smoothing.setTargetEv(0.333f)
-        // The first frame cancels the step instead of showing it.
         assertTrue(smoothing.gain() < 0.85f)
         val first = smoothing.gain()
 

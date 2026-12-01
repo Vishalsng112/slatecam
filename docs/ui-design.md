@@ -46,7 +46,7 @@ module owns the data.
 | Status | What the camera is doing right now | Top-left format and readout cluster |
 | Record & lens | Record, gallery, camera flip, lens, shoot mode | Bottom capture bar; Lenses & profiles in the Controls deck |
 | Exposure | P/S/M, ISO, shutter time/angle, auto exposure | Readouts open Controls sheet; card in sheet |
-| Focus | CAF / AF / MF / SAF-C, sensitivity, transition, stabilization | Controls sheet card |
+| Focus | CAF / AF / MF, AF lock, stabilization | Controls sheet card |
 | Colour | Profile, LUT, white balance, calibration | Controls sheet card |
 | Monitoring | Guides, zebra, false colour, peaking, histogram, waveform | Controls sheet card + overlay cards |
 | Capture | Edge, noise reduction, antibanding, output format | Controls sheet card |
@@ -74,6 +74,7 @@ the canvas; the preview is letterboxed and never cropped.
 │  − 1/50   +                                  x2.0          │
 │  ‹ WB auto ›                                 x1.5          │
 │  ‹ FOCUS CAF ›                               x1.0          │
+│  AE-L  AF-L                                                  │
 │  AUTO                                                        │
 │                                                              │
 │ (controls) (clips) (switch)              ( record )          │
@@ -278,6 +279,7 @@ aliasing on phones in landscape.
 | ISO / shutter / WB readouts | `iso`, `shutterNs`, `whiteBalanceMode` in an aligned vertical stack | Current |
 | Exposure mode readout | `exposureMode` (`AE/P/S/M`) | Current |
 | Active lens readout | `activePhysicalCameraId` / lens focal | Current |
+| AE / AF lock pills | `aeLocked`, `focusLocked`; taps toggle via `setAeLock` / `setFocusLock` | Current |
 | Orientation toggle | `toggleOrientation` | Current |
 | Viewfinder quality | `setPreviewQuality`, sensor-feed toggle | Current |
 | Vlog & profiles | Toggles the viewfinder Vlog profiles card; `lensSetMode`, `shootProfiles` | Current |
@@ -379,10 +381,9 @@ Vlog card) sit above the image gesture surface and claim their own drags, so a
 vertical zoom-rail drag never opens the sheet and a new overlay automatically
 shields the image gesture beneath it. Drag-to-close is limited to the handle,
 header and exposed viewfinder; sliders and the card scroller keep every vertical
-drag. In hardware AF modes the tap sets `CONTROL_AF_REGIONS` and sends a
-one-shot AF trigger; in **SAF-C** it moves the software focus ROI and restarts the
-search. In **MF** the tap is ignored because there is no depth information for a
-manual diopter value.
+drag. In **CAF** and **AF** the tap sets `CONTROL_AF_REGIONS`; in AF it also
+sends a one-shot trigger. In **MF** the tap is ignored because there is no depth
+information for a manual diopter value.
 
 ### 5.4 Exposure card
 
@@ -396,12 +397,17 @@ manual diopter value.
 | Shutter range | sensor minimum up to the ghost floor, logarithmic slider | Current |
 | Exposure compensation / EV wheel | not in the Pigeon contract | Future |
 | Zebra threshold for exposure | `setZebraThreshold`, 70/80/90/95/100 IRE chips | Current |
+| AE lock | `setAeLock` | Current (AE/P) |
 
 Metering pattern and meter speed are no longer operator controls. P uses a
 fixed multi/centre-weighted pattern and a fixed response speed; AE is stock HAL
 auto exposure; S drives ISO against the fixed shutter; M leaves exposure manual.
 In AE, the controller holds exposure after convergence and releases it only on a
-sustained scene change, so small movements do not pump ISO and shutter.
+sustained scene change, so small movements do not pump ISO and shutter. The
+`AE-L` toggle (`setAeLock`) is an operator override: it holds the lock until
+released, even through scene changes. In P it also freezes the compensation bias
+loop so the readouts cannot drift under a locked badge. S and M already hold
+exposure, so the control is disabled there.
 The shutter never goes slower than the ghost floor: 1/50 s (20 ms) in 50 Hz,
 1/60 s (16.67 ms) in 60 Hz. The capture frame rate can tighten it further but
 never loosen it. Faster speeds remain available across the rest of the sensor
@@ -425,12 +431,11 @@ The card sits after Exposure in the primary column.
 
 | Element | Native call | Status |
 |---|---|---|
-| Focus mode (`CAF`, `AF`, `MF`, `SAF-C`) | `setFocusMode` | Current |
+| Focus mode (`CAF`, `AF`, `MF`) | `setFocusMode` | Current |
 | Manual focus slider (only when `MF`) | `setFocusDiopters` | Current |
-| AF sensitivity (0–100%) | `setFocusShiftSensitivity` | Current |
-| AF speed (0–100%) | `setFocusTransitionSpeed` | Current |
 | Stabilization chips (`Off`, `OIS`, `EIS`; `Gyro` when installed) | `setStabilizationMode` | Current |
-| Focus distance readout | `focusDiopters` / `focusMax` | Current (in MF/SAF-C) |
+| Focus distance readout | `focusDiopters` / `focusMax` | Current (in MF) |
+| AF lock | `setFocusLock` | Current (range + AF OFF) |
 
 Focus modes are per sensor. Stabilization is one choice: `stabilizationModes`
 contains `off` plus `ois`/`eis` only when Camera2 advertises them. `gyro` is a
@@ -439,20 +444,23 @@ engine, not the UI, owns its support verdict and warp. A lens that only offers
 `off` shows `MF` alone; a fixed-focus lens without `off` shows only the HAL
 autofocus modes it supports. Continuous AF is the default when available.
 
-**SAF-C** is the software continuous contrast autofocus. It is shown only when the lens
-reports a focus range (`LENS_INFO_MINIMUM_FOCUS_DISTANCE > 0`). On those lenses
-SAF-C is the default, so shift sensitivity and transition speed are effective
-immediately; CAF stays one tap away. AF sensitivity is how readily focus
-abandons the locked subject; transition speed is the rack rate. While SAF-C
-searches, the lens sweeps continuously and samples sharpness along the move,
-then eases back to the best position, so a subject-to-subject rack is a smooth
-pull rather than a staircase. AF sensitivity and AF speed are
-disabled while a hardware focus mode is active, because they only affect SAF-C.
-The settings and the focus choice persist across restarts. There is no face or
-eye tracking.
+**CAF** is the default wherever the lens reports `continuous_video` or
+`continuous_picture`; a lens with only one-shot AF opens in AF, and MF is the
+fallback for fixed-focus lenses. Focus modes are limited to what the active lens
+advertises, and the choice persists across restarts. The app has no software AF
+engine at present: SAF-C was removed after repeated field failures, and a
+replacement must be designed and recorded in its own ADR first. There is no face
+or eye tracking.
+
+`AF-L` freezes the lens at its last reported distance: the request switches to
+AF OFF with that distance while the UI keeps showing CAF/AF. Tapping the frame
+while locked re-acquires at that point and freezes again at the new distance;
+the lock indicator returns when the acquisition window ends. Unsupported modes stay disabled with a reason, and
+unlocking resumes CAF or re-arms one-shot AF. Selecting another focus mode, moving the MF
+slider or switching lenses releases the lock. ADR 0055.
+
 | Tap to focus | needs metering region API | Future |
-| AF lock button | probe has lock flags, not wired | Future |
-| Hybrid CDAF | hill-climb focus engine | Future |
+| Software AF algorithm | removed; needs a new design and ADR | Future |
 | Focus peaking controls | Monitoring card | Current |
 
 ### 5.5.1 Orientation
@@ -701,6 +709,7 @@ they are the preferred selector for widget tests and AI traversal.
 | `capture.readout.iso` / `.shutter` / `.wb` | Exposure readouts |
 | `capture.readout.mode` / `.lens` | Exposure mode and active lens readouts |
 | `capture.readout.focus` | Focus-mode cycle pill |
+| `capture.readout.ae-lock` / `.af-lock` | AE / AF lock pills |
 | `capture.rotate` / `capture.vf-quality` | Orientation / viewfinder-quality menu |
 | `capture.report.prompt` / `.prompt.scan` / `.prompt.skip` | First-run scan dialog |
 | `capture.report.scan` | Full-screen scan progress overlay |

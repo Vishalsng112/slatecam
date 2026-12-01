@@ -1,5 +1,3 @@
-// Pure Kotlin/JVM on purpose: colour science must be testable without a device.
-// Do not add the Android plugin or any android.* import here. See docs/adr/0003-modules.md.
 plugins {
     id("org.jetbrains.kotlin.jvm")
 }

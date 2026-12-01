@@ -2,10 +2,7 @@ package io.github.vishalsng112.slatecam.core.profile
 
 import java.io.File
 
-/**
- * Loads user `.cube` LUTs from a directory. Files are read once and cached by
- * filename; dropping a new file in and reloading is enough to get a new profile.
- */
+
 object LutLibrary {
 
     data class Entry(val id: String, val name: String, val lut: Lut3D)

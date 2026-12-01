@@ -28,14 +28,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.math.log2
 
-/**
- * Phase 2 preview pipeline: camera OES texture -> simple shader -> the surface
- * owned by Flutter's SurfaceProducer.
- *
- * All GL work happens on one thread with one EGL context. The camera never
- * touches the output surface directly, which keeps the single-pixel-path rule
- * intact for Phase 3.
- */
+
 class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable {
 
     private val thread = HandlerThread("slatecam-gl").apply { start() }
@@ -121,14 +114,9 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
     @Volatile
     private var analysisEnabled = false
 
-    /** Called on the GL thread with histogram, waveform and metering grid. */
     var onAnalysis: ((FrameAnalysis) -> Unit)? = null
 
-    /**
-     * Called once per take after the first frame is submitted to the encoder.
-     * The bridge records the wall-clock instant so audio captured before the
-     * frame is trimmed instead of shifting the whole track late.
-     */
+
     var onFirstEncoderFrame: (() -> Unit)? = null
     private var firstEncoderFrameReported = false
     private var aPosition = 0
@@ -137,7 +125,6 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
     private val primaryTexMatrix = FloatArray(16)
     private val secondaryTexMatrix = FloatArray(16)
 
-    /** Copy of the live SurfaceTexture transform for viewfinder tap mapping. */
     @Volatile
     private var texMatrixSnapshot: FloatArray = floatArrayOf(
         1f, 0f, 0f, 0f,
@@ -146,9 +133,6 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
         0f, 0f, 0f, 1f,
     )
 
-    /** Normalised centre of the metering focus ROI in viewfinder coordinates. */
-    @Volatile private var focusRoiX = 0.5f
-    @Volatile private var focusRoiY = 0.5f
 
     private var captureWidth = 1920
     private var captureHeight = 1080
@@ -167,16 +151,10 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
     private var holdCameraFrames = false
     private var lastFrameTimestampNs = 0L
 
-    /**
-     * Preview presentation is paced to the display: the camera listener marks a
-     * frame pending and exactly one draw runs on the next vsync. Drawing on
-     * arrival instead let Flutter's texture path replace frames before they
-     * were composited, which showed up as irregular holds in the viewfinder.
-     */
+
     private var choreographer: Choreographer? = null
     private var vsyncScheduled = false
     @Volatile private var framePending = false
-    /** While recording, every camera frame must reach the encoder. */
     @Volatile private var encoderActive = false
     private val vsyncCallback = Choreographer.FrameCallback {
         vsyncScheduled = false
@@ -190,19 +168,11 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
     @Volatile
     private var captureEncoderTimestamps = false
 
-    /**
-     * MediaCodec surface input treats the EGL presentation time as the sample
-     * PTS. Camera timestamps are absolute (since boot), and passing them through
-     * unchanged produces MP4 durations measured from the boot epoch. Normalise
-     * the encoder PTS against the first submitted frame so every clip starts at
-     * t=0. The original camera timestamp is still recorded for gyro alignment.
-     */
+
     private var encoderBaseTimestampNs = -1L
 
-    /** Restores the 1000/1001 cadence when the take requests an NTSC rate. */
     private val ntscPacer = NtscFramePacer()
 
-    /** Removes paused intervals from the encoder presentation timeline. */
     private val pauseOffset = EncoderPauseOffset()
 
     @Volatile private var blackLevel = 0f
@@ -236,7 +206,6 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
     @Volatile private var inputSaturation = 1f
     @Volatile private var inputWbR = 1f
     @Volatile private var inputWbB = 1f
-    // Manual white-balance residual, multiplied with the per-lens calibration.
     @Volatile private var manualWbR = 1f
     @Volatile private var manualWbB = 1f
     @Volatile private var inputShadowLift = 0f
@@ -246,26 +215,18 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
 
     fun setPeaking(enabled: Boolean, sensitivity: Float, strength: Float) {
         peaking = enabled
-        // Higher sensitivity lowers the edge threshold.
         peakingThreshold = 0.30f - 0.28f * sensitivity.coerceIn(0f, 1f)
         peakingStrength = strength.coerceIn(0.1f, 1f)
     }
 
-    /**
-     * Feeds the exposure actually used by the camera for the next frame.
-     * The preview and encoder get a short smoothing gain; analysis keeps the
-     * raw frame so metering and focus still see the true scene.
-     */
+
     fun setExposureFrame(iso: Int, shutterNs: Long) {
         if (iso <= 0 || shutterNs <= 0L) return
         exposureTargetEv = log2(iso.toDouble() * shutterNs.toDouble()).toFloat()
         exposureSamplePending = true
     }
 
-    /**
-     * Per-device normalisation, applied before the creative look. Identity by
-     * default; calibration data arrives in Phase 7.
-     */
+
     fun setInputProfile(
         matrix: FloatArray,
         exposure: Float,
@@ -283,19 +244,13 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
         inputShadowLift = shadowLift
     }
 
-    /**
-     * Manual white-balance residual on top of the camera's preset balance.
-     * Applied in the same scene-linear stage as the per-lens input calibration.
-     */
+
     fun setManualWhiteBalance(red: Float, blue: Float) {
         manualWbR = red.coerceIn(0.1f, 10f)
         manualWbB = blue.coerceIn(0.1f, 10f)
     }
 
-    /**
-     * Applies the resolved picture-profile look. Values are already mapped from
-     * the user-facing ranges by [io.github.vishalsng112.slatecam.core.profile].
-     */
+
     @Suppress("LongParameterList")
     fun applyProfile(
         blackLevel: Float,
@@ -356,30 +311,20 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
         displayRotation = ((degrees % 360) + 360) % 360
     }
 
-    /** Rotation the shader applies so encoded and preview pixels are upright. */
     fun setGlRotation(degrees: Int) {
         glRotation = ((degrees % 360) + 360) % 360
     }
 
-    /** Fixed landscape rotation used for the encoder frame. */
     fun setEncoderRotation(degrees: Int) {
         encoderRotation = ((degrees % 360) + 360) % 360
     }
 
-    /**
-     * Sets the take's nominal rate and whether it is on the 1000/1001 grid.
-     * The pacer measures the sensor cadence and only drops encoder frames when
-     * the sensor actually runs at the integer rate.
-     */
+
     fun setEncoderFrameRate(nominalFps: Int, ntsc: Boolean) {
         handler.post { ntscPacer.configure(nominalFps, ntsc) }
     }
 
-    /**
-     * Stops submitting frames to the encoder while keeping preview and
-     * analysis live. The next resumed frame follows the last encoded one
-     * without a gap.
-     */
+
     fun setEncoderPaused(paused: Boolean) {
         handler.post {
             if (paused) {
@@ -390,7 +335,6 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
         }
     }
 
-    /** Records the timestamp submitted with each encoded frame. */
     fun startEncoderTimestampCapture() {
         synchronized(encoderTimestamps) {
             encoderTimestamps.clear()
@@ -414,7 +358,6 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
 
     private fun uploadLut(size: Int, data: FloatArray?) {
         if (!started) {
-            // The EGL context does not exist yet; defer until start().
             pendingLutSize = size
             pendingLutData = data
             return
@@ -472,7 +415,6 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
         )
     }
 
-    /** Surface the camera must target. Available after [start]. */
     @Volatile
     var cameraSurface: Surface? = null
     var secondaryCameraSurface: Surface? = null
@@ -483,7 +425,6 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
     val activeCameraSurface: Surface?
         get() = if (activeCameraIndex == 0) cameraSurface else secondaryCameraSurface
 
-    /** Changes the camera stream size (the encoder follows this size). */
     fun setCaptureSize(width: Int, height: Int) {
         handler.post {
             captureWidth = width
@@ -495,10 +436,7 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
         }
     }
 
-    /**
-     * Changes only the preview output size. The camera stream and encoder keep
-     * the capture size; the preview is a GL downsample of the same frame.
-     */
+
     fun setPreviewSize(width: Int, height: Int) {
         handler.post {
             previewWidth = width
@@ -506,17 +444,7 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
         }
     }
 
-    /** Moves the software-focus ROI; coordinates are viewfinder 0..1. */
-    fun setFocusRoi(x: Float, y: Float) {
-        focusRoiX = x.coerceIn(0f, 1f)
-        focusRoiY = y.coerceIn(0f, 1f)
-    }
 
-    /**
-     * Maps a viewfinder tap (0..1, displayed image) to the camera-buffer
-     * coordinate that the current frame samples. The bridge uses this for
-     * `CONTROL_AF_REGIONS`; it removes any guesswork about sensor rotation.
-     */
     fun viewfinderToBuffer(x: Float, y: Float): FloatArray {
         val matrix = texMatrixSnapshot
         val tx = matrix[0] * x + matrix[4] * y + matrix[12]
@@ -546,7 +474,6 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
 
         handler.post {
             try {
-                // A retry after a failed open must start from a clean slate.
                 if (started) teardown()
                 exposureSmoothing.reset()
                 lastExposureSmoothingNs = 0L
@@ -585,10 +512,7 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
         failure?.let { throw it }
     }
 
-    /**
-     * Drops every GL/EGL object but keeps the render thread alive, so a failed
-     * open can be followed by a clean [start].
-     */
+
     fun reset() {
         val latch = CountDownLatch(1)
         handler.post {
@@ -601,9 +525,7 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
         latch.await(3, TimeUnit.SECONDS)
     }
 
-    /** Re-targets rendering when Flutter recreates the producer surface
-     * (for example after the app returns to the foreground).
-     */
+
     fun updateTarget(target: Surface) {
         handler.post {
             if (!started) return@post
@@ -629,12 +551,10 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
         }
     }
 
-    /** True when the camera delivers an HLG10 stream that preview must tonemap. */
     fun setTenBitSource(value: Boolean) {
         tenBitSource = value
     }
 
-    /** Adds an encoder input surface; every frame is then drawn to both targets. */
     fun attachEncoderSurface(surface: Surface, tenBitHlg: Boolean) {
         handler.post {
             if (!started) return@post
@@ -645,10 +565,6 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
             } else {
                 config
             }
-            // The encoder surface does not need the EGL BT2020/HLG attribute on
-            // this driver; attaching it makes eglSwapBuffers fail with
-            // EGL_BAD_SURFACE. MediaFormat carries the colour signalling instead,
-            // matching the prober's verified encode path.
             val attributes = intArrayOf(EGL14.EGL_NONE)
 
             encoderEglSurface = EGL14.eglCreateWindowSurface(
@@ -684,11 +600,7 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
         return "${w[0]}x${h[0]}"
     }
 
-    /**
-     * The prober's working HLG encode uses a plain, non-recordable RGBA8888
-     * config. On this driver the encoder's 10-bit input surface rejects a
-     * recordable config at swap time.
-     */
+
     private fun pickHlgSurfaceConfig(): EGLConfig? {
         val attributes = intArrayOf(
             EGL14.EGL_RED_SIZE, 8,
@@ -760,7 +672,6 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
             EGL14.eglDestroySurface(display, encoderEglSurface)
             encoderEglSurface = EGL14.EGL_NO_SURFACE
             encoderActive = false
-            // Keep a valid drawable bound so the preview keeps rendering.
             EGL14.eglMakeCurrent(
                 display,
                 outputEglSurface,
@@ -795,8 +706,6 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
             EGL14.EGL_GREEN_SIZE, 8,
             EGL14.EGL_BLUE_SIZE, 8,
             EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT,
-            // MediaCodec input surfaces require a recordable config on some
-            // drivers; without it the encoder receives uninitialised buffers.
             EGL_RECORDABLE_ANDROID, 1,
             EGL14.EGL_NONE,
         )
@@ -950,8 +859,6 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
                 return@setOnFrameAvailableListener
             }
             if (encoderActive) {
-                // No coalescing on the record path: the encoder needs every
-                // camera frame, not just the newest one at the next vsync.
                 handler.post { if (started) drawFrame() }
                 return@setOnFrameAvailableListener
             }
@@ -966,7 +873,6 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
         return texture
     }
 
-    /** Consume standby frames without drawing them into preview, encoder or analysis. */
     private fun updateStandbyTexture(index: Int) {
         val texture = if (index == 0) surfaceTexture else secondarySurfaceTexture
         val matrix = if (index == 0) primaryTexMatrix else secondaryTexMatrix
@@ -976,40 +882,25 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
         }
     }
 
-    /** Select which camera texture feeds preview, encoder and analysis. */
     fun setActiveCamera(index: Int) {
         handler.post {
             activeCameraIndex = if (index == 0) 0 else 1
             texMatrix = if (activeCameraIndex == 0) primaryTexMatrix else secondaryTexMatrix
-            // Do not synthesize a frame here: the next standby camera frame
-            // carries the real timestamp and keeps the encoder timeline honest.
         }
     }
 
 
-    /**
-     * Frame count from the camera only. A switch pump compares this between
-     * ticks to tell a real frame from a repeated one.
-     */
+
     fun cameraFramesRendered(): Long = cameraFrames
 
-    /** Frames consumed from the camera, including frames held by a switch. */
     fun cameraFramesReceived(): Long = cameraFramesReceived
 
-    /**
-     * While held, incoming camera frames update the texture/matrix but are not
-     * presented or encoded. The switch pump keeps repeating the last known-good
-     * frame until the incoming lens reports a stable transform and zoom.
-     */
+
     fun holdCameraFrames(hold: Boolean) {
         handler.post { holdCameraFrames = hold }
     }
 
-    /**
-     * Re-renders the last camera frame without waiting for a new one. Used while
-     * a lens switch has no camera session, so the encoder keeps a continuous
-     * timeline (a frozen frame) instead of dropping samples.
-     */
+
     fun repeatLastFrame() {
         handler.post { drawFrame(updateTexture = false) }
     }
@@ -1094,8 +985,6 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
                 }
             }
             renderEncoder(encoderTimestampNs, frameTimestampNs)
-            // Start audio after the first video frame is submitted so the call
-            // cannot delay the frame that defines the take origin.
             if (firstFrameNs != 0L) onFirstEncoderFrame?.invoke()
         }
         frameCounter++
@@ -1238,8 +1127,6 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
 
             histogram[(luma * (HISTOGRAM_BINS - 1)).toInt().coerceIn(0, HISTOGRAM_BINS - 1)]++
 
-            // The preview is rotated in Dart; match the waveform columns to the
-            // orientation the user actually sees.
             val column = when (displayRotation) {
                 90 -> y * WAVEFORM_COLUMNS / ANALYSIS_HEIGHT
                 180 -> (ANALYSIS_WIDTH - 1 - x) * WAVEFORM_COLUMNS / ANALYSIS_WIDTH
@@ -1270,52 +1157,11 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
                 lumaGrid = grid,
                 gridWidth = LUMA_GRID_WIDTH,
                 gridHeight = LUMA_GRID_HEIGHT,
-                focusScore = focusScore(),
                 meanRed = sumRed / (centerPixels * 255f),
                 meanGreen = sumGreen / (centerPixels * 255f),
                 meanBlue = sumBlue / (centerPixels * 255f),
             ),
         )
-    }
-
-    /**
-     * Laplacian energy in the central 50% of the analysis frame. This is the
-     * software-AF sharpness signal: it peaks when the lens is focused and
-     * disappears on a flat wall, which is exactly when contrast AF should hold.
-     */
-    private fun focusScore(): Float {
-        val half = FOCUS_ROI_FRACTION / 2f
-        val centreX = (focusRoiX * ANALYSIS_WIDTH).toInt()
-        val centreY = (focusRoiY * ANALYSIS_HEIGHT).toInt()
-        val halfX = (half * ANALYSIS_WIDTH).toInt().coerceAtLeast(1)
-        val halfY = (half * ANALYSIS_HEIGHT).toInt().coerceAtLeast(1)
-        val left = (centreX - halfX).coerceIn(1, ANALYSIS_WIDTH - 2)
-        val right = (centreX + halfX).coerceIn(left + 1, ANALYSIS_WIDTH - 1)
-        val top = (centreY - halfY).coerceIn(1, ANALYSIS_HEIGHT - 2)
-        val bottom = (centreY + halfY).coerceIn(top + 1, ANALYSIS_HEIGHT - 1)
-        var sum = 0f
-        var lumaSum = 0f
-        var count = 0
-        for (y in top until bottom) {
-            for (x in left until right) {
-                val index = y * ANALYSIS_WIDTH + x
-                val center = lumaFrame[index]
-                val laplacian = 4f * center -
-                    lumaFrame[index - 1] -
-                    lumaFrame[index + 1] -
-                    lumaFrame[index - ANALYSIS_WIDTH] -
-                    lumaFrame[index + ANALYSIS_WIDTH]
-                sum += kotlin.math.abs(laplacian)
-                lumaSum += center
-                count++
-            }
-        }
-        if (count <= 0) return 0f
-        // Normalise by mean luma so an exposure change from metering does not
-        // look like a focus change to the software AF loop.
-        val meanLuma = lumaSum / count
-        if (meanLuma < 0.01f) return 0f
-        return (sum / count) / meanLuma
     }
 
     private fun ensureAnalysisTarget(): Boolean {
@@ -1386,15 +1232,7 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
         GLES20.glDeleteShader(fragment)
     }
 
-    /**
-     * Renders the camera frame through the creative look into an FP16 FBO and
-     * copies that to the encoder. The preview stays on the direct path so HLG
-     * preview tone-mapping and overlays keep their existing semantics.
-     *
-     * The encoder input surface is still RGBA8888 on the test devices; this is a
-     * processing-precision step, not true 10-bit delivery. The copy dithers the
-     * final 8-bit write to reduce banding.
-     */
+
     private fun renderEncoder(timestampNs: Long, frameTimestampNs: Long) {
         if (encoderEglSurface == EGL14.EGL_NO_SURFACE) return
         if (!ensureIntermediate()) {
@@ -1408,8 +1246,6 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
             return
         }
 
-        // Render the camera + look into FP16. The output surface is only the
-        // context owner here; the FBO is the actual draw target.
         val contextSurface = if (outputEglSurface != EGL14.EGL_NO_SURFACE) {
             outputEglSurface
         } else {
@@ -1423,7 +1259,6 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
         drawQuad(isPreview = false, overlay = false, rotationDegrees = encoderRotation)
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
 
-        // Copy the FP16 result to the encoder surface at 1:1.
         EGL14.eglMakeCurrent(display, encoderEglSurface, encoderEglSurface, context)
         GLES20.glViewport(0, 0, captureWidth, captureHeight)
         GLES20.glClearColor(0f, 0f, 0f, 1f)
@@ -2026,17 +1861,10 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
         const val WAVEFORM_BINS = 16
         const val LUMA_GRID_WIDTH = 32
         const val LUMA_GRID_HEIGHT = 18
-        const val FOCUS_ROI_FRACTION = 0.40f
-        // 10 Hz at 30 fps. Each analysis frame costs a synchronous glReadPixels
-        // stall on the render thread; the bridge only publishes metering and
-        // histogram at 5 Hz, so 15 Hz was spending that stall on frames nobody
-        // consumed.
         const val ANALYSIS_INTERVAL = 3
 
-        // Android EGL extension: marks a config usable as a MediaCodec input.
         const val EGL_RECORDABLE_ANDROID = 0x3142
 
-        // Not exposed by android.opengl.EGL14.
         const val EGL_GL_COLORSPACE_KHR = 0x309D
         const val EGL_GL_COLORSPACE_BT2020_HLG_EXT = 0x3540
         const val GL_RGBA16F_EXT = 0x881A

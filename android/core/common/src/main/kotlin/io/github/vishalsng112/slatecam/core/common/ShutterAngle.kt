@@ -1,11 +1,6 @@
 package io.github.vishalsng112.slatecam.core.common
 
-/**
- * Shutter angle ↔ exposure time.
- *
- * `exposure = (angle / 360) / fps`. 180° at 30 fps is 1/60 s, the classic
- * "180 degree shutter".
- */
+
 object ShutterAngle {
 
     fun exposureNs(angleDegrees: Float, fps: Int): Long {

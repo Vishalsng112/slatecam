@@ -17,7 +17,6 @@ class ShutterAngleTest {
 
     @Test
     fun `90 degrees at 24fps is one ninety-sixth`() {
-        // (90/360)/24 = 1/96 s
         assertEquals(10_416_666L, ShutterAngle.exposureNs(90f, 24))
     }
 

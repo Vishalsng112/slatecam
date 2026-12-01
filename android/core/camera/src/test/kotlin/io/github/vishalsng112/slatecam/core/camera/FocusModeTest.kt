@@ -11,7 +11,7 @@ class FocusModeTest {
     @Test
     fun `continuous prefers video then picture`() {
         val modes = listOf("off", "auto", "continuous_picture", "continuous_video")
-        assertEquals(FocusMode.CONTINUOUS, FocusMode.defaultFor(FocusMode.options(modes, false)))
+        assertEquals(FocusMode.CONTINUOUS, FocusMode.defaultFor(FocusMode.options(modes)))
         assertEquals(
             android.hardware.camera2.CameraCharacteristics.CONTROL_AF_MODE_CONTINUOUS_VIDEO,
             FocusMode.toHal(FocusMode.CONTINUOUS, modes),
@@ -37,12 +37,7 @@ class FocusModeTest {
     @Test
     fun `options are unified and capability-gated`() {
         assertEquals(
-            listOf(
-                FocusMode.CONTINUOUS,
-                FocusMode.SINGLE,
-                FocusMode.MANUAL,
-                FocusMode.SOFTWARE,
-            ),
+            listOf(FocusMode.CONTINUOUS, FocusMode.SINGLE, FocusMode.MANUAL),
             FocusMode.options(
                 listOf(
                     "continuous_video",
@@ -52,24 +47,19 @@ class FocusModeTest {
                     "edof",
                     "off",
                 ),
-                hasSoftware = true,
             ),
         )
         assertEquals(
             listOf(FocusMode.CONTINUOUS, FocusMode.MANUAL),
-            FocusMode.options(listOf("continuous_video", "off"), hasSoftware = false),
+            FocusMode.options(listOf("continuous_video", "off")),
         )
     }
 
     @Test
-    fun `manual and software both use AF off`() {
+    fun `manual uses AF off`() {
         assertEquals(
             android.hardware.camera2.CameraCharacteristics.CONTROL_AF_MODE_OFF,
             FocusMode.toHal(FocusMode.MANUAL, listOf("off")),
-        )
-        assertEquals(
-            android.hardware.camera2.CameraCharacteristics.CONTROL_AF_MODE_OFF,
-            FocusMode.toHal(FocusMode.SOFTWARE, listOf("off")),
         )
     }
 
@@ -78,7 +68,7 @@ class FocusModeTest {
         assertEquals(FocusMode.CONTINUOUS, FocusMode.fromWire("continuous_video"))
         assertEquals(FocusMode.SINGLE, FocusMode.fromWire("auto"))
         assertEquals(FocusMode.MANUAL, FocusMode.fromWire("off"))
-        assertEquals(FocusMode.SOFTWARE, FocusMode.fromWire("software"))
+        assertEquals(FocusMode.CONTINUOUS, FocusMode.fromWire("software"))
         assertNull(FocusMode.fromWire("unknown"))
     }
 
@@ -86,8 +76,7 @@ class FocusModeTest {
     fun `mode predicates are exclusive`() {
         assertTrue(FocusMode.isContinuous(FocusMode.CONTINUOUS))
         assertTrue(FocusMode.isAutomatic(FocusMode.SINGLE))
-        assertFalse(FocusMode.isAutomatic(FocusMode.SOFTWARE))
+        assertFalse(FocusMode.isAutomatic(FocusMode.MANUAL))
         assertTrue(FocusMode.isManual(FocusMode.MANUAL))
-        assertTrue(FocusMode.isSoftware(FocusMode.SOFTWARE))
     }
 }

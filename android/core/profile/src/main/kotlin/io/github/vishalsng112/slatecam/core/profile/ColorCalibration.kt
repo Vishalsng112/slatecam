@@ -1,19 +1,7 @@
 package io.github.vishalsng112.slatecam.core.profile
 
-/**
- * Fits a per-camera input profile from colour-target samples.
- *
- * The solver is pure math: callers supply observed RGB (what the camera
- * produced) and reference RGB (what the target is), both in the same encoded
- * domain the shader sees. The result is a 3×3 channel mix plus an exposure
- * trim; saturation is left at 1 so a calibration never changes the creative
- * look beyond channel alignment.
- *
- * There is deliberately no offset term: [InputProfile] is a 3×3 matrix in the
- * renderer, so the fit avoids pretending it can correct black level.
- */
+
 object ColorCalibration {
-    /** RGB triple in the encoded (display-referred) domain, each channel 0..1. */
     data class Sample(
         val observed: FloatArray,
         val reference: FloatArray,
@@ -29,11 +17,7 @@ object ColorCalibration {
     private const val MIN_TRIM = 0.25f
     private const val MAX_TRIM = 4f
 
-    /**
-     * [samples] are all patches; [neutrals] is the subset used to set the
-     * exposure trim (gray/white patches). When [neutrals] is empty the trim is
-     * derived from every sample.
-     */
+
     fun solve(
         samples: List<Sample>,
         neutrals: List<Sample> = emptyList(),
@@ -82,11 +66,7 @@ object ColorCalibration {
         )
     }
 
-    /**
-     * Rejects degenerate fits (black frames, inverted channels, absurd gains).
-     * A rejected calibration stays identity; the UI can still report that no
-     * usable measurement was stored.
-     */
+
     private fun isPlausible(matrix: FloatArray): Boolean {
         if (matrix.any { !it.isFinite() || kotlin.math.abs(it) > 2f }) return false
         for (row in 0..2) {
@@ -109,7 +89,6 @@ object ColorCalibration {
     private fun luma(rgb: FloatArray): Double =
         0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]
 
-    /** Gaussian elimination with partial pivoting on a 3×3 system. */
     private fun solve3x3(a: Array<DoubleArray>, b: DoubleArray): DoubleArray? {
         val m = Array(3) { a[it].copyOf() }
         val v = b.copyOf()

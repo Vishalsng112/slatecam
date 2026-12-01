@@ -26,7 +26,6 @@ class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (intent?.getBooleanExtra(EXTRA_RUN_PROBE, false) == true) {
-            // Device testing hook: adb shell am start ... --ez run_probe true
             runProbeInBackground()
         }
         requestCameraPermission()
@@ -64,8 +63,6 @@ class MainActivity : FlutterActivity() {
 
     override fun onPostResume() {
         super.onPostResume()
-        // Create the preview texture only after the Flutter view is attached;
-        // doing it in configureFlutterEngine aborts release builds.
         bridge?.prepareTexture()
     }
 
@@ -76,12 +73,7 @@ class MainActivity : FlutterActivity() {
         super.onDestroy()
     }
 
-    /**
-     * Native orientation switch. The sensor variants pick the landscape side
-     * the device is actually held in (90 or 270), so a tablet is never flipped
-     * upside down relative to the user. They keep working with auto-rotate off
-     * and are not a fixed single-direction landscape request.
-     */
+
     private fun toggleOrientation() {
         val portrait =
             resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
@@ -94,8 +86,6 @@ class MainActivity : FlutterActivity() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        // The activity keeps the Flutter view alive across rotation, so the
-        // camera pipeline must recompute its display-relative rotation.
         bridge?.onDisplayRotationChanged()
     }
 
@@ -126,7 +116,6 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun runProbeInBackground() {
-        // Retained for the future device-report action; not called on launch.
         Thread {
             runCatching { DeviceReportService(applicationContext).runAndPersist() }
                 .onSuccess { file: File ->

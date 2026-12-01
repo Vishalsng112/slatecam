@@ -5,12 +5,6 @@ import 'package:flutter/material.dart';
 import '../pigeon/slatecam.g.dart';
 import 'ui_tokens.dart';
 
-/// Translucent material used by every floating surface.
-///
-/// The tint stays light enough that the live viewfinder remains readable
-/// through the panel. [blurred] is on for chrome that sits directly over the
-/// preview; cards inside the control sheet turn it off to avoid stacking
-/// backdrop filters.
 class GlassSurface extends StatelessWidget {
   const GlassSurface({
     super.key,
@@ -38,8 +32,6 @@ class GlassSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final radiusValue = borderRadius ?? BorderRadius.circular(radius);
-    // mcpro surfaces are flat and opaque. A transparent tint is still allowed
-    // for the profile-tuning deck, where the preview must show through.
     final transparent = tint.a == 0;
     final surface = DecoratedBox(
       decoration: BoxDecoration(
@@ -53,7 +45,6 @@ class GlassSurface extends StatelessWidget {
   }
 }
 
-/// Compact glass pill for labels and one-tap readouts.
 class GlassPill extends StatelessWidget {
   const GlassPill({
     super.key,
@@ -96,7 +87,6 @@ class GlassPill extends StatelessWidget {
   }
 }
 
-/// Round glass action. Keeps a 44 dp touch target and a semantic label.
 class GlassIconButton extends StatelessWidget {
   const GlassIconButton({
     super.key,
@@ -169,8 +159,6 @@ class DeckCard extends StatelessWidget {
   final Widget child;
   final Widget? trailing;
 
-  /// Section accent. Used as a thin stripe and for the title, never as a full
-  /// card wash: the sheet stays one calm Material surface.
   final Color? tint;
 
   @override
@@ -199,8 +187,6 @@ class DeckCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // The amber header is the mcpro accordion cue: it names the
-              // section and is the only place a card spends colour.
               Container(
                 color: UiTokens.panelActive,
                 padding: const EdgeInsets.fromLTRB(10, 6, 6, 6),
@@ -231,9 +217,6 @@ class DeckCard extends StatelessWidget {
   }
 }
 
-/// Focal-length lens circle shared by the Controls sheet shoot card and the
-/// viewfinder shoot card. A single implementation keeps the tap, selection and
-/// accessibility behaviour identical in both places.
 class ShootLensCircle extends StatelessWidget {
   const ShootLensCircle({
     super.key,
@@ -319,12 +302,6 @@ class ShootLensCircle extends StatelessWidget {
   }
 }
 
-/// Detects a one-finger upward swipe without entering the gesture arena.
-///
-/// The viewfinder already uses a scale recognizer for pinch zoom, and the shoot
-/// card contains horizontal lists; both can win a vertical drag before a plain
-/// `GestureDetector` sees it. A raw pointer listener receives the swipe anyway,
-/// so the Controls sheet opens reliably from either surface.
 class SwipeUpDetector extends StatefulWidget {
   const SwipeUpDetector({
     super.key,
@@ -337,7 +314,6 @@ class SwipeUpDetector extends StatefulWidget {
   final Widget child;
   final VoidCallback onSwipeUp;
 
-  /// Vertical distance in logical pixels before the swipe counts.
   final double minDistance;
   final bool enabled;
 
@@ -426,12 +402,9 @@ class LabeledSlider extends StatelessWidget {
   final ValueChanged<double>? onChanged;
   final ValueChanged<double>? onChangeEnd;
 
-  /// Shows a small reset-to-default action when provided.
   final VoidCallback? onReset;
   final bool enabled;
 
-  /// Maps the track logarithmically so positive ranges with a wide span (for
-  /// example 1/8000 s to 1/50 s) give each stop equal travel.
   final bool logarithmic;
 
   @override
@@ -585,8 +558,6 @@ class StatusPill extends StatelessWidget {
   }
 }
 
-/// Compact mode badge for the capture carousel: `4K 16:9 · 24p` /
-/// `1080p 16:9 · 30p`. Industry names stay familiar without vendor phrasing.
 String recordingModeBadge(RecordingMode mode) {
   final size = switch (mode.resolution) {
     '8K' => '8K',
@@ -603,7 +574,6 @@ String recordingModeBadge(RecordingMode mode) {
 String humanizeWireValue(String value) =>
     value.replaceAll('_', ' ').replaceAll('-', ' ');
 
-/// Compact selectable chip used by the deck and the Vlog profiles card.
 Widget modeChip({
   required String label,
   required String tooltip,
@@ -658,7 +628,6 @@ String formatShutterSummary(int nanoseconds) =>
 
 String formatDiopters(double value) => '${value.toStringAsFixed(2)} D';
 
-/// Short focal label shared by the deck, capture chrome and shoot-mode screen.
 String lensFocalLabel(LensSetLens lens) {
   final match = RegExp(r'(\d+)mm').firstMatch(lens.label);
   if (match != null) return '${match.group(1)}mm';
@@ -666,8 +635,6 @@ String lensFocalLabel(LensSetLens lens) {
   return digits != null ? '${digits}mm' : lens.role;
 }
 
-/// The false-colour bands painted by the shader, with the same RGB values.
-/// It is preview-only and never reaches the encoder.
 class FalseColorLegend extends StatelessWidget {
   const FalseColorLegend({super.key});
 

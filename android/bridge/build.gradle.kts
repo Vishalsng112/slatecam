@@ -5,8 +5,6 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-// The bridge is the only module allowed to touch Flutter. It compiles against
-// the embedding jar; the app supplies the real classes at runtime.
 val flutterSdkPath: String = Properties().apply {
     file("../local.properties").inputStream().use { load(it) }
 }.getProperty("flutter.sdk")

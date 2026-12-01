@@ -69,7 +69,7 @@ object SystemSource {
 
         return SystemInfo(
             thermalStatus = thermalName(powerManager.currentThermalStatus),
-            sustainedPerformanceSupported = null, // requires a Window; not probeable here
+            sustainedPerformanceSupported = null,
             totalRamMb = memoryInfo.totalMem / (1024L * 1024L),
             freeStorageMb = availableBytes / (1024L * 1024L),
             nativePageSizeKb = pageSizeKb(),

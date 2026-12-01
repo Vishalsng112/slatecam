@@ -13,16 +13,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * Golden tests against reports captured from a real POCO X6 Pro 5G
- * (MT6897, Android 16) on 2026-11-23. Two fixtures:
- *
- * - `...json` — probe before verification: tier `standard`, no Main10 claim.
- * - `...-verified.json` — after the verification encode: tier `cinema`.
- *
- * The second fixture is the load-bearing one: it proves a device can be
- * cinema-capable while advertising no Main10 profile at all.
- */
+
 class ProbeReportRoundTripTest {
 
     private fun sample(name: String): String {
@@ -50,8 +41,6 @@ class ProbeReportRoundTripTest {
         assertEquals(original.tier, decoded.tier)
         assertEquals(original.cameras.map { it.id }, decoded.cameras.map { it.id })
 
-        // This fixture is a 1.1.0 report. Fields added in 1.2.0 must decode as
-        // absent, not as a fabricated zero.
         assertEquals(null, original.displays.first().maxRefreshHz)
         assertEquals(null, original.verification.checks.firstOrNull()?.width)
     }
@@ -116,9 +105,7 @@ class ProbeReportRoundTripTest {
         assertEquals(10.0f, back.zoom!!.ratioRange!!.max, 0.001f)
         assertEquals("hlg10", back.dynamicRange.recommendedProfile)
 
-        // 1.2.0 additions: active vs maximum refresh, and a structured size.
         val display = report.displays.first()
-        // The active mode varies between runs; the panel maximum does not.
         assertTrue(display.refreshHz in listOf(60, 120))
         assertEquals(120, display.maxRefreshHz)
 
@@ -133,7 +120,6 @@ class ProbeReportRoundTripTest {
         assertEquals(2160, session.height)
         assertTrue(session.detail!!.contains("HLG10"))
 
-        // Exactly one codec is credited with the pass; the others were not tried.
         val passing = report.encoders.filter {
             it.mime == "video/hevc" && it.main10Verified == "pass"
         }
@@ -146,17 +132,14 @@ class ProbeReportRoundTripTest {
         val report = ProbeRunner.json.decodeFromString<ProbeReport>(verified())
         val back = report.cameras.first { it.facing == "back" }
 
-        // The encode ran at 3840x2160, which covers the UHD ten-bit presets.
         val uhd = back.presets.getValue("uhd30_10bit")
         assertTrue(uhd.supported)
         assertEquals("capability_only", uhd.basis)
         assertEquals("pass", uhd.verified)
 
-        // Unsupported modes must never inherit a pass.
         assertFalse(back.presets.getValue("uhd60_10bit").supported)
         assertEquals("not_run", back.presets.getValue("uhd60_10bit").verified)
 
-        // Other sizes were not exercised, so they stay unverified.
         assertEquals("not_run", back.presets.getValue("fhd30_10bit").verified)
     }
 
@@ -177,7 +160,6 @@ class ProbeReportRoundTripTest {
         assertEquals("pass", check.status)
         assertTrue(check.detail!!.contains("c2.qti.hevc.encoder"))
 
-        // This 1.1.0 capture predates the 1.3.0 control surface.
         val controls = report.cameras.first().controls
         assertEquals(null, controls?.exposureCompensation)
         assertEquals(null, controls?.maxRegions)
@@ -192,12 +174,9 @@ class ProbeReportRoundTripTest {
         assertEquals("cinema", poco.tier.name)
         assertEquals("cinema", pad.tier.name)
 
-        // MediaTek: verified but not advertised.
         assertFalse(poco.encoders.any { it.mime == "video/hevc" && it.hardware && it.main10Claimed })
-        // Qualcomm: advertised and verified.
         assertTrue(pad.encoders.any { it.mime == "video/hevc" && it.hardware && it.main10Claimed })
 
-        // Either way, the verdict comes from the encode, not the claim.
         assertTrue(poco.verification.ran && pad.verification.ran)
     }
 

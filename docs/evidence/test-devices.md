@@ -10,6 +10,36 @@ Real hardware is the source of truth. Emulators are only for CI smoke tests.
 This list is the Phase 1 test bench; every entry must run the prober before its
 capabilities are trusted.
 
+## AE and focus lock — release build 12000, 2026-12-01
+
+OnePlus Pad 3 (`ef9be99a`), signed release APK, Android 16.
+
+- The exposure column shows `AE-L` and `AF-L`; both are enabled on the rear lens
+  in AE with CAF.
+- Tapping `AE-L` logged `locked=true exposure=AE`; the semantics node changed to
+  `selected="true"`. Tapping `AF-L` logged
+  `locked=true diopters=2.6044266 mode=continuous`, so the lens froze at the
+  reported distance while the visible mode stayed CAF.
+- With `AF-L` held, tapping the preview triggered one AF acquisition and then
+  logged `tap relock=true diopters=0.58849674`; the `AF-L` node stayed
+  `selected="true"`, so the freeze survived the refocus.
+- Releasing both logged `locked=false` and the nodes returned to
+  `selected="false"`.
+- Unit tests cover the frozen distance, tap re-acquire/re-lock, the 1.2 s
+  fallback window, unlock re-arm for one-shot AF, AE operator override through a
+  scene change, and both UI toggles.
+
+## Software AF removed, CAF default — release build 12000, 2026-12-01
+
+OnePlus Pad 3 (`ef9be99a`), signed release APK, Android 16.
+
+- After removing SAF-C, the viewfinder focus stamp reads `FOCUS CAF` on the rear
+  lens, which reports `continuous_video` and `continuous_picture`.
+- The app launched and stayed running with no `FATAL EXCEPTION` in logcat.
+- The Focus card exposes only the modes the lens advertises; AF sensitivity, AF
+  speed and the SAF-C debug strip are gone (unit tests pin the mode catalog and
+  the persisted `software` → CAF mapping).
+
 ## 1080 nominal size and encoder alignment — release build 12000, 2026-12-01
 
 POCO X6 Pro 5G (`duchamp`), signed release APK, Android 16.

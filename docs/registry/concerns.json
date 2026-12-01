@@ -300,7 +300,8 @@
         {
           "file": "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/AeHoldController.kt",
           "symbols": [
-            "AeHoldController"
+            "AeHoldController",
+            "operatorLocked"
           ]
         },
         {
@@ -327,7 +328,8 @@
         "0034",
         "0019",
         "0042",
-        "0045"
+        "0045",
+        "0055"
       ]
     },
     {
@@ -379,7 +381,7 @@
     },
     {
       "id": "frame-analysis",
-      "title": "Luma grid, histogram and focus score",
+      "title": "Luma grid, histogram, waveform and scene means",
       "modules": [
         ":core:gpu"
       ],
@@ -393,8 +395,7 @@
         {
           "file": "android/core/gpu/src/main/kotlin/io/github/vishalsng112/slatecam/core/gpu/GlPreviewRenderer.kt",
           "symbols": [
-            "runAnalysis",
-            "focusScore"
+            "runAnalysis"
           ]
         }
       ],
@@ -422,7 +423,7 @@
     },
     {
       "id": "focus",
-      "title": "Focus modes, interface and software focus",
+      "title": "Focus modes and interface",
       "modules": [
         ":core:camera"
       ],
@@ -436,14 +437,8 @@
         {
           "file": "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/FocusController.kt",
           "symbols": [
-            "FocusController"
-          ]
-        },
-        {
-          "file": "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/SoftwareFocus.kt",
-          "symbols": [
-            "SoftwareFocusEngine",
-            "SoftwareFocusSettings"
+            "FocusController",
+            "setLensLock"
           ]
         }
       ],
@@ -452,7 +447,9 @@
         "0012",
         "0031",
         "0043",
-        "0044"
+        "0044",
+        "0054",
+        "0055"
       ]
     },
     {

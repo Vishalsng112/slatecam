@@ -15,35 +15,17 @@ import io.github.vishalsng112.slatecam.core.common.AvcSps
 import io.github.vishalsng112.slatecam.core.common.HevcSps
 import io.github.vishalsng112.slatecam.core.probe.model.VerificationCheck
 
-/**
- * Attempts a real HEVC Main10 or AVC encode instead of trusting
- * `CodecCapabilities`.
- *
- * Vendor HALs are unreliable in both directions: they advertise Main10 and then
- * reject the surface, or omit Main10 while the encoder accepts it. Only an
- * actual encode settles the question. Every hardware HEVC encoder is tried.
- *
- * This harness is deliberately small: the production pipeline replaces it in
- * Phase 3, but the "claimed vs verified" contract needs it now.
- */
+
 class EncoderVerifier {
 
     data class Outcome(
         val check: VerificationCheck,
-        /** Codec name that produced output, or null on failure. */
         val passingCodec: String?,
-        /** Size that actually encoded; 0 when nothing succeeded. */
         val width: Int = 0,
         val height: Int = 0,
     )
 
-    /**
-     * Verifies a real Main10 encode at one size. Every hardware HEVC encoder is
-     * tried, because two encoders on the same device can disagree.
-     *
-     * A verdict covers exactly this size: the prober runs this once per size the
-     * app records, so an UHD pass never promotes an FHD preset.
-     */
+
     fun verifyHevcMain10(
         width: Int,
         height: Int,
@@ -101,11 +83,7 @@ class EncoderVerifier {
         return Outcome(failure(errors.joinToString(" | "), started, checkId), null)
     }
 
-    /**
-     * Verifies a real H.264 encode at one size and reads the SPS profile/level
-     * from the output. AVC is enabled from live MediaCodecInfo at runtime; this
-     * verdict is the recorded evidence for the device database.
-     */
+
     fun verifyAvc(
         width: Int,
         height: Int,
@@ -406,7 +384,6 @@ class EncoderVerifier {
                     0,
                 )
             }
-            // Try HLG colour signalling first; fall back when the driver rejects it.
             val hlg = intArrayOf(
                 EGL_GL_COLORSPACE_KHR,
                 EGL_GL_COLORSPACE_BT2020_HLG_EXT,
@@ -443,7 +420,6 @@ class EncoderVerifier {
         const val DRAIN_TIMEOUT_MS = 15_000L
         const val OVERALL_TIMEOUT_MS = 60_000L
 
-        // Not exposed by android.opengl.EGL14.
         const val EGL_GL_COLORSPACE_KHR = 0x309D
         const val EGL_GL_COLORSPACE_BT2020_HLG_EXT = 0x3540
     }

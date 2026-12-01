@@ -4,14 +4,7 @@ import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
-/**
- * Packs a 3D LUT into a 2D atlas that fits common texture limits.
- *
- * The naive layout is `n*n` pixels wide and `n` tall. At n=65 that is 4225 px,
- * above the 4096 limit on many GPUs. Tiling the blue slices into a near-square
- * grid keeps 65³ inside a 585×520 texture and still samples with plain
- * GLES2 `texture2D`; no 3D-texture context is needed.
- */
+
 object LutAtlas {
     data class Layout(
         val size: Int,
@@ -34,7 +27,6 @@ object LutAtlas {
         )
     }
 
-    /** ARGB pixels in the same row-major order as the shader's tile lookup. */
     fun pack(size: Int, data: FloatArray): IntArray {
         require(data.size == size * size * size * 3) { "LUT data size mismatch" }
         val layout = layout(size)

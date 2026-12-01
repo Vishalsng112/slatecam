@@ -1,11 +1,6 @@
 package io.github.vishalsng112.slatecam.core.profile
 
-/**
- * CPU-side 3D LUT with a `.cube` parser.
- *
- * The GPU path packs this into a 2D texture; keeping the parser and the
- * trilinear sampling here makes the colour maths testable on the JVM.
- */
+
 class Lut3D(
     val size: Int,
     private val data: FloatArray,
@@ -16,7 +11,6 @@ class Lut3D(
         require(data.size == size * size * size * 3) { "LUT data size mismatch" }
     }
 
-    /** Trilinear sample, inputs and outputs in 0..1. */
     fun sample(r: Float, g: Float, b: Float): FloatArray {
         val maxIndex = size - 1
         val rf = r.coerceIn(0f, 1f) * maxIndex
@@ -54,11 +48,9 @@ class Lut3D(
     private fun index(r: Int, g: Int, b: Int): Int =
         (b * size * size) + (g * size) + r
 
-    /** Copy of the raw RGB triplets, for uploading to a texture. */
     fun copyData(): FloatArray = data.copyOf()
 
     companion object {
-        /** Builds a LUT by evaluating [fn] over the cube. */
         fun fromFunction(size: Int, fn: (Float, Float, Float) -> FloatArray): Lut3D {
             val data = FloatArray(size * size * size * 3)
             var index = 0
@@ -79,7 +71,6 @@ class Lut3D(
             return Lut3D(size, data)
         }
 
-        /** Parses the Adobe `.cube` format. Returns null when the text is invalid. */
         fun parse(text: String): Lut3D? {
             var size = -1
             val values = mutableListOf<Float>()

@@ -25,9 +25,6 @@ tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
 }
 
-// --- Module graph enforcement (docs/adr/0003-modules.md) -------------------
-// Dependencies point downward only: app -> feature -> core.
-// Any project dependency not listed here fails the build.
 val moduleAllowlist: Map<String, Set<String>> = mapOf(
     ":core:common" to emptySet(),
     ":core:profile" to emptySet(),
@@ -69,7 +66,6 @@ val moduleAllowlist: Map<String, Set<String>> = mapOf(
         ":core:device",
         ":bridge",
     ),
-    // Flutter plugins are auto-included subprojects; the app owns their wiring.
     ":video_player_android" to emptySet(),
     ":app" to setOf(
         ":core:common",
@@ -87,8 +83,6 @@ val checkModuleGraph = tasks.register("checkModuleGraph") {
     doLast {
         val violations = mutableListOf<String>()
         for (module in subprojects) {
-            // Skip intermediate projects Gradle creates for nested paths (":feature")
-            // and anything that is not a real module.
             if (!module.buildFile.exists()) continue
             val allowed = moduleAllowlist[module.path]
             if (allowed == null) {
@@ -98,7 +92,6 @@ val checkModuleGraph = tasks.register("checkModuleGraph") {
             for (configuration in module.configurations) {
                 for (dependency in configuration.dependencies
                     .withType(ProjectDependency::class.java)) {
-                    // AGP wires a module against itself for test classpaths.
                     if (dependency.path == module.path) continue
                     if (dependency.path !in allowed) {
                         violations += "${module.path} -> ${dependency.path}" +

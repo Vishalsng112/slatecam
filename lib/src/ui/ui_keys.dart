@@ -1,15 +1,8 @@
 import 'package:flutter/widgets.dart';
 
-/// Stable widget keys for automation.
-///
-/// Every interactive surface in the camera UI is reachable by a key with a
-/// dotted, lowercase identifier. Tests and AI agents should prefer these over
-/// text or position lookups: the chrome can be restyled without renaming a
-/// key, while the workflow stays deterministic.
 abstract final class UiKeys {
   const UiKeys._();
 
-  // Capture chrome.
   static const capture = Key('capture');
   static const launch = Key('capture.launch');
   static const launchOpen = Key('capture.launch.open');
@@ -52,7 +45,6 @@ abstract final class UiKeys {
   static Key readout(String id) => ValueKey('capture.readout.$id');
   static Key shootProfile(String id) => ValueKey('capture.shoot.profile.$id');
 
-  // Control sheet.
   static const sheet = Key('deck');
   static const sheetHandle = Key('deck.handle');
   static const close = Key('deck.close');

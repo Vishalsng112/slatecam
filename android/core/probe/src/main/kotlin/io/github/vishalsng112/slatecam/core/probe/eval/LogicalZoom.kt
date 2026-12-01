@@ -6,16 +6,8 @@ import io.github.vishalsng112.slatecam.core.probe.model.LogicalZoomStop
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/**
- * Computes the lens stops a logical multi-camera can reach through
- * `CONTROL_ZOOM_RATIO`.
- *
- * This is discovery only: [LogicalZoomInfo.handoffEligible] means the session
- * shape, range and physical ratios look usable. The `logicalZoomHandoff`
- * recording verdict still has to pass before the controller takes the path.
- */
+
 object LogicalZoom {
-    /** One physical camera as the probe read it. */
     data class PhysicalLens(
         val id: String,
         val role: String,
@@ -41,8 +33,6 @@ object LogicalZoom {
         if (ratioRange == null || ratioRange.min <= 0f || ratioRange.max < ratioRange.min) {
             return unavailable(ratioRange, "no_zoom_ratio_range")
         }
-        // The zoom path must be able to reach the ultra-wide region; otherwise
-        // the existing session switch is the only route to a wider lens.
         if (ratioRange.min >= 1.0f) {
             return unavailable(ratioRange, "zoom_range_does_not_cover_ultrawide")
         }
@@ -73,8 +63,6 @@ object LogicalZoom {
             }
         }
 
-        // CONTROL_ZOOM_RATIO is relative to the logical camera's default lens.
-        // Add the 1.0 stop even when physical metadata is absent.
         if (reachable.keys.none { abs(it - 100) <= 1 }) {
             val default = LogicalZoomStop(
                 physicalId = "",

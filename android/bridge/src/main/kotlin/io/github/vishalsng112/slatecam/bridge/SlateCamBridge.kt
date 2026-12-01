@@ -109,13 +109,7 @@ import java.util.UUID
 import java.util.concurrent.Executor
 import kotlin.math.roundToInt
 
-/**
- * The single place where Flutter meets Kotlin. Everything else stays native.
- *
- * Commands arrive through a Pigeon HostApi; state is pushed back through a
- * Pigeon FlutterApi. Dart never holds authoritative camera state and never sees
- * a pixel.
- */
+
 class SlateCamBridge private constructor(
     private val context: Context,
     private val engine: FlutterEngine,
@@ -217,10 +211,8 @@ class SlateCamBridge private constructor(
             ?: deviceSnapshot.lastReportPath
     private var deviceReportError: String? = null
 
-    /** Selected recording mode id; resolved to a default when null or stale. */
     private var selectedModeId: String? = null
 
-    /** single | movie. Movie uses the common mode across a set of lenses. */
     private var lensSetMode: String = SHOOT_SINGLE
     private val shootPrefs = context.getSharedPreferences(PREFS_SHOOT, Context.MODE_PRIVATE)
     private var audioInputKey: String =
@@ -249,11 +241,9 @@ class SlateCamBridge private constructor(
     private var lastLevelPushMs = 0L
     private val levelSensor = LevelSensor(context)
 
-    /** Main10/HLG was actually used for the clip in flight. */
     private var activeRecordingTenBit = false
 
     private var flutterApi: SlateCamFlutterApi? = null
-    /** Renderer + preview surface are started; independent of a transient session reopen. */
     private var pipelineActive = false
     private var rotationRefreshPending = false
     private var resumeOnReturn = false
@@ -285,16 +275,11 @@ class SlateCamBridge private constructor(
     @Volatile private var lutError: String? = null
     private var probeMode = false
 
-    /**
-     * Set by the activity: runtime permissions can only be requested from an
-     * activity, while the bridge only holds an application context.
-     */
+
     var permissionRequester: (() -> Unit)? = null
 
-    /** Set by the activity: it owns the window and can change requestedOrientation. */
     var orientationToggler: (() -> Unit)? = null
 
-    /** Launches the system document picker; the activity returns a URI. */
     var lutPicker: (() -> Unit)? = null
 
 
@@ -317,22 +302,8 @@ class SlateCamBridge private constructor(
             shootPrefs.getInt(KEY_WHITE_BALANCE_KELVIN, ManualWhiteBalance.DEFAULT_KELVIN),
             shootPrefs.getInt(KEY_WHITE_BALANCE_TINT, ManualWhiteBalance.DEFAULT_TINT),
         )
-        controller.restoreFocusSettings(
-            shootPrefs.getFloat(KEY_FOCUS_SENSITIVITY, 0.5f),
-            shootPrefs.getFloat(KEY_FOCUS_SPEED, 0.5f),
-        )
-        val savedFocusMode = shootPrefs.getString(KEY_FOCUS_MODE, null)
-        val safDefaultApplied = shootPrefs.getBoolean(KEY_FOCUS_SAF_DEFAULT, false)
-        // The old build wrote its CAF default as if it were an operator choice.
-        // Ignore that stored value once, so the new SAF default takes effect;
-        // explicit AF/MF/SAF choices are kept.
-        if (savedFocusMode != null &&
-            (savedFocusMode != FocusMode.CONTINUOUS || safDefaultApplied)
-        ) {
-            controller.restoreFocusMode(savedFocusMode)
-        }
-        if (!safDefaultApplied) {
-            shootPrefs.edit().putBoolean(KEY_FOCUS_SAF_DEFAULT, true).apply()
+        shootPrefs.getString(KEY_FOCUS_MODE, null)?.let {
+            controller.restoreFocusMode(it)
         }
         applyDeviceSnapshot(deviceSnapshot)
         refreshAudioOptions()
@@ -352,7 +323,6 @@ class SlateCamBridge private constructor(
                 analysis.gridWidth,
                 analysis.gridHeight,
             )
-            controller.submitFocus(analysis.focusScore)
             val scene = SceneColor(
                 red = analysis.meanRed,
                 green = analysis.meanGreen,
@@ -416,9 +386,6 @@ class SlateCamBridge private constructor(
                     cameraIdOverride = openingCameraId(),
                 )
             } catch (error: Throwable) {
-                // A failed attempt (denied permission, busy camera, bad mode)
-                // must not wedge the pipeline. Drop the half-open session and
-                // GL state so the next open starts from a clean slate.
                 pipelineActive = false
                 resumeOnReturn = false
                 runCatching { controller.close() }
@@ -468,8 +435,6 @@ class SlateCamBridge private constructor(
     }
 
     override fun setFocusDiopters(diopters: Double) {
-        // Manual focus is the `off` mode; moving the slider is an explicit
-        // mode choice and persists like any other.
         shootPrefs.edit().putString(KEY_FOCUS_MODE, FocusMode.MANUAL).apply()
         controller.setFocusDiopters(diopters.toFloat())
     }
@@ -530,18 +495,6 @@ class SlateCamBridge private constructor(
         pushState()
     }
 
-    override fun setFocusShiftSensitivity(value: Double) {
-        val clamped = value.toFloat().coerceIn(0f, 1f)
-        shootPrefs.edit().putFloat(KEY_FOCUS_SENSITIVITY, clamped).apply()
-        controller.setFocusShiftSensitivity(clamped)
-    }
-
-    override fun setFocusTransitionSpeed(value: Double) {
-        val clamped = value.toFloat().coerceIn(0f, 1f)
-        shootPrefs.edit().putFloat(KEY_FOCUS_SPEED, clamped).apply()
-        controller.setFocusTransitionSpeed(clamped)
-    }
-
     override fun setExposureMode(mode: String) {
         clearLensMatch()
         controller.setExposureMode(mode)
@@ -567,11 +520,7 @@ class SlateCamBridge private constructor(
         )
     }
 
-    /**
-     * Lens selection for the shoot card. A hidden lens is allowed only when the
-     * probe reports it reachable, directly or through a logical zoom stop; that
-     * keeps vendor gating evidence in the report rather than in device code.
-     */
+
     override fun selectLens(id: String) {
         if (lensSetLenses().none { it.id == id }) return
         applyLensRoute(
@@ -580,11 +529,7 @@ class SlateCamBridge private constructor(
         )
     }
 
-    /**
-     * A logical-camera stop switches the session only when the logical camera
-     * is not active, then drives CONTROL_ZOOM_RATIO. Once the logical camera is
-     * active the HAL hands off between physical lenses with no session work.
-     */
+
     override fun selectLensStop(id: String, ratio: Double) {
         applyLensRoute(
             LensPipeline.route(LensTarget(id, stopRatio = ratio), lensCandidates()),
@@ -592,10 +537,7 @@ class SlateCamBridge private constructor(
         )
     }
 
-    /**
-     * Every lens entry point resolves through [LensPipeline] and then this one
-     * applier. The UI cannot create a second switching path.
-     */
+
     private fun applyLensRoute(route: LensRoute, allowUnlisted: Boolean) {
         when (route) {
             is LensRoute.Direct ->
@@ -649,20 +591,13 @@ class SlateCamBridge private constructor(
         return physical + logical
     }
 
-    /**
-     * In movie mode a lens switch during recording is allowed only when the
-     * target camera supports the active common mode. Nothing closes the
-     * recorder; in single mode a switch while recording is rejected instead of
-     * silently ending the clip.
-     */
+
     private fun requestLensSwitch(
         id: String,
         allowUnlisted: Boolean,
         targetZoom: Float? = null,
     ): Boolean {
         if (id == lastState?.cameraId) return false
-        // Capture the outgoing lens before any controller call can reset its
-        // 3A sample. The incoming sample is picked up when it converges.
         rememberLensMatchSource()
         val caps = CameraCapabilitiesReader.read(context, id)
         if (caps == null) {
@@ -708,9 +643,6 @@ class SlateCamBridge private constructor(
             return true
         }
 
-        // Not recording: switch the mode with the lens when the current one is
-        // not supported. This is the fragmentation fix: never ask a new camera
-        // for a size, rate or bit depth it does not have.
         if (compatible == null) {
             val fallback = preferredDefaultCore(targetModes)
             if (fallback == null) {
@@ -775,7 +707,6 @@ class SlateCamBridge private constructor(
     override fun setFocusPoint(x: Double, y: Double) {
         val nx = x.toFloat().coerceIn(0f, 1f)
         val ny = y.toFloat().coerceIn(0f, 1f)
-        renderer.setFocusRoi(nx, ny)
         val buffer = renderer.viewfinderToBuffer(nx, ny)
         controller.setFocusPoint(buffer[0], buffer[1])
     }
@@ -783,6 +714,14 @@ class SlateCamBridge private constructor(
     override fun setFocusMode(mode: String) {
         shootPrefs.edit().putString(KEY_FOCUS_MODE, mode).apply()
         controller.setFocusMode(mode)
+    }
+
+    override fun setFocusLock(locked: Boolean) {
+        controller.setFocusLock(locked)
+    }
+
+    override fun setAeLock(locked: Boolean) {
+        controller.setAeLock(locked)
     }
 
     override fun setProfile(profileId: String) {
@@ -794,7 +733,6 @@ class SlateCamBridge private constructor(
     override fun setProfileSettings(settings: PigeonProfileSettings) {
         val core = settings.toCore().normalized()
         if (!pictureProfiles.updateSettings(profileId, core)) {
-            // Built-in profiles are read-only.
             pushState()
             return
         }
@@ -873,7 +811,6 @@ class SlateCamBridge private constructor(
         picker.invoke()
     }
 
-    /** Called by the activity with the document the operator picked. */
     fun importLut(uri: Uri) {
         Thread({
             try {
@@ -924,7 +861,6 @@ class SlateCamBridge private constructor(
         }, "slatecam-lut-import").start()
     }
 
-    /** Clears the importing flag when the document picker is dismissed. */
     fun cancelLutImport() {
         lutImporting = false
         pushState()
@@ -961,7 +897,6 @@ class SlateCamBridge private constructor(
         val library = PictureProfileLibrary()
         val rawIds = shootPrefs.getString(KEY_PICTURE_PROFILE_IDS, null)
         if (rawIds == null) {
-            // One-time seed: keep the pre-library custom look as "Custom".
             library.add("custom", "Custom", decodeSettings(shootPrefs.getString(KEY_CUSTOM_PROFILE, null)))
             persistPictureProfiles(library)
             shootPrefs.edit().remove(KEY_CUSTOM_PROFILE).apply()
@@ -1063,12 +998,9 @@ class SlateCamBridge private constructor(
 
     override fun setStabilizationMode(mode: String) {
         controller.setStabilization(mode)
-        // The controller resolves unsupported modes; apply the gyro path from
-        // the emitted state so OIS/EIS and the sensor never disagree.
         pushState()
     }
 
-    /** Vignette correction is on unless this sensor was explicitly turned off. */
     private fun shadingEnabledFor(cameraId: String): Boolean =
         enabledFor(KEY_SHADING_OFF, cameraId)
 
@@ -1086,24 +1018,16 @@ class SlateCamBridge private constructor(
 
         deviceReportRunning = true
         deviceReportError = null
-        // Running the scan answers the first-run prompt either way.
         deviceDatabase.dismissReportPrompt()
         val reopen = pipelineActive
         if (recorder.isRecording) stopRecording()
         stopAudioMonitor()
         stopAudioTicker()
-        // The prober must see an idle Camera2 service. close() only posts the
-        // release to the camera thread, so wait for it before opening hidden
-        // lenses; otherwise a busy/vendor-hidden lens is recorded as not
-        // openable and disappears from the Vlog set on that scan.
         closeStandby(blocking = true)
         controller.closeBlocking()
         pushState()
 
         Thread({
-            // Local capability data is setup, not telemetry: the newest report
-            // is always written on device. Opt-in only controls the archived
-            // history that the share sheet can export later.
             val outcome = runCatching { deviceDatabase.runReport(requireOptIn = false) }
             mainHandler.post {
                 outcome.onSuccess { result ->
@@ -1262,11 +1186,7 @@ class SlateCamBridge private constructor(
         startAudioMonitor()
     }
 
-    /**
-     * Hotplug: refresh the choices, fall back to the platform route when the
-     * selected device disappeared, and restart metering. Never interrupts a
-     * take; the recorder keeps its route until stop.
-     */
+
     private fun onAudioDevicesChanged() {
         refreshAudioOptions()
         if (!recorder.isRecording &&
@@ -1377,8 +1297,6 @@ class SlateCamBridge private constructor(
     }
 
     private fun applyCreativeLut() {
-        // Standard is the sensor pass-through; a creative LUT is a look and
-        // must never contaminate it.
         val kind = if (pictureProfiles.get(profileId) != null) {
             ProfileKind.CUSTOM
         } else {
@@ -1396,7 +1314,6 @@ class SlateCamBridge private constructor(
         }
     }
 
-    /** Device-testing hook: apply profile/zebra from launch intent extras. */
     fun applyStartupOverrides(
         profile: String?,
         zebra: Boolean,
@@ -1449,12 +1366,7 @@ class SlateCamBridge private constructor(
         applyCreativeLut()
     }
 
-    /**
-     * Manual white balance keeps a HAL preset as the colour base and applies
-     * only the kelvin/tint residual in the scene-linear shader. Computing the
-     * residual here keeps the camera module free of renderer concerns and the
-     * Flutter UI free of colour maths.
-     */
+
     private fun applyManualWhiteBalance(state: CameraUiState) {
         if (state.whiteBalanceMode != ManualWhiteBalance.WIRE_VALUE) {
             renderer.setManualWhiteBalance(1f, 1f)
@@ -1484,6 +1396,8 @@ class SlateCamBridge private constructor(
         val configChanged = previous != null && (
             previous.whiteBalanceMode != state.whiteBalanceMode ||
                 previous.focusMode != state.focusMode ||
+                previous.focusLocked != state.focusLocked ||
+                previous.aeLocked != state.aeLocked ||
                 previous.exposureMode != state.exposureMode ||
                 previous.edgeMode != state.edgeMode ||
                 previous.noiseReduction != state.noiseReduction ||
@@ -1520,9 +1434,6 @@ class SlateCamBridge private constructor(
         }
         if (cameraChanged) {
             lastCameraId = state.cameraId
-            // A trim measured for the previous lens must not follow the new
-            // one. Reset, apply the device base profile, then measure the new
-            // lens once its 3A gains are available.
             lensTrim = LensTrim.IDENTITY
             mainHandler.removeCallbacks(sceneTrimTick)
             sceneTrim = LensTrim.IDENTITY
@@ -1530,9 +1441,6 @@ class SlateCamBridge private constructor(
             sceneTrimStep = SCENE_TRIM_STEPS
             pendingRefineSamples.clear()
             refreshDeviceSnapshot(state.cameraId)
-            // In single mode the 10-bit gate follows the active camera.
-            // In movie mode the selected common mode owns the decision, so
-            // a lens switch must not silently change bit depth.
             if (lensSetMode == SHOOT_SINGLE) {
                 val mode = activeMode()
                 val wantsHlg = mode.bitDepth == 10L &&
@@ -1540,7 +1448,6 @@ class SlateCamBridge private constructor(
                 controller.setTenBit(wantsHlg && tenBitGate(state.cameraId).available)
             }
             controller.setShadingCorrection(shadingEnabledFor(state.cameraId))
-            renderer.setFocusRoi(0.5f, 0.5f)
         }
         applyPendingLensMatch()
         renderer.setTenBitSource(state.isTenBit)
@@ -1555,11 +1462,7 @@ class SlateCamBridge private constructor(
         }
     }
 
-    /**
-     * Dual-session switching is limited to exposed cameras the platform reports
-     * as concurrent, with the same recording mode. The standby is prewarmed
-     * while recording; a switch swaps renderer source and controller ownership.
-     */
+
     private fun maybeStartStandby() {
         if (!sessionOpen() || standbyController != null) return
         val state = lastState ?: return
@@ -1640,16 +1543,11 @@ class SlateCamBridge private constructor(
         val old = controller
         val oldState = lastState
         val take = old.takeOrientationSnapshot()
-        // Capture before the controller swap: after it `controller` is the
-        // incoming lens.
         pendingLensMatchFrom = old.latestLensSample()
         pendingLensMatchFromId = oldState?.cameraId
         pendingRefineFrom = activeScene
         pendingRefineFromId = activeSceneId
         pendingRefineSamples.clear()
-        // The standby stream is already running, but its first frames after
-        // activation may still carry the previous surface transform. Gate them
-        // like any other lens switch.
         beginSwitchPump(nextState.cameraId)
         renderer.setActiveCamera(target)
         old.listener = standbyListener
@@ -1680,9 +1578,6 @@ class SlateCamBridge private constructor(
             nextState
         }
         if (lockedTake != null) next.lockTakeOrientation(lockedTake)
-        // The standby has been looking at the same scene as the outgoing lens.
-        // Use its converged 3A reading to trim the new stream before the next
-        // frame is encoded.
         lensTrim = LensTrim.IDENTITY
         refreshDeviceSnapshot(nextState.cameraId)
         applyPendingLensMatch()
@@ -1709,17 +1604,13 @@ class SlateCamBridge private constructor(
         applyDeviceSnapshot(deviceSnapshot)
     }
 
-    /** Newest local report wins over any older opt-in archive path. */
     private fun latestReportPath(): String? =
         File(context.filesDir, DeviceDatabaseRepository.LATEST_REPORT_NAME)
             .takeIf { it.isFile }
             ?.absolutePath
             ?: deviceSnapshot.lastReportPath
 
-    /**
-     * Calibration lookup prefers the probe-stable lens key over the Camera2 ID,
-     * because vendor camera IDs can be renumbered between boots.
-     */
+
     private fun snapshotFor(cameraId: String?) = deviceDatabase.snapshot(
         cameraId,
         deviceDatabase.latestReport()
@@ -1744,11 +1635,7 @@ class SlateCamBridge private constructor(
         }
     }
 
-    /**
-     * Applies the device calibration with the live lens trim layered on top.
-     * The base profile is per camera; the trim is only valid for the switch
-     * that measured it and is cleared when the user changes exposure or WB.
-     */
+
     private fun applyInputProfile() {
         val total = lensTrim.combinedWith(sceneTrim)
         val profile = baseInputProfile.withLensTrim(
@@ -1834,12 +1721,7 @@ class SlateCamBridge private constructor(
         applyInputProfile()
     }
 
-    /**
-     * Post-switch scene pass. The outgoing and incoming lenses see the same
-     * frame; a small residual in mean luma / neutral chromaticity refines the
-     * metadata trim. Wait for several stable frames and give up on a moving
-     * scene instead of chasing it.
-     */
+
     private fun onSceneAnalysis(scene: SceneColor) {
         val cameraId = lastState?.cameraId
         val from = pendingRefineFrom
@@ -1949,11 +1831,7 @@ class SlateCamBridge private constructor(
         startAudioMonitor()
     }
 
-    /**
-     * The live 10-bit decision for this device, camera and recording size. It is
-     * derived from the probe report plus any device quirk, never from a model
-     * name, so the same build behaves honestly on every device.
-     */
+
     private fun tenBitGate(
         width: Int,
         height: Int,
@@ -2012,9 +1890,6 @@ class SlateCamBridge private constructor(
                 mainHandler.post { pushState() }
             }
             recorder.setAudioGain(audioGainDb)
-            // Lock the take's MP4 orientation and preview quarter turn before
-            // the first frame. Lens switches may change the incoming stream,
-            // but must not change the orientation mid-clip.
             controller.lockTakeOrientation()
             val started = startRecorder(name, mode)
             audioError = if (recorder.audioStarted) {
@@ -2195,8 +2070,6 @@ class SlateCamBridge private constructor(
             bitDepth = mode.bitDepth.toInt(),
             transfer = VideoTransfer.fromWire(mode.transfer),
         )
-        // HLG is a camera-session property; without the HLG session the take
-        // cannot honestly carry HLG, so fall back to 8-bit SDR.
         if (video.hlg && !controller.isTenBitActive) {
             video = video.copy(bitDepth = 8, transfer = VideoTransfer.SDR)
         }
@@ -2217,8 +2090,6 @@ class SlateCamBridge private constructor(
                 "desired=$desiredBitrate target=$bitrate cbr=$constantBitrate",
         )
         var destination = openDestination(name)
-        // Camera2 sensors produce landscape frames. The take orientation is
-        // the MP4 hint; portrait playback swaps the effective axes.
         val orientationHint = lastState?.recordingOrientationHint ?: 0
 
         val surface = try {
@@ -2238,8 +2109,6 @@ class SlateCamBridge private constructor(
                 encoderName = selection.name,
             )
         } catch (first: Throwable) {
-            // Main10 configure can be refused; retry as 8-bit SDR in the same
-            // codec with a clean sink.
             if (!video.tenBit) throw first
             abandon(destination)
             video = video.copy(bitDepth = 8, transfer = VideoTransfer.SDR)
@@ -2274,7 +2143,6 @@ class SlateCamBridge private constructor(
         return StartedRecorder(surface, destination, video)
     }
 
-    /** MediaStore first so clips appear in galleries; app storage as a fallback. */
     private fun openDestination(name: String): Destination =
         runCatching { openMediaStoreDestination(name) }.getOrNull()
             ?: openFileDestination(name)
@@ -2355,10 +2223,7 @@ class SlateCamBridge private constructor(
         recorder.lastError?.let { recordingError = it }
     }
 
-    /**
-     * The activity rotated but stayed alive. Preview rotation follows the
-     * display immediately; a take keeps the orientation it started with.
-     */
+
     fun onDisplayRotationChanged() {
         if (recorder.isRecording) {
             rotationRefreshPending = true
@@ -2367,7 +2232,6 @@ class SlateCamBridge private constructor(
         controller.refreshDisplayRotation()
     }
 
-    /** Releases the camera when the app leaves the foreground. */
     fun pause() {
         resumeOnReturn = pipelineActive
         if (recorder.isRecording) stopRecording()
@@ -2378,18 +2242,13 @@ class SlateCamBridge private constructor(
         pipelineActive = false
     }
 
-    /** Reopens the camera if it was open before backgrounding. */
     fun resume() {
         if (!resumeOnReturn || pipelineActive) return
         resumeOnReturn = false
         reopenCamera()
     }
 
-    /**
-     * One selectable logical camera. The primary is the eligible back logical
-     * camera with the widest range; a physical camera duplicate is never
-     * preferred over its logical parent.
-     */
+
     private fun primaryLogicalCamera(): CameraInfo? {
         val cameras = deviceSnapshot.probeReport?.cameras ?: return null
         return cameras
@@ -2414,12 +2273,7 @@ class SlateCamBridge private constructor(
             )
     }
 
-    /**
-     * On first open prefer the logical camera so the lens chips and recording
-     * start on the session that can hand off without reopening. A physical
-     * lens already covered by that session migrates to it; macro and other
-     * uncovered lenses keep their own session.
-     */
+
     private fun openingCameraId(): String? {
         val logical = primaryLogicalCamera()
         val current = lastCameraId
@@ -2438,11 +2292,7 @@ class SlateCamBridge private constructor(
         return if (covered) logical.id else null
     }
 
-    /**
-     * Back lenses offered by the zoom control. A logical multi-camera becomes
-     * one option per reachable zoom stop; physical lenses it covers are not
-     * duplicated. Macro and uncovered lenses stay as session-switch fallbacks.
-     */
+
     private fun lensOptions(): List<LensOption> {
         val cameras = deviceSnapshot.probeReport?.cameras ?: return emptyList()
         val logical = primaryLogicalCamera()
@@ -2481,10 +2331,6 @@ class SlateCamBridge private constructor(
             .asSequence()
             .filter { it.facing == "back" }
             .filter { it.role in LENS_ROLES }
-            // A hidden macro is a secondary fixed-focus sensor. Opening it
-            // invalidates the vendor camera list for the process (POCO X6 Pro
-            // camera 3); keep it out of the session-switch UI until a stability
-            // verdict exists. Hidden ultrawide/tele remain eligible.
             .filter { LensEligibility.isZoomLens(it) }
             .filter { it.id !in covered }
             .filter { it.id != logical?.id }
@@ -2561,8 +2407,6 @@ class SlateCamBridge private constructor(
         val modes = recordingModes()
         val mode = modes.firstOrNull { it.id == id }
         if (mode == null) {
-            // The sheet can hold a snapshot from a just-changed lens; fail
-            // visibly instead of silently ignoring the tap.
             android.util.Log.w(
                 "SlateCam",
                 "recording mode $id is not in the current catalog: " +
@@ -2590,10 +2434,6 @@ class SlateCamBridge private constructor(
             return
         }
         val control = BitrateControl.fromWire(mode)
-        // The UI lists the presets that fit the selected encoder, including
-        // its range endpoints on a narrow encoder. Do not snap back to the
-        // global preset list before clamping, or a 1 Mbps endpoint becomes
-        // 20 Mbps and then clamps to the encoder ceiling.
         val requested = if (control == BitrateControl.CBR) {
             targetBps.toInt()
         } else {
@@ -2658,10 +2498,7 @@ class SlateCamBridge private constructor(
         pushState()
     }
 
-    /**
-     * Movie-mode switches recreate the camera session. Keep the encoder alive
-     * with the last frame until the new session streams.
-     */
+
     private val switchPumpTick = object : Runnable {
         override fun run() {
             val pump = switchPump ?: return
@@ -2681,9 +2518,6 @@ class SlateCamBridge private constructor(
                 startReceivedFrames = switchPumpStartReceived,
             )
             if (targetReady && !switchPumpReleased) {
-                // The incoming lens has a stable stream and zoom. Let its
-                // frames through; the pump keeps repeating until the first
-                // rendered frame plus the grace window, then stops.
                 switchPumpReleased = true
                 renderer.holdCameraFrames(false)
             }
@@ -2731,35 +2565,19 @@ class SlateCamBridge private constructor(
     private fun applyMode(mode: RecordingMode) {
         val width = mode.width.toInt()
         val height = mode.height.toInt()
-        // Resize the preview surface on every mode change. A configure posts a
-        // close/open on the camera thread, and `sessionOpen()` is false during
-        // that gap; gating this on the live session left the producer and GL
-        // window at the previous aspect ratio after the first switch.
         if (pipelineActive) {
             resizePreview(width, height)
         }
-        // Only HLG needs a ten-bit camera session. A ten-bit SDR clip uses the
-        // standard session and gets its depth from the Main10 encoder.
         controller.configure(
             width,
             height,
             mode.fps.toInt(),
             mode.bitDepth == 10L && mode.transfer == VideoTransfer.HLG.wireValue,
         )
-        // Keep the stored CBR target inside the encoder for this mode.
         bitrateCbrBps = clampBitrate(bitrateCbrBps, mode)
     }
 
-    /**
-     * Resizes the preview for a new recording mode.
-     *
-     * `SurfaceProducer.setSize` does not retarget the GL renderer. The existing
-     * EGL window surface keeps the buffer size it was created with, so a 16:9
-     * surface asked to show 4:3 would only fill the left 75% of the texture and
-     * letterbox the rest. Force a fresh producer surface and recreate the EGL
-     * window surface at the new size; the camera SurfaceTexture buffer and the
-     * camera session are updated separately.
-     */
+
     private fun resizePreview(width: Int, height: Int) {
         val (previewWidth, previewHeight) = previewOutputFor(width, height)
         previewOutputWidth = previewWidth
@@ -2769,10 +2587,7 @@ class SlateCamBridge private constructor(
         renderer.updateTarget(prepareTextureSurface(previewWidth, previewHeight))
     }
 
-    /**
-     * Viewfind resolution limit. The camera stream and encoder stay at the
-     * recording size; only the preview surface is downsampled.
-     */
+
     private fun previewOutputFor(width: Int, height: Int): Pair<Int, Int> {
         val limit = when (previewQuality) {
             "1080" -> 1080
@@ -2786,12 +2601,7 @@ class SlateCamBridge private constructor(
         return (rawWidth - rawWidth % 2) to (rawHeight - rawHeight % 2)
     }
 
-    /**
-     * Creates the legacy SurfaceTexture entry lazily, after the Flutter view
-     * is attached. The SurfaceTexture path is the stable external-texture path
-     * for both debug and release; the SurfaceProducer path aborts in a release
-     * platform-view check.
-     */
+
     private fun ensureTexture(): TextureRegistry.SurfaceTextureEntry {
         texture?.let { return it }
         check(Looper.myLooper() == Looper.getMainLooper()) {
@@ -2812,11 +2622,8 @@ class SlateCamBridge private constructor(
     }
 
     fun requestFrame() {
-        // The legacy SurfaceTexture path is driven by the GL swap; the engine
-        // consumes the buffer without an explicit schedule call.
     }
 
-    /** Creates the preview texture after the Flutter view is attached. */
     fun prepareTexture() {
         ensureTexture()
     }
@@ -2869,17 +2676,10 @@ class SlateCamBridge private constructor(
         return converted
     }
 
-    /**
-     * Every lens that can join a shoot set: probe-visible or probe-openable,
-     * non-macro, de-duplicated by facing/role/focal length.
-     */
+
     private fun eligibleShootCameras(): List<CameraInfo> {
         val report = deviceSnapshot.probeReport ?: return emptyList()
         val byId = report.cameras.associateBy { it.id }
-        // A hidden physical lens can be unreachable as a direct Camera2 ID yet
-        // still be reachable through an eligible logical camera's zoom stop.
-        // Pull those physical cameras in from the probed handoff data instead
-        // of relying on the direct openability verdict alone.
         val reachableThroughLogical = report.cameras
             .filter {
                 LensEligibility.isShootLens(it) &&
@@ -3035,7 +2835,6 @@ class SlateCamBridge private constructor(
         }
     }
 
-    /** Effective set: persisted selection intersected with eligible lenses. */
     private fun effectiveShootIds(): List<String> {
         val eligible = eligibleShootCameras()
         if (!shootPrefs.contains(KEY_SHOOT_LENSES)) return eligible.map { it.id }
@@ -3144,17 +2943,7 @@ class SlateCamBridge private constructor(
             }
         }
 
-    /**
-     * The default shoot mode is 16:9 1080p-class at 30 fps, preferring the
-     * 8-bit SDR path so a fresh open records without the HLG gate. 10-bit
-     * stays one tap away where the probe verifies it. Open-gate 4:3 is the
-     * fallback on cameras that do not offer a wide 1080 mode.
-     *
-     * The preference is a target, not a requirement: if the camera has no
-     * 1920×1080 or 1440×1080 mode, the closest enabled wide size at 30 fps
-     * (then any rate) wins. No fixed size from the test bench is ever requested
-     * blindly.
-     */
+
     private fun preferredDefault(modes: List<RecordingMode>): RecordingMode? {
         fun pick(width: Long, height: Long, tenBit: Boolean? = null) =
             modes.firstOrNull {
@@ -3184,8 +2973,6 @@ class SlateCamBridge private constructor(
                     .thenBy { if (it.ntsc) 1 else 0 },
             )
 
-        // 16:9 is the public 1.0 default. Prefer the widest 1080-class mode,
-        // then the open-gate 4:3 fallback on cameras that do not offer it.
         return pick(1920, 1080, tenBit = false)
             ?: pick(1920, 1080)
             ?: pick(1440, 1080, tenBit = false)
@@ -3198,10 +2985,7 @@ class SlateCamBridge private constructor(
             ?: modes.firstOrNull { it.enabled }
     }
 
-    /**
-     * Core-mode variant used while a lens switch is being staged, before the
-     * Pigeon snapshot exists. Same policy as [preferredDefault].
-     */
+
     private fun preferredDefaultCore(modes: List<CoreRecordingMode>): CoreRecordingMode? {
         fun pick(width: Int, height: Int, tenBit: Boolean? = null) =
             modes.firstOrNull {
@@ -3258,10 +3042,7 @@ class SlateCamBridge private constructor(
             ?: fallbackMode()
     }
 
-    /**
-     * Last resort when the catalog has no enabled mode at all. Read the live
-     * stream sizes instead of assuming the test bench's 1920×1080 exists.
-     */
+
     private fun fallbackMode(): RecordingMode {
         val caps = lastCameraId?.let { CameraCapabilitiesReader.read(context, it) }
         val size = caps?.sizes?.firstOrNull()
@@ -3346,12 +3127,7 @@ class SlateCamBridge private constructor(
         }
     }
 
-    /**
-     * Small, high-frequency snapshot for the viewfinder readouts. The full
-     * [CameraState] is too heavy to send at analysis/exposure rates: its
-     * serialisation blocked the platform thread long enough for the preview to
-     * miss presentation slots. Configuration changes still use [pushState].
-     */
+
     private fun pushTelemetry(analysis: Boolean = false) {
         val api = flutterApi ?: return
         val state = lastState ?: return
@@ -3449,8 +3225,10 @@ class SlateCamBridge private constructor(
         autoFocusSupported = autoFocusSupported,
         focusMode = focusMode,
         focusModes = focusModes,
-        focusShiftSensitivity = focusShiftSensitivity.toDouble(),
-        focusTransitionSpeed = focusTransitionSpeed.toDouble(),
+        focusLocked = focusLocked,
+        focusLockAvailable = focusLockAvailable,
+        aeLocked = aeLocked,
+        aeLockAvailable = aeLockAvailable,
         previewWidth = previewWidth.toLong(),
         previewHeight = previewHeight.toLong(),
         previewOutputWidth = this@SlateCamBridge.previewOutputWidth.toLong(),
@@ -3563,10 +3341,7 @@ class SlateCamBridge private constructor(
         private const val KEY_WHITE_BALANCE = "white_balance_mode"
         private const val KEY_WHITE_BALANCE_KELVIN = "white_balance_kelvin"
         private const val KEY_WHITE_BALANCE_TINT = "white_balance_tint"
-        private const val KEY_FOCUS_SENSITIVITY = "focus_shift_sensitivity"
-        private const val KEY_FOCUS_SPEED = "focus_transition_speed"
         private const val KEY_FOCUS_MODE = "focus_mode"
-        private const val KEY_FOCUS_SAF_DEFAULT = "focus_saf_default"
         private const val KEY_PREVIEW_QUALITY = "preview_quality"
         private const val KEY_BITRATE_MODE = "bitrate_mode"
         private const val KEY_BITRATE_CBR = "bitrate_cbr_bps"
@@ -3597,7 +3372,6 @@ class SlateCamBridge private constructor(
             val mainHandler = Handler(Looper.getMainLooper())
             var bridgeRef: SlateCamBridge? = null
             val renderer = GlPreviewRenderer {
-                // SurfaceProducer frames are scheduled from the platform thread.
                 mainHandler.post { bridgeRef?.requestFrame() }
             }
 

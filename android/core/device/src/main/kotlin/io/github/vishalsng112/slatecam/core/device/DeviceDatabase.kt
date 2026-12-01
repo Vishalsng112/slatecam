@@ -9,11 +9,7 @@ import kotlinx.serialization.json.Json
 
 const val DEVICE_DATABASE_SCHEMA = "slatecam.device-db"
 
-/**
- * Device data is data, not code. Quirks and colour calibration ship in a
- * versioned JSON database so a new device can be supported without a rebuild
- * of the camera pipeline.
- */
+
 @Serializable
 data class DeviceDatabase(
     val schema: String = DEVICE_DATABASE_SCHEMA,
@@ -26,10 +22,7 @@ data class DeviceDatabase(
     fun quirksFor(identity: DeviceIdentity, cameraId: String? = null): List<QuirkEntry> =
         quirks.filter { it.match.matches(identity, cameraId) }
 
-    /**
-     * Exact camera calibration wins, then a wildcard entry. Newer versions win
-     * when a database carries more than one entry for the same camera.
-     */
+
     fun calibrationFor(
         identity: DeviceIdentity,
         cameraId: String? = null,
@@ -58,10 +51,7 @@ data class DeviceDatabase(
         return exactLens ?: exactCamera ?: wildcard
     }
 
-    /**
-     * User-supplied overrides win by identity: quirk id, or device/camera pair.
-     * Everything else from the bundled database is retained.
-     */
+
     fun mergedWith(override: DeviceDatabase): DeviceDatabase {
         val mergedQuirks = LinkedHashMap<String, QuirkEntry>()
         quirks.forEach { mergedQuirks[it.id] = it }
@@ -79,7 +69,6 @@ data class DeviceDatabase(
         )
     }
 
-    /** Returns human-readable problems; an empty list means the data is usable. */
     fun validate(): List<String> {
         val problems = mutableListOf<String>()
         if (schema != DEVICE_DATABASE_SCHEMA) problems += "unknown schema: $schema"
@@ -161,7 +150,6 @@ data class DeviceDatabase(
     }
 }
 
-/** Build identity used for quirk and calibration matching. */
 data class DeviceIdentity(
     val deviceKey: String,
     val fingerprint: String,
@@ -175,7 +163,6 @@ data class DeviceIdentity(
 data class QuirkMatch(
     @SerialName("device_key") val deviceKey: String,
     @SerialName("camera_id") val cameraId: String? = null,
-    /** Version-scoped by build fingerprint prefix, e.g. "POCO/duchamp_in/duchamp:16/". */
     @SerialName("fingerprint_prefix") val fingerprintPrefix: String? = null,
     @SerialName("min_sdk") val minSdk: Int = 0,
     @SerialName("max_sdk") val maxSdk: Int? = null,
@@ -205,7 +192,6 @@ data class QuirkEntry(
     val report: String? = null,
 )
 
-/** Known actions. Unknown actions are retained but ignored by consumers. */
 object QuirkActions {
     const val FORCE_8BIT = "force_8bit"
     const val FORCE_ANTIBANDING = "force_antibanding"
@@ -220,27 +206,18 @@ object QuirkActions {
     )
 }
 
-/**
- * ColorChecker-derived normalisation for one sensor/camera.
- *
- * The matrix is row-major RGB. The actual measurement lives in the database;
- * code only applies the result. `camera_id` may be `*` for device-wide data.
- */
+
 @Serializable
 data class CalibrationEntry(
     @SerialName("device_key") val deviceKey: String,
     @SerialName("camera_id") val cameraId: String = DeviceDatabase.WILDCARD_CAMERA,
-    /** Probe-stable lens key (`facing:role:focal`), preferred over camera_id. */
     @SerialName("lens_key") val lensKey: String? = null,
     val version: Int = 1,
-    /** Row-major 3x3 CCM into the linear working space. */
     val matrix: List<Float> = InputProfile.IDENTITY_MATRIX,
     @SerialName("exposure_trim") val exposureTrim: Float = 1f,
     @SerialName("saturation_trim") val saturationTrim: Float = 1f,
-    /** Per-lens white-balance multipliers applied before the CCM. */
     @SerialName("wb_r_offset") val wbROffset: Float = 1f,
     @SerialName("wb_b_offset") val wbBOffset: Float = 1f,
-    /** Small display-space shadow lift used to align lenses. */
     @SerialName("shadow_lift") val shadowLift: Float = 0f,
     val source: String = "",
     @SerialName("created_at") val createdAt: String? = null,
@@ -265,20 +242,16 @@ data class CalibrationEntry(
     )
 }
 
-/** Everything the bridge needs for one camera. */
 data class DeviceDatabaseSnapshot(
     val identity: DeviceIdentity,
     val databaseVersion: Int,
     val quirks: List<QuirkEntry>,
     val calibration: CalibrationEntry?,
     val reportOptIn: Boolean,
-    /** True after the first-run scan prompt was skipped. */
     val reportPromptDismissed: Boolean = false,
     val lastReportPath: String?,
     val lastReportAtMs: Long?,
-    /** Probe file timestamp, independent of opt-in archiving. */
     val latestReportAtMs: Long? = null,
-    /** Latest probe summary on disk, or null when the device was never probed. */
     val probeReport: ProbeReport? = null,
 ) {
     val forceEightBit: Boolean

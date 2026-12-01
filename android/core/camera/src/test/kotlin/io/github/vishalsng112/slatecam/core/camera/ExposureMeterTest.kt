@@ -22,7 +22,6 @@ class ExposureMeterTest {
             ExposureMeter.measure(MeteringMode.MULTI, grid, width, height)!!.targetLuma,
             0.001f,
         )
-        // A flat scene has no highlight to protect; do not overexpose it.
         val flatHighlight = ExposureMeter.measure(MeteringMode.HIGHLIGHT, grid, width, height)!!
         assertEquals(0.45f, flatHighlight.measuredLuma, 0.001f)
         assertEquals(ExposureMeter.NEUTRAL_TARGET, flatHighlight.targetLuma, 0.001f)
@@ -58,7 +57,6 @@ class ExposureMeterTest {
     @Test
     fun `highlight metering follows the upper percentile`() {
         val grid = FloatArray(width * height) { 0.20f }
-        // 30% of the frame is a clipped highlight, enough to reach p90.
         for (y in 0 until 3) for (x in 0 until width) grid[y * width + x] = 1.0f
 
         val highlight = ExposureMeter.measure(MeteringMode.HIGHLIGHT, grid, width, height)!!
@@ -72,7 +70,6 @@ class ExposureMeterTest {
     @Test
     fun `multi rejects an extreme bright band`() {
         val grid = FloatArray(width * height) { 0.30f }
-        // A small window highlight should not dominate matrix metering.
         for (x in 0 until width) grid[x] = 1.0f
 
         val multi = ExposureMeter.measure(MeteringMode.MULTI, grid, width, height)!!

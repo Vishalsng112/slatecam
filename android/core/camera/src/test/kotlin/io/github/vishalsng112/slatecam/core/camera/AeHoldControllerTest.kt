@@ -54,6 +54,35 @@ class AeHoldControllerTest {
         assertFalse(hold.lockRequested)
     }
 
+    @Test
+    fun `operator lock survives a scene change and releases on demand`() {
+        val hold = AeHoldController(lockAfterFrames = 2, unlockEv = 0.25f, unlockFrames = 2)
+        hold.onLuma(0.45f)
+        hold.setOperatorLock(true)
+        assertTrue(hold.operatorLocked)
+        assertTrue(hold.lockRequested)
+
+        repeat(4) {
+            hold.onLuma(0.90f)
+            hold.onFrame(converged = false, locked = true)
+        }
+        assertTrue(hold.lockRequested)
+
+        hold.setOperatorLock(false)
+        assertFalse(hold.lockRequested)
+        repeat(2) { hold.onFrame(converged = true, locked = false) }
+        assertTrue(hold.lockRequested)
+    }
+
+    @Test
+    fun `reset clears an operator lock`() {
+        val hold = AeHoldController()
+        hold.setOperatorLock(true)
+        hold.reset()
+        assertFalse(hold.operatorLocked)
+        assertFalse(hold.lockRequested)
+    }
+
     private fun locked(
         lockAfterFrames: Int,
         unlockEv: Float,

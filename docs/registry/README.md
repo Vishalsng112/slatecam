@@ -26,6 +26,12 @@ Rules the validator enforces:
 - every ADR reference resolves;
 - every tracked source file (`android/`, `lib/`) has an owner.
 
+## `pigeon.json`
+
+Method descriptions for `docs/generated/pigeon-contract.md`, keyed by `host`
+and `flutter`. The Pigeon schema carries no comments, so this file is the
+description source; signatures still come from `pigeon/slatecam.dart`.
+
 ## `verdicts.json`
 
 | Field | Meaning |

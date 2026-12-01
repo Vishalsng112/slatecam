@@ -37,8 +37,8 @@ Every method crosses the Flutter/Kotlin boundary. The source of truth is `pigeon
 | `renameShootProfile` | `void` | `String id, String name` | Renames a shoot profile. |
 | `deleteShootProfile` | `void` | `String id` | Deletes a shoot profile. |
 | `setFocusMode` | `void` | `String mode` | — |
-| `setFocusShiftSensitivity` | `void` | `double value` | — |
-| `setFocusTransitionSpeed` | `void` | `double value` | — |
+| `setFocusLock` | `void` | `bool locked` | Freezes the lens at its last reported distance, or releases it. |
+| `setAeLock` | `void` | `bool locked` | Freezes auto exposure in AE/P until released. |
 | `startRecording` | `void` | — | — |
 | `pauseRecording` | `void` | — | Freezes the take without finalizing it. Video and audio stop advancing while preview keeps running. |
 | `resumeRecording` | `void` | — | Continues the same take after [pauseRecording]. |

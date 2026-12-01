@@ -1,10 +1,5 @@
 import 'package:slatecam/src/pigeon/slatecam.g.dart';
 
-/// Minimal but complete camera state for widget tests.
-///
-/// The Pigeon state class has many required fields. Keeping one fixture
-/// avoids every test inventing a different partial camera and makes the deck
-/// tests independent of a real device.
 CameraState cameraStateFixture() {
   final mode = RecordingMode(
     id: '1080p30-8-sdr-hevc',
@@ -46,10 +41,12 @@ CameraState cameraStateFixture() {
     autoExposure: true,
     autoFocus: false,
     autoFocusSupported: true,
-    focusMode: 'software',
-    focusModes: const ['continuous', 'single', 'manual', 'software'],
-    focusShiftSensitivity: 0.5,
-    focusTransitionSpeed: 0.5,
+    focusMode: 'continuous',
+    focusModes: const ['continuous', 'single', 'manual'],
+    focusLocked: false,
+    focusLockAvailable: true,
+    aeLocked: false,
+    aeLockAvailable: true,
     previewWidth: 1920,
     previewHeight: 1080,
     previewOutputWidth: 1920,

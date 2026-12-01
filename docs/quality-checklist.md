@@ -86,7 +86,7 @@ Check per take:
 - [ ] tap-to-focus moves the region once and does not hunt
 - [ ] AF one-shot triggers once
 - [ ] MF slider reaches near and far limits
-- [ ] SAF-C sweep runs smoothly, settles and does not oscillate
+- [ ] no soft-extras entry or dead control appears for a mode the lens does not report
 
 ## 6. Audio
 

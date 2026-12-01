@@ -3,7 +3,6 @@ import java.util.Properties
 
 plugins {
     id("com.android.application")
-    // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
 
@@ -26,7 +25,6 @@ android {
         applicationId = "io.github.vishalsng112.slatecam"
         minSdk = 33
         targetSdk = 37
-        // Version code and name come from pubspec.yaml. CI overrides the code from git tags.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
@@ -44,9 +42,6 @@ android {
 
     buildTypes {
         release {
-            // The release key lives outside the repository. Without it, local
-            // release builds fall back to the debug key so `flutter build
-            // apk --release` still works for contributors.
             signingConfig = if (keystorePropertiesFile.exists()) {
                 signingConfigs.getByName("release")
             } else {
@@ -57,9 +52,6 @@ android {
         }
     }
 
-    // F-Droid rejects APKs that carry AGP's dependency-metadata signing block,
-    // and reproducible builds cannot match it. The information stays in the
-    // Gradle metadata, not in the shipped artifact.
     dependenciesInfo {
         includeInApk = false
         includeInBundle = false

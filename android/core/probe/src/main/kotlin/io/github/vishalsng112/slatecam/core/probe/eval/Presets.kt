@@ -3,7 +3,6 @@ package io.github.vishalsng112.slatecam.core.probe.eval
 import io.github.vishalsng112.slatecam.core.probe.model.PresetInfo
 import io.github.vishalsng112.slatecam.core.probe.model.TierVerdict
 
-/** Stream formats the probe pipeline can consume. Deliberately not Android enums. */
 enum class StreamFormat { PRIVATE, YUV420 }
 
 data class StreamEntry(
@@ -28,10 +27,7 @@ data class Preset(
     val tenBit: Boolean,
 )
 
-/**
- * The recording-mode catalogue. The prober and the UI both read this list, so a
- * new mode cannot be shipped without a matching capability verdict.
- */
+
 object PresetCatalog {
     private val cinemaRates = listOf(24, 25, 30)
 
@@ -42,14 +38,9 @@ object PresetCatalog {
         add(Preset("uhd60_10bit", 3840, 2160, 60, true))
         add(Preset("dci4k24_10bit", 4096, 2160, 24, true))
         cinemaRates.forEach { fps -> add(Preset("fhd${fps}_8bit", 1920, 1080, fps, false)) }
-        // 10-bit at FHD matters: some devices only expose P010 below UHD.
         cinemaRates.forEach { fps -> add(Preset("fhd${fps}_10bit", 1920, 1080, fps, true)) }
-        // 4:3 is a first-class shoot mode; its 10-bit path is verified per lens.
         cinemaRates.forEach { fps -> add(Preset("fhd43_${fps}_8bit", 1440, 1080, fps, false)) }
         cinemaRates.forEach { fps -> add(Preset("fhd43_${fps}_10bit", 1440, 1080, fps, true)) }
-        // 4K-class 4:3 sizes differ by sensor: DCI 4096x3072, UHD 3840x2880 and
-        // the phone 2880x2160. Each needs its own verdict so the aspect button
-        // never has to fall back to 1080 when one of them exists.
         cinemaRates.forEach { fps -> add(Preset("dci43_${fps}_8bit", 4096, 3072, fps, false)) }
         cinemaRates.forEach { fps -> add(Preset("dci43_${fps}_10bit", 4096, 3072, fps, true)) }
         cinemaRates.forEach { fps -> add(Preset("uhd43_${fps}_8bit", 3840, 2880, fps, false)) }
@@ -62,13 +53,7 @@ object PresetCatalog {
     }
 }
 
-/**
- * Pure evaluation of the preset catalogue against a camera's stream map.
- *
- * Important limitation: Camera2 does not report bit depth per stream size. The
- * 10-bit capability is device-wide, so a 10-bit preset can only be *claimed*
- * until a real session is configured with a dynamic range profile.
- */
+
 class PresetEvaluator(
     private val streams: List<StreamEntry>,
     private val highSpeed: List<HighSpeedEntry>,
@@ -171,7 +156,6 @@ class PresetEvaluator(
         )
 }
 
-/** Input to the tier rules, reduced to plain values so it is testable. */
 data class TierInput(
     val hardwareLevel: String,
     val manualSensor: Boolean,
@@ -179,9 +163,7 @@ data class TierInput(
     val tenBit: Boolean,
     val hardwareHevc: Boolean,
     val hardwareHevcMain10: Boolean,
-    /** pass | fail | not_run */
     val main10Verified: String,
-    /** pass | fail | not_run — HLG10 camera session configured at the tested size. */
     val tenBitSessionVerified: String = "not_run",
 )
 
@@ -197,9 +179,6 @@ object TierEvaluator {
         if (!input.manualSensor) missing += "manual_sensor"
         if (!input.manualPostProcessing) missing += "manual_post_processing"
         if (!input.tenBit) missing += "dynamic_range_ten_bit"
-        // A device may encode Main10 without advertising it (MediaTek HALs do
-        // this). A passing verification counts as the capability, otherwise the
-        // advertised profile is required.
         val main10Available = input.hardwareHevcMain10 || input.main10Verified == "pass"
         if (!main10Available) missing += "hevc_main10_encoder"
 

@@ -24,7 +24,5 @@ kotlin {
 }
 
 dependencies {
-    // Contracts only for now. The LiteRT implementation arrives in Phase 6 and
-    // may add its runtime dependency here without changing consumers.
     testImplementation("junit:junit:4.13.2")
 }

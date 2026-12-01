@@ -4,14 +4,12 @@ import '../pigeon/slatecam.g.dart';
 import 'ui_tokens.dart';
 import 'widgets.dart';
 
-/// Active shoot profile, falling back to the implicit Default profile.
 ShootProfile activeShootProfile(CameraState state) =>
     state.shootProfiles.firstWhere(
       (profile) => profile.id == state.activeShootProfile,
       orElse: () => ShootProfile(id: '', name: 'Default', lensCount: 0),
     );
 
-/// Single/Vlog selector shared by the deck card and the viewfinder card.
 class ShootModeChips extends StatelessWidget {
   const ShootModeChips({
     super.key,
@@ -45,10 +43,6 @@ class ShootModeChips extends StatelessWidget {
   }
 }
 
-/// Focal-length circles for a Vlog lens set.
-///
-/// In Single mode a circle switches the active lens; in Vlog mode it toggles
-/// membership. The caller owns the native action.
 class ShootLensRow extends StatelessWidget {
   const ShootLensRow({
     super.key,
@@ -144,7 +138,6 @@ class _ShootLensCircle extends StatelessWidget {
   }
 }
 
-/// Saved shoot profiles, with the active one selected.
 class ShootProfileChips extends StatelessWidget {
   const ShootProfileChips({
     super.key,
@@ -184,10 +177,6 @@ class ShootProfileChips extends StatelessWidget {
   }
 }
 
-/// Mode, lens-set and profile controls shared by the deck and the card.
-///
-/// Save/rename/delete stay in the Controls deck; this panel only chooses the
-/// mode, lens membership and active profile.
 class ShootProfilesPanel extends StatelessWidget {
   const ShootProfilesPanel({
     super.key,

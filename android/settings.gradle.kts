@@ -28,24 +28,20 @@ plugins {
 
 rootProject.name = "slatecam"
 
-// Host app
 include(":app")
 
-// Bridge: Pigeon + EventChannel contracts. The only module that may talk to Flutter.
 include(":bridge")
 
-// Core: no Flutter, no feature dependencies. See docs/adr/0003-modules.md
 include(":core:common")
-include(":core:profile")   // pure Kotlin/JVM, no android.* imports
+include(":core:profile")
 include(":core:probe")
 include(":core:camera")
 include(":core:gpu")
 include(":core:codec")
 include(":core:storage")
-include(":core:ai")         // Phase 6 contracts; implementation deferred
-include(":core:device")     // Phase 7 device database, quirks and calibration
+include(":core:ai")
+include(":core:device")
 
-// Features: depend on core + bridge, never on each other.
 include(":feature:capture")
 include(":feature:playback")
 include(":feature:devicereport")

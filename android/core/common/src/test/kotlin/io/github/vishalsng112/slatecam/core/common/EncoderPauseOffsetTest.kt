@@ -20,7 +20,6 @@ class EncoderPauseOffsetTest {
         assertTrue(offset.pause(1_000_000_000L))
         assertTrue(offset.resume(4_000_000_000L))
         assertEquals(3_000_000_000L, offset.offsetNs())
-        // A second resume does nothing.
         assertFalse(offset.resume(5_000_000_000L))
         assertEquals(3_000_000_000L, offset.offsetNs())
     }

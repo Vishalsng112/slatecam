@@ -48,8 +48,8 @@ in Phase 8.1, storage in Phase 8.2, and pro-audio depth in Phase 10.
 | Item | Pri | Notes |
 |---|---|---|
 | Gyro sidecar across pause | P1 | Pausing compresses video and audio timestamps but the sidecar stores raw camera timestamps. Compress both timelines (or drop paused gyro samples) before writing a sidecar for a paused take. The recorder currently skips the sidecar |
-| Phase-detect / hybrid AF | Blocked | Software contrast AF ships; Camera2 exposes no PDAF controls for a hybrid pass |
-| Hybrid contrast-detect AF | P2 | Laplacian variance from the analysis FBO + HAL coarse acquisition; fall back to HAL AF |
+| Software / hybrid AF redesign | P1 | SAF-C was removed in ADR 0054 after repeated field failures. Study how mcpro24fps and similar apps implement acquisition and holding, then write an ADR with reference behaviour and testable failure modes before writing code |
+| Phase-detect / hybrid AF | Blocked | Camera2 exposes no PDAF controls for a hybrid pass |
 | Metering removal has no decision record | P2 | ADR 0011 is `Superseded in part`: the 2026-11-29 removal of the pattern selector and response-speed control is recorded only in `CHANGELOG.md` (build 2216). Write the superseding ADR |
 | Photo mode | P1 | **decision.** Camera2 still capture is not implemented. In scope or a video-only app? Changes capture architecture |
 | Timelapse / intervalometer | P1 | Frame-triggered stills or accelerated video; needs a thermal and storage budget |
@@ -62,8 +62,7 @@ in Phase 8.1, storage in Phase 8.2, and pro-audio depth in Phase 10.
 
 | Item | Pri | Notes |
 |---|---|---|
-| Focus / AE lock | P0 | AE holds after convergence, but there is no explicit lock control; focus lock is not implemented. Operators need both independent of each other |
-| Marked focus pull A→B | P1 | SAF-C racks smoothly; a marked pull needs two stored dioptre targets and a timed/eased move |
+| Marked focus pull A→B | P1 | MF racks with `setFocusDiopters`; a marked pull needs two stored dioptre targets and a timed/eased move |
 | Lens-role heuristics | P1 | FOV thresholds and the 2.5 MP macro cut are phone-shaped. Devices whose main lens is ≥100° H FOV have no reference lens, and cameras without `SENSOR_INFO_PHYSICAL_SIZE` fall to `unknown` and disappear from the lens UI |
 | Hidden lens stability | P1 | Opening hidden macro `3` on the POCO invalidates the camera list for the process; hidden macro is excluded until a reopen/identity verdict exists |
 | Logical handoff FOV calibration | P1 | The POCO HAL hands off ultra↔main at roughly 0.86×/1.37× with hysteresis; calibrate the actual thresholds per device |

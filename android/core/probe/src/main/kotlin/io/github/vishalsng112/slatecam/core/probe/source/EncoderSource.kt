@@ -56,10 +56,6 @@ class EncoderSource {
             .map { it.width to it.height }
             .distinct()
             .mapNotNull { (width, height) ->
-                // VideoCapabilities.isSizeSupported() is not trustworthy on some
-                // vendor encoders (MediaTek returned false for 1920x1080 while
-                // surface recording there works). The ranges plus alignment are
-                // the platform's own definition; report those and derive support.
                 val inRange = widthRange != null && heightRange != null &&
                     width >= widthRange.min && width <= widthRange.max &&
                     height >= heightRange.min && height <= heightRange.max

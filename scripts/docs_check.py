@@ -1,25 +1,4 @@
 #!/usr/bin/env python3
-"""Deterministic documentation checks for SlateCam.
-
-Checks (see docs/codebase-map.md, "Keeping docs current"):
-
-  links      every relative Markdown link resolves to a file and, when it has
-             an anchor, to a heading in that file
-  structure  one H1 per file, no heading-level jumps, balanced code fences
-  adr        ADR numbering, closed status vocabulary, supersede graph is
-             acyclic and every reference resolves
-  paths      every backticked file path, Gradle module and ADR reference in a
-             state document exists in the tree
-  symbols    every backticked `Class.member` in a state document resolves to a
-             declaration and a member in the same file
-  legacy     state documents describe the present; historical wording must
-             point at an ADR or the changelog instead of restating history
-
-Default mode is advisory for WARN: findings are printed and only ERROR fails
-the run. `--strict` also fails on WARN. `--json` emits machine-readable output.
-
-No third-party packages, no network. Python 3.8+.
-"""
 
 from __future__ import annotations
 
@@ -33,8 +12,6 @@ from dataclasses import asdict, dataclass
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# Documents that describe the present. Evidence logs (test-devices.md) and
-# decision records (adr/) are append-only and may describe history.
 LOG_DOCS = {"docs/evidence/test-devices.md", "CHANGELOG.md"}
 
 ADR_STATUS = {
@@ -104,7 +81,6 @@ def slugify(heading: str) -> str:
 
 
 def headings(path: str) -> tuple[str, set[str], set[int], list[str]]:
-    """Return (raw text, anchor set, heading levels, code-block content lines)."""
     with open(path, encoding="utf-8", errors="replace") as handle:
         text = handle.read()
     anchors: set[str] = set()
@@ -244,8 +220,6 @@ def check_adr(docs: list[str]) -> list[Finding]:
                 findings.append(Finding("ERROR", "adr", rel(entry["path"]), 0,
                                         f"references ADR {ref}, which does not exist"))
 
-    # Every ADR number referenced anywhere must exist: a dangling reference is
-    # how a superseded or renumbered decision starts misleading readers.
     for path in docs:
         for number, line in enumerate(open(path, encoding="utf-8", errors="replace"), 1):
             for ref in set(ADR_REF.findall(line)):
@@ -253,8 +227,6 @@ def check_adr(docs: list[str]) -> list[Finding]:
                     findings.append(Finding("ERROR", "adr", rel(path), number,
                                             f"references ADR {ref}, which does not exist"))
 
-    # Supersede graph: a superseding ADR must not itself be superseded by the
-    # ADR it replaced (direct cycle), and supersession chains must terminate.
     for number, entry in entries.items():
         seen = [number]
         current = entry
@@ -272,14 +244,10 @@ def check_adr(docs: list[str]) -> list[Finding]:
     return findings
 
 
-# Documents that describe a *different* repository's layout (the F-Droid data
-# repo). Their paths are validated there, not here.
 EXTERNAL_LAYOUT_DOCS = {"docs/fdroid.md", "docs/fdroid/mr-description.md"}
 
-# Prefixes that name on-device locations, not files in this repository.
 DEVICE_PREFIXES = ("files/", "Android/data/", "sdcard/", "Movies/", "Download/")
 
-# Report filenames written by the app on device, not tracked here.
 DEVICE_FILES = {"probe.json", "ProbeRunner.json", "device-database.json"}
 
 ALL_TRACKED = ["git", "ls-files", "-co", "--exclude-standard"]
@@ -290,7 +258,6 @@ def repo_basenames(files: list[str]) -> set[str]:
     return {os.path.basename(path) for path in files} | {os.path.basename(p) for p in tracked}
 
 
-# Longest alternatives first so `.kts` is not truncated to `.kt`.
 PATH_TOKEN = re.compile(
     r"[A-Za-z0-9_./-]+\.(?:kts|kt|dart|json|md|sh|yaml|yml|xml|gradle|txt|png|jpg)"
 )
@@ -327,8 +294,6 @@ def check_paths(docs: list[str], files: list[str]) -> list[Finding]:
                     if basename in DEVICE_FILES:
                         continue
                     if "/" in candidate:
-                        # Accept repo-root, document-relative and module-relative
-                        # shorthand (the basename must still exist in the tree).
                         options = [
                             os.path.join(ROOT, candidate.lstrip("./")),
                             os.path.normpath(os.path.join(os.path.dirname(path), candidate)),
@@ -392,7 +357,6 @@ def check_symbols(docs: list[str], files: list[str]) -> list[Finding]:
                 if owner not in index:
                     if owner in external:
                         continue
-                    # Framework or third-party symbol not yet listed as external.
                     findings.append(Finding("INFO", "symbols", rel(path), number,
                                             f"external symbol, not declared here: {token}"))
                     continue
@@ -420,7 +384,6 @@ _STATE_CACHE: dict[str, set[str] | None] = {}
 
 
 def state_docs() -> set[str] | None:
-    """Paths classified as `state` in docs/registry/docs.json, if available."""
     if "value" in _STATE_CACHE:
         return _STATE_CACHE["value"]
     registry = load_registry("docs.json")
@@ -453,7 +416,6 @@ def check_legacy(docs: list[str]) -> list[Finding]:
 
 
 def check_docs_registry(docs: list[str]) -> list[Finding]:
-    """Every Markdown file is classified, and every claim path exists."""
     findings: list[Finding] = []
     registry = load_registry("docs.json")
     path = "docs/registry/docs.json"
@@ -516,8 +478,6 @@ def load_registry(name: str) -> dict:
 
 
 def check_registry(files: list[str]) -> list[Finding]:
-    """Every registry claim must resolve: file exists, symbol is declared,
-    ADR exists, and no symbol has two owners."""
     findings: list[Finding] = []
     registry = load_registry("concerns.json")
     verdicts = load_registry("verdicts.json")
@@ -619,7 +579,6 @@ def check_registry(files: list[str]) -> list[Finding]:
 
 
 def check_probe_schema(files: list[str]) -> list[Finding]:
-    """The probe schema document must match the Kotlin model it describes."""
     findings: list[Finding] = []
     model = os.path.join(ROOT, "android", "core", "probe", "src", "main", "kotlin",
                          "io", "github", "vishalsng112", "slatecam", "core", "probe",
@@ -648,7 +607,7 @@ def check_probe_schema(files: list[str]) -> list[Finding]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description="Deterministic documentation checks for SlateCam")
     parser.add_argument("--strict", action="store_true",
                         help="exit non-zero on any WARN or ERROR")
     parser.add_argument("--json", action="store_true", help="emit JSON")

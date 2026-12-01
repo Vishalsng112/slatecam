@@ -1,12 +1,4 @@
 #!/usr/bin/env bash
-# One deterministic entry point for SlateCam checks.
-#
-#   scripts/verify            documentation checks (ERROR fails, WARN advises)
-#   scripts/verify --strict   documentation checks, fail on WARN/ERROR
-#   scripts/verify --full     documentation checks, then build and unit tests
-#
-# The documentation checks are stdlib-only Python (scripts/docs_check.py), so
-# they run identically on a laptop, in CI and in an agent session.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -31,8 +23,6 @@ else
   python3 scripts/docs_gen.py --check
 fi
 
-# The ratchet: a claimed state document that is already stale is a failure,
-# not a warning. Debugging runs with an explicit --check selector skip it.
 run_stale=1
 for arg in "${passthrough[@]:-}"; do
   [[ "$arg" == "--check" ]] && run_stale=0

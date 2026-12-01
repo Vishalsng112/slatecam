@@ -1,38 +1,18 @@
 package io.github.vishalsng112.slatecam.core.ai
 
-/**
- * Phase 6 AI boundary.
- *
- * This module is contracts only. The LiteRT implementation, model assets,
- * thermal policy and UI arrive later. Every consumer must assume the engine is
- * unavailable until [AiCapabilities.available] is true.
- *
- * Rules that the implementation must keep:
- * - AI is opt-in. Nothing runs while [AiConfig.enabled] is false.
- * - Inference is frame-capped. [AiConfig.maxFramesPerSecond] is a hard ceiling.
- * - Frames stay native. An [AiFrame] carries a texture handle, never pixels
- *   over the Flutter bridge.
- * - AI results are advisory. The camera remains the authority; a focus
- *   suggestion is only applied if the focus controller accepts it.
- */
+
 enum class AiFeature {
     SUBJECT_TRACKING,
     FOCUS_ASSIST,
 }
 
-/** Runtime capabilities, filled by the future implementation after engine load. */
 data class AiCapabilities(
     val available: Boolean = false,
     val features: Set<AiFeature> = emptySet(),
     val backend: String = "none",
 )
 
-/**
- * Opt-in configuration for one AI session.
- *
- * The default is disabled. A caller must explicitly opt in and name the
- * features it wants; the engine must not infer permissions from the build.
- */
+
 data class AiConfig(
     val enabled: Boolean = false,
     val features: Set<AiFeature> = setOf(AiFeature.SUBJECT_TRACKING, AiFeature.FOCUS_ASSIST),
@@ -43,23 +23,16 @@ data class AiConfig(
     }
 
     companion object {
-        /** Conservative default until thermal profiling exists. */
         const val DEFAULT_MAX_FPS: Int = 10
     }
 }
 
-/** Texture binding used by a native frame handed to the engine. */
 enum class AiTextureTarget {
     EXTERNAL_OES,
     TEXTURE_2D,
 }
 
-/**
- * Native frame descriptor.
- *
- * The texture remains owned by the GPU module; the AI engine must borrow it for
- * the duration of one inference and must never block the GL thread.
- */
+
 data class AiFrame(
     val textureId: Int,
     val textureTarget: AiTextureTarget = AiTextureTarget.EXTERNAL_OES,
@@ -76,7 +49,6 @@ data class AiFrame(
     }
 }
 
-/** Normalised image coordinates in the range 0..1. */
 data class NormalizedRect(
     val left: Float,
     val top: Float,
@@ -102,10 +74,7 @@ data class SubjectTrack(
     }
 }
 
-/**
- * A focus recommendation in dioptres. The camera may ignore it, clamp it or
- * feed it through the normal focus ramp; AI never writes the lens directly.
- */
+
 data class FocusSuggestion(
     val diopters: Float,
     val confidence: Float,
@@ -117,7 +86,6 @@ data class FocusSuggestion(
     }
 }
 
-/** One AI output for one submitted frame. */
 data class AiFrameResult(
     val timestampNs: Long,
     val subjects: List<SubjectTrack> = emptyList(),
@@ -129,13 +97,7 @@ fun interface AiListener {
     fun onResult(result: AiFrameResult)
 }
 
-/**
- * Engine contract implemented in Phase 6.
- *
- * [configure] must stop inference when disabled and release thermal headroom.
- * [submit] may drop frames; callers should use [AiFrameGate] as well so the
- * engine is not handed work it is guaranteed to discard.
- */
+
 interface AiEngine : AutoCloseable {
     val capabilities: AiCapabilities
 
@@ -145,6 +107,5 @@ interface AiEngine : AutoCloseable {
 
     fun setListener(listener: AiListener?)
 
-    /** Clears tracking state without destroying engine resources. */
     fun reset()
 }

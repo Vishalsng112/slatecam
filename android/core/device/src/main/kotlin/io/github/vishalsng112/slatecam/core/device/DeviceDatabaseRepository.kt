@@ -13,23 +13,12 @@ import java.util.Date
 import java.util.Locale
 
 data class DeviceReportResult(
-    /** Always written; keeps adb/run-as and local debugging working. */
     val latest: File,
-    /** Opt-in archive for the device database; null for debug launches. */
     val archived: File?,
     val report: ProbeReport,
 )
 
-/**
- * Android-facing device database repository.
- *
- * The bundled database lives in this module's assets. A user database at
- * `files/device-database.json` is merged over it, so a new model or calibration
- * can be dropped in without shipping an app update. The newest report is always
- * written when a scan runs because it drives local capability gating; the
- * opt-in preference only controls the timestamped archive/export history. The
- * debug probe launch writes the same on-device files.
- */
+
 class DeviceDatabaseRepository(
     context: Context,
     private val identity: DeviceIdentity = currentIdentity(),
@@ -54,11 +43,7 @@ class DeviceDatabaseRepository(
         return database()
     }
 
-    /**
-     * Latest probe summary for this app, or null when the device has never been
-     * probed. Cached by file timestamp so a report written by the device-report
-     * screen (or dropped in over adb) is picked up without a restart.
-     */
+
     fun latestReport(): ProbeReport? {
         val file = File(appContext.filesDir, LATEST_REPORT_NAME)
         if (!file.isFile) {
@@ -102,7 +87,6 @@ class DeviceDatabaseRepository(
         prefs.edit().putBoolean(KEY_REPORT_OPT_IN, enabled).apply()
     }
 
-    /** True when the one-time first-run scan prompt was skipped. */
     fun reportPromptDismissed(): Boolean =
         prefs.getBoolean(KEY_REPORT_PROMPT_DISMISSED, false)
 
@@ -110,7 +94,6 @@ class DeviceDatabaseRepository(
         prefs.edit().putBoolean(KEY_REPORT_PROMPT_DISMISSED, true).apply()
     }
 
-    /** Probe file timestamp, independent of opt-in archiving. */
     fun latestReportAtMs(): Long? = File(appContext.filesDir, LATEST_REPORT_NAME)
         .takeIf { it.isFile }
         ?.lastModified()
@@ -121,13 +104,7 @@ class DeviceDatabaseRepository(
     fun lastReportAtMs(): Long? =
         prefs.getLong(KEY_LAST_REPORT_AT_MS, -1L).takeIf { it > 0L }
 
-    /**
-     * Runs the prober and persists a summary report.
-     *
-     * Blocking: call from a background thread. `requireOptIn = false` is only
-     * for the explicit debug launch extra; user-facing calls must honour the
-     * preference.
-     */
+
     fun runReport(requireOptIn: Boolean = true): DeviceReportResult {
         if (requireOptIn && !reportOptIn()) {
             throw IllegalStateException("device reports are opt-in")
@@ -155,7 +132,6 @@ class DeviceDatabaseRepository(
         return DeviceReportResult(latest = latest, archived = archive, report = report)
     }
 
-    /** Imports a reviewed database, validates it, then reloads merged data. */
     fun importDatabase(jsonText: String): DeviceDatabase {
         val incoming = DeviceDatabase.fromJson(jsonText)
         val problems = incoming.validate()

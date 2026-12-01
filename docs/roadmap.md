@@ -126,7 +126,8 @@ Detailed tasks, notes and priorities are in [`backlog.md`](backlog.md).
 | Area | Status |
 |---|---|
 | Shutter angle, flicker floor, metering patterns, AE response | Done |
-| CAF / AF / MF / SAF-C focus with tap-to-focus and peaking | Done |
+| CAF / AF / MF focus with tap-to-focus and peaking | Done |
+| Software AF engine | Removed — CAF is the default; a replacement needs a new design |
 | Phase-detect / hybrid AF | Blocked (no Camera2 control) |
 | RAW burst → DNG sequence | Planned |
 | Photo mode | Decision |
@@ -144,7 +145,7 @@ Detailed tasks, notes and priorities are in [`backlog.md`](backlog.md).
 | Dual-session switch with `dualSessionSwitch` verdict | Done |
 | Per-lens exposure trim and automatic lens matching | Done |
 | Named shoot profiles (save/apply/rename/delete) | Done |
-| Focus / AE lock | Planned |
+| Focus / AE lock | Done — independent, visible, capability-gated |
 | Marked focus pull A→B (rack focus) | Planned |
 | Hidden logical lens stability | Planned |
 | Logical handoff FOV calibration | Planned |
@@ -302,7 +303,6 @@ Recording core is complete. The remaining items are re-homed, not dropped:
 
 ### Phase 5.5 — remaining (open)
 
-- Focus and AE lock independent of each other, with the locked state visible.
 - A marked A→B focus pull runs in the requested time without overshoot.
 - A hidden logical lens survives a front→back→front round trip, or is kept
   excluded with a verdict.

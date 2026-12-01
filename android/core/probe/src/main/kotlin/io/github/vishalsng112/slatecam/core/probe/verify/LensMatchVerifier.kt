@@ -22,12 +22,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
 
-/**
- * Measures the converged 3A state of two same-facing lenses and reports the
- * trim the automatic switch path would apply. This is a measurement, not a
- * pass/fail gate on image quality: the check passes when both cameras produced
- * a usable sample.
- */
+
 class LensMatchVerifier(private val context: Context) {
 
     fun verify(cameraA: CameraInfo, cameraB: CameraInfo): VerificationCheck {

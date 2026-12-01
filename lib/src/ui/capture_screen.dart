@@ -49,8 +49,6 @@ class _CaptureScreenState extends State<CaptureScreen>
     null,
   );
 
-  /// The control sheet lives in a separate route, so it needs its own live
-  /// state feed; the capture chrome keeps using [_state] plus setState.
   final _CameraStateNotifier _stateNotifier = _CameraStateNotifier(null);
 
   String? _lastClipPath;
@@ -61,7 +59,6 @@ class _CaptureScreenState extends State<CaptureScreen>
   bool _reportPromptHandled = false;
   String? _lastReportError;
 
-  /// Centre-of-frame confirmation for take start, save-in-progress and saved.
   final ValueNotifier<_TakeCue?> _takeCue = ValueNotifier<_TakeCue?>(null);
   Timer? _takeCueTimer;
   bool _takeActive = false;
@@ -95,10 +92,6 @@ class _CaptureScreenState extends State<CaptureScreen>
     super.dispose();
   }
 
-  /// Android resets runtime permissions when app data is cleared, so a first
-  /// launch (or a reinstall) must not try to open the camera before the user
-  /// has answered the prompt. Opening early throws a SecurityException and
-  /// leaves nothing to recover with, so we ask first and retry on resume.
   Future<void> _autoOpen({bool prompt = true}) async {
     if (!mounted || _textureId != null || _busy) return;
     final probeMode = await _host.isProbeMode();
@@ -124,14 +117,10 @@ class _CaptureScreenState extends State<CaptureScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // The permission prompt pauses and resumes the activity; re-checking here
-    // is what makes the first-run flow recover after the user taps Allow.
     if (state == AppLifecycleState.resumed && _textureId == null && !_busy) {
       _autoOpen(prompt: false);
     }
     if (state == AppLifecycleState.resumed && _textureId != null) {
-      // Permission can be granted from the system prompt/settings while the
-      // camera stays open; re-enumerate inputs and retry the monitor.
       _host.refreshAudioInputs();
     }
   }
@@ -149,9 +138,6 @@ class _CaptureScreenState extends State<CaptureScreen>
     _maybePromptForDeviceReport(state);
   }
 
-  /// Merges the high-frequency readouts into the last full state. This keeps
-  /// the live part of the UI updating without re-sending the heavy recording
-  /// mode / profile / device lists on every analysis tick.
   void _onTelemetry(CameraTelemetry telemetry) {
     final state = _state;
     if (!mounted || state == null) return;
@@ -189,8 +175,6 @@ class _CaptureScreenState extends State<CaptureScreen>
     state.waveformBins = telemetry.waveformBins;
     _telemetry.value = telemetry;
     _syncTakeFeedback(state);
-    // The sheet only needs a rebuild when record state or the clock changes;
-    // ISO/shutter/zoom already arrive through [_telemetry] builders.
     if (state.isRecording != wasRecording ||
         state.isRecordingPaused != wasPaused ||
         state.recordingSeconds != wasSeconds) {
@@ -199,8 +183,6 @@ class _CaptureScreenState extends State<CaptureScreen>
     _notifyClipAndError(state);
   }
 
-  /// The audio meter is deliberately separate from camera telemetry so the
-  /// 10 Hz update only rebuilds the meter, not the console or the viewfinder.
   void _onLevel(LevelTelemetry level) {
     _level.value = level;
   }
@@ -215,8 +197,6 @@ class _CaptureScreenState extends State<CaptureScreen>
       _lastClipPath = state.clipPath;
       final path = state.clipPath!;
       final name = path.split('/').last;
-      // A subsequent take may already be running when the previous file
-      // finishes finalizing; do not interrupt its REC cue with stale stats.
       if (!_takeActive) {
         _setTakeCue(
           _TakeCue(
@@ -234,16 +214,11 @@ class _CaptureScreenState extends State<CaptureScreen>
     final error = state.recordingError ?? state.error;
     if (error != null && error != _lastError) {
       _lastError = error;
-      // A failed finalize never produces a clip; do not leave "Saving"
-      // hanging in the frame. The snackbar carries the reason.
       if (_takeCue.value?.kind == _TakeCueKind.saving) _setTakeCue(null);
       _showSnack(_openErrorMessage(error), UiTokens.danger);
     }
   }
 
-  /// Turns the recording flag into one start cue, one saving cue and a haptic
-  /// tick per take. Telemetry and full-state pushes both call this, so the
-  /// [_takeActive] edge guard is what keeps it to one cue per event.
   void _syncTakeFeedback(CameraState state) {
     if (state.isRecording) {
       _lastTakeSeconds = state.recordingSeconds;
@@ -303,8 +278,6 @@ class _CaptureScreenState extends State<CaptureScreen>
     }
   }
 
-  /// First-run setup: a device that has never been probed gets one explicit
-  /// Scan/Skip prompt. Skipping is remembered so the prompt never nags.
   void _maybePromptForDeviceReport(CameraState state) {
     if (!mounted || _reportPromptScheduled || _reportPromptOpen) return;
     if (_reportPromptHandled || _sheetOpen) return;
@@ -434,8 +407,6 @@ class _CaptureScreenState extends State<CaptureScreen>
           final height = MediaQuery.sizeOf(sheetContext).height * 0.68;
           return Column(
             children: [
-              // The exposed viewfinder above the sheet closes the sheet on a
-              // downward swipe or a tap, so the same slide works everywhere.
               Expanded(
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
@@ -461,8 +432,6 @@ class _CaptureScreenState extends State<CaptureScreen>
     if (snapshot != null) _maybePromptForDeviceReport(snapshot);
   }
 
-  /// Landscape keeps the viewfinder visible: the same deck becomes a full-height
-  /// panel docked to the right edge instead of a bottom sheet.
   Future<void> _openSideControls() async {
     await showGeneralDialog<void>(
       context: context,
@@ -759,14 +728,7 @@ class _CaptureScreenState extends State<CaptureScreen>
     );
   }
 
-  /// [Positioned] must be a direct child of [Stack]. Keeping the telemetry
-  /// builders above the Stack made the parent-data update a release-only crash
-  /// (`ParentData` cast to `StackParentData`): debug validates the ancestor and
-  /// skips the update, release applies it and throws, which left the viewfinder
-  /// unpainted. The builders therefore live inside the positioned widgets.
   Widget _previewView(CameraState state) {
-    // A small inset keeps the recording border inside the physical screen on
-    // every aspect ratio. The texture itself is centred and contained.
     final short = MediaQuery.sizeOf(context).height < 480;
     return Padding(
       padding: EdgeInsets.symmetric(
@@ -785,22 +747,11 @@ class _CaptureScreenState extends State<CaptureScreen>
     );
   }
 
-  /// mcpro-inspired studio frame.
-  ///
-  /// Everything is anchored to an edge: quick tools and status at the top,
-  /// exposure at the left, record and zoom at the right, actions at the bottom.
-  /// The image sits between them on a true-black canvas so no control covers
-  /// the frame that reaches the encoder.
   Widget _studioChrome(CameraState state) {
     final size = MediaQuery.sizeOf(context);
     final compact = size.width < 720 || size.height < 560;
-    // Short landscape (phone turned sideways) gets denser chrome so the
-    // viewfinder keeps as much height as possible.
     final dense = size.height < 480;
     if (dense) {
-      // Short landscape: the bars overlay the image instead of reserving height,
-      // so a 16:9 viewfinder can use the full screen height (and is much wider)
-      // while the controls still sit on the pillar/top edges.
       return SafeArea(
         minimum: EdgeInsets.zero,
         child: Stack(
@@ -839,8 +790,6 @@ class _CaptureScreenState extends State<CaptureScreen>
       minimum: EdgeInsets.zero,
       child: Column(
         children: [
-          // While the deck is open the sheet is the only chrome: the bars would
-          // otherwise show through the now-translucent surface.
           if (!_sheetOpen) _mcTopBar(state, compact: compact, dense: dense),
           Expanded(
             child: Stack(fit: StackFit.expand, children: [_previewView(state)]),
@@ -873,8 +822,6 @@ class _CaptureScreenState extends State<CaptureScreen>
       child: Stack(
         alignment: Alignment.center,
         children: [
-          // The shooting tools are one centred cluster. The format moved to
-          // the bottom bar and VF mode sits separately at the top-right.
           Center(
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -958,7 +905,6 @@ class _CaptureScreenState extends State<CaptureScreen>
               ],
             ),
           ),
-          // Viewfinder quality is a display setting, kept apart from the tools.
           Align(
             alignment: Alignment.centerRight,
             child: Padding(
@@ -1080,6 +1026,32 @@ class _CaptureScreenState extends State<CaptureScreen>
                 : null,
             onTap: _openControls,
           ),
+          const SizedBox(height: 3),
+          Row(
+            children: [
+              Expanded(
+                child: _mcLockChip(
+                  key: UiKeys.readout('ae-lock'),
+                  label: 'AE-L',
+                  locked: state.aeLocked,
+                  enabled: state.aeLockAvailable,
+                  reason: 'AE lock is available in AE and P',
+                  onTap: () => _host.setAeLock(!state.aeLocked),
+                ),
+              ),
+              const SizedBox(width: 3),
+              Expanded(
+                child: _mcLockChip(
+                  key: UiKeys.readout('af-lock'),
+                  label: 'AF-L',
+                  locked: state.focusLocked,
+                  enabled: state.focusLockAvailable,
+                  reason: 'This lens cannot hold a focus distance',
+                  onTap: () => _host.setFocusLock(!state.focusLocked),
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 4),
           SizedBox(
             height: 30,
@@ -1108,7 +1080,6 @@ class _CaptureScreenState extends State<CaptureScreen>
     );
   }
 
-  /// Zoom stops centred on the right edge. Record moved to the bottom bar.
   Widget _mcZoomRail(CameraState state, {required bool compact}) {
     return KeyedSubtree(
       key: UiKeys.rail,
@@ -1159,7 +1130,6 @@ class _CaptureScreenState extends State<CaptureScreen>
         children: [
           Row(
             children: [
-              // Left thumb order: settings, clips, then camera switch.
               _mcTool(
                 key: UiKeys.controls,
                 icon: Icons.tune,
@@ -1242,17 +1212,12 @@ class _CaptureScreenState extends State<CaptureScreen>
               ),
             ],
           ),
-          // Recording configuration, centred on the bottom edge.
           FittedBox(fit: BoxFit.scaleDown, child: _formatChip(state)),
         ],
       ),
     );
   }
 
-  /// Single-mode lens switcher at the bottom centre of the frame.
-  ///
-  /// Vlog hides it because that mode shows the set in the Vlog & profiles card
-  /// and uses the integrated back-lens zoom rail.
   Widget _singleLensStrip(CameraState state, {required bool compact}) {
     final lenses = state.lensSetLenses;
     if (lenses.isEmpty) return const SizedBox.shrink();
@@ -1458,7 +1423,6 @@ class _CaptureScreenState extends State<CaptureScreen>
     );
   }
 
-  /// Compact recording format shared by the bottom pill and the take cue.
   String _recordingFormatLabel(CameraState state) {
     final matches = state.recordingModes.where(
       (candidate) => candidate.id == state.recordingMode,
@@ -1615,6 +1579,72 @@ class _CaptureScreenState extends State<CaptureScreen>
         iconSize: size * 0.46,
         selected: selected,
         onPressed: onTap,
+      ),
+    );
+  }
+
+  Widget _mcLockChip({
+    Key? key,
+    required String label,
+    required bool locked,
+    required bool enabled,
+    required String reason,
+    required VoidCallback onTap,
+  }) {
+    final color = !enabled
+        ? UiTokens.muted
+        : locked
+        ? UiTokens.accent
+        : Colors.white;
+    return Semantics(
+      key: key,
+      button: true,
+      selected: locked,
+      enabled: enabled,
+      label: label == 'AE-L' ? 'AE lock' : 'Focus lock',
+      child: Tooltip(
+        message: !enabled
+            ? reason
+            : locked
+            ? 'Tap to release'
+            : 'Tap to hold',
+        child: Material(
+          color: locked ? UiTokens.selectedFill : UiTokens.chromeDark,
+          child: InkWell(
+            onTap: enabled ? onTap : null,
+            child: Container(
+              height: 24,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                border: Border.all(
+                  color: locked
+                      ? UiTokens.accent
+                      : Colors.white.withValues(alpha: 0.18),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    locked ? Icons.lock : Icons.lock_open_outlined,
+                    size: 10,
+                    color: color,
+                  ),
+                  const SizedBox(width: 3),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 9,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.4,
+                      color: color,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -1787,7 +1817,6 @@ class _CaptureScreenState extends State<CaptureScreen>
     'continuous' => 'CAF',
     'auto' => 'AF',
     'manual' => 'MF',
-    'software' => 'SAF-C',
     _ => humanizeWireValue(mode).toUpperCase(),
   };
 
@@ -1815,8 +1844,6 @@ class _CaptureScreenState extends State<CaptureScreen>
     return '';
   }
 
-  /// Viewfinder resolution picker. It only changes the preview surface: the
-  /// camera stream, encoder and recorded file stay at the recording mode.
   Widget _viewfinderQuality(CameraState state, {bool compact = false}) {
     final output = state.previewOutputWidth > 0
         ? '${state.previewOutputWidth}×${state.previewOutputHeight}'
@@ -1863,7 +1890,6 @@ class _CaptureScreenState extends State<CaptureScreen>
           _sensorPreview,
         ),
       ],
-      // Same circular chrome as the torch/grid/histogram tools.
       child: SizedBox(
         width: compact ? 34 : 38,
         height: compact ? 34 : 38,
@@ -1914,9 +1940,6 @@ class _CaptureScreenState extends State<CaptureScreen>
   }
 
   Widget _previewTexture(CameraState state) {
-    // The GL pipeline renders the same sensor-upright frame for preview and
-    // encoder. Flutter applies the display quarter turn from the MP4 hint, so
-    // the viewfinder is exactly the composition that will play back.
     final outputWidth = state.previewOutputWidth > 0
         ? state.previewOutputWidth
         : state.previewWidth;
@@ -1940,8 +1963,6 @@ class _CaptureScreenState extends State<CaptureScreen>
       texture = RotatedBox(quarterTurns: turns, child: texture);
     }
 
-    // Never crop the viewfinder: the red recording border is drawn in this
-    // exact box, so it outlines the frame that reaches the encoder.
     return Align(
       alignment: Alignment.center,
       child: AspectRatio(
@@ -1977,10 +1998,6 @@ class _CaptureScreenState extends State<CaptureScreen>
         MediaQuery.sizeOf(context).width < 720 ||
         MediaQuery.sizeOf(context).height < 560;
 
-    // Only the image surface owns tap-to-focus and swipe-up-to-open. Every
-    // interactive overlay is a later Stack child, so it receives its own
-    // pointer first and the preview gesture never sees zoom-rail drags, lens
-    // taps or future controls added above the image.
     final preview = SwipeUpDetector(
       onSwipeUp: _openControls,
       child: GestureDetector(
@@ -2005,8 +2022,6 @@ class _CaptureScreenState extends State<CaptureScreen>
               clipBehavior: Clip.hardEdge,
               child: texture,
             ),
-            // The border lives inside the same aspect box as the texture, so
-            // preview and take frame can never drift apart on any aspect.
             ValueListenableBuilder<CameraTelemetry?>(
               valueListenable: _telemetry,
               builder: (context, telemetry, _) {
@@ -2045,9 +2060,6 @@ class _CaptureScreenState extends State<CaptureScreen>
                 right: 8,
                 child: IgnorePointer(child: FalseColorLegend()),
               ),
-            // Silent take feedback, centred on the frame. An overlay instead
-            // of a sound keeps the cue out of the recorded mic and independent
-            // of the ringer/silent mode.
             Positioned.fill(
               child: IgnorePointer(
                 child: Center(
@@ -2080,7 +2092,6 @@ class _CaptureScreenState extends State<CaptureScreen>
             left: 6,
             top: 6,
             width: compact ? 148 : 196,
-            // Leave the bottom band for the monitor cards when they are on.
             height: (_showHistogram || _showWaveform)
                 ? size.height * (size.height < 360 ? 0.72 : 0.54)
                 : size.height - 12,
@@ -2171,8 +2182,6 @@ class _CaptureScreenState extends State<CaptureScreen>
   }
 
   void _focusAt(double dx, double dy, int turns, Offset reticle) {
-    // Undo the presentation rotation before handing the point to the GL
-    // viewfinder-to-buffer transform.
     final (x, y) = switch (turns % 4) {
       1 => (dy, 1 - dx),
       2 => (1 - dx, 1 - dy),
@@ -2215,7 +2224,6 @@ class _CaptureScreenState extends State<CaptureScreen>
       ),
       compact: compact,
     );
-    // Short landscape has no vertical room: put the two cards side by side.
     if (compact && _showHistogram && _showWaveform) {
       return Row(
         key: UiKeys.monitors,
@@ -2294,7 +2302,6 @@ class _StateListener implements SlateCamFlutterApi {
   Future<void> onLevel(LevelTelemetry level) async => _onLevel(level);
 }
 
-/// A single centre-frame recording confirmation.
 enum _TakeCueKind { recording, saving, saved }
 
 class _TakeCue {
@@ -2311,8 +2318,6 @@ class _TakeCue {
   final String? fileName;
 }
 
-/// Forces a rebuild even when telemetry mutates the same [CameraState]
-/// instance, so the control sheet tracks live ISO/shutter/recording values.
 class _CameraStateNotifier extends ValueNotifier<CameraState?> {
   _CameraStateNotifier(super.value);
 

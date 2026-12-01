@@ -13,6 +13,17 @@ class _FakeHost implements SlateCamHostApi {
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
+class _LockHost extends _FakeHost {
+  bool? aeLock;
+  bool? focusLock;
+
+  @override
+  Future<void> setAeLock(bool locked) async => aeLock = locked;
+
+  @override
+  Future<void> setFocusLock(bool locked) async => focusLock = locked;
+}
+
 ControlDeck _deck({
   VoidCallback? onClose,
   CameraState? state,
@@ -27,10 +38,11 @@ ControlDeck _deck({
   ValueChanged<double>? onMonitorOpacityChanged,
   GuideType guideType = GuideType.thirds,
   ValueChanged<GuideType>? onGuideTypeChanged,
+  SlateCamHostApi? host,
 }) {
   return ControlDeck(
     state: state ?? cameraStateFixture(),
-    host: _FakeHost(),
+    host: host ?? _FakeHost(),
     onClose: onClose ?? () {},
     onCloseCamera: () {},
     onOpenClips: () {},
@@ -106,10 +118,9 @@ void main() {
     expect(find.text('Shutter speed'), findsOneWidget);
     expect(find.text('SHUTTER ANGLE'), findsOneWidget);
     expect(find.textContaining('Shutter limit'), findsOneWidget);
-    expect(find.text('SAF-C'), findsOneWidget);
-    expect(find.text('SAF-C TUNING'), findsOneWidget);
-    expect(find.text('AF sensitivity'), findsOneWidget);
-    expect(find.text('AF speed'), findsOneWidget);
+    expect(find.text('CAF'), findsOneWidget);
+    expect(find.text('AF sensitivity'), findsNothing);
+    expect(find.text('AF speed'), findsNothing);
     expect(find.text('AUDIO INPUT'), findsOneWidget);
     expect(find.text('Gain'), findsOneWidget);
     expect(find.text('50 Hz'), findsOneWidget);
@@ -120,6 +131,49 @@ void main() {
     expect(find.text('IMAGE PROCESSING'), findsOneWidget);
     expect(find.text('DIAGNOSTICS'), findsOneWidget);
     expect(find.text('Last clip'), findsNothing);
+  });
+
+  testWidgets('AE and focus locks toggle through the host', (tester) async {
+    final host = _LockHost();
+    final state = cameraStateFixture();
+    await _pumpDeck(tester, _deck(state: state, host: host));
+
+    await tester.tap(find.text('AE-L'));
+    await tester.pump();
+    expect(host.aeLock, isTrue);
+
+    await tester.tap(find.text('AF-L'));
+    await tester.pump();
+    expect(host.focusLock, isTrue);
+
+    state.aeLocked = true;
+    state.focusLocked = true;
+    await _pumpDeck(tester, _deck(state: state, host: host));
+    expect(find.textContaining('Lens frozen at'), findsOneWidget);
+
+    await tester.tap(find.text('AE-L'));
+    await tester.pump();
+    expect(host.aeLock, isFalse);
+
+    await tester.tap(find.text('AF-L'));
+    await tester.pump();
+    expect(host.focusLock, isFalse);
+  });
+
+  testWidgets('locks are disabled when the camera cannot hold them', (
+    tester,
+  ) async {
+    final host = _LockHost();
+    final state = cameraStateFixture();
+    state.aeLockAvailable = false;
+    state.focusLockAvailable = false;
+    await _pumpDeck(tester, _deck(state: state, host: host));
+
+    await tester.tap(find.text('AE-L'));
+    await tester.tap(find.text('AF-L'));
+    await tester.pump();
+    expect(host.aeLock, isNull);
+    expect(host.focusLock, isNull);
   });
 
   testWidgets('frame rates are grouped and high-speed is labelled', (
@@ -202,7 +256,9 @@ void main() {
     expect(disabledNtsc.onSelected, isNull);
   });
 
-  testWidgets('creative LUTs list and import on a look profile', (tester) async {
+  testWidgets('creative LUTs list and import on a look profile', (
+    tester,
+  ) async {
     final state = cameraStateFixture();
     state.profile = 'slatelook';
     state.creativeLuts = const ['none', 'lut:Warm'];

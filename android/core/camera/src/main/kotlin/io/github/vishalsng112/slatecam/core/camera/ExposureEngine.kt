@@ -7,7 +7,6 @@ import kotlin.math.log2
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
-/** Exposure modes exposed by the capture engine. */
 enum class ExposureMode(val wireValue: String, val label: String) {
     AE("AE", "AE"),
     PROGRAM("P", "P"),
@@ -23,7 +22,6 @@ enum class ExposureMode(val wireValue: String, val label: String) {
     }
 }
 
-/** Conversion from a metered [MeterSample] to an exposure correction. */
 class ExposureController(
     private val deadBandEv: Float = 0.06f,
 ) {
@@ -72,22 +70,11 @@ class ExposureController(
     }
 }
 
-/**
- * Recording-safe shutter limits.
- *
- * The floor is two mains flicker periods:
- * - 50 Hz → 20 ms (1/50 s)
- * - 60 Hz → 16.67 ms (1/60 s)
- *
- * That avoids the low-frame-rate ghosting this camera must avoid. Faster
- * shutters stay available across the sensor's whole range. The active capture
- * frame rate can tighten the floor further, but never loosen it.
- */
+
 object ExposureLimits {
     const val MIN_FPS_50_HZ = 50
     const val MIN_FPS_60_HZ = 60
 
-    /** Flicker-derived ghost floor for the active anti-banding mode. */
     fun maxExposureNs(
         antibanding: String,
         region: String? = Locale.getDefault().country,
@@ -97,10 +84,7 @@ object ExposureLimits {
         return step * 2L
     }
 
-    /**
-     * Clamp to the flicker ceiling, then to the capture frame period so a take
-     * can never ask for a frame longer than the stream can deliver.
-     */
+
     fun clampExposure(
         ns: Long,
         antibanding: String,

@@ -3,11 +3,7 @@ package io.github.vishalsng112.slatecam.core.codec
 import android.content.Context
 import android.media.AudioRecord
 
-/**
- * Pre-roll metering without an encoder. Holds the selected input while the
- * camera is open so the console shows usable levels before a take; the recorder
- * stops this monitor before opening its own AudioRecord.
- */
+
 class AudioMonitor(private val context: Context) {
 
     @Volatile
@@ -22,21 +18,17 @@ class AudioMonitor(private val context: Context) {
     private var record: AudioRecord? = null
     private var thread: Thread? = null
 
-    /** Platform source used by the open record, e.g. `unprocessed`. */
     @Volatile
     var sourceLabel: String? = null
         private set
 
-    /** Sample rate and channel count the monitor actually opened. */
     @Volatile
     var format: AudioCaptureFormat? = null
         private set
 
-    /** Called on the monitor thread for every PCM buffer. */
     @Volatile
     var onLevel: ((AudioLevel) -> Unit)? = null
 
-    /** Called on the monitor thread when the input cannot be opened or dies. */
     @Volatile
     var onFailure: ((String) -> Unit)? = null
 

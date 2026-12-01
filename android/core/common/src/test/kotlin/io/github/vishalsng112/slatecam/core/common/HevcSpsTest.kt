@@ -48,9 +48,6 @@ class HevcSpsTest {
 
     @Test
     fun `hvcC configuration record is parsed`() {
-        // This is the shape MediaCodec returns in csd-0. It has no start codes
-        // and uses 2-byte NAL lengths inside a type array, which the old parser
-        // could not read at all (profile_idc came back null on a real clip).
         val record = hvcC(profileIdc = 2, bitDepthLuma = 10, nalType = 33)
 
         val info = HevcSps.parse(record)
@@ -67,7 +64,7 @@ class HevcSpsTest {
             profileIdc = 2,
             bitDepthLuma = 10,
             nalType = 33,
-            sps = byteArrayOf(0x42, 0x01, 0x00), // truncated SPS
+            sps = byteArrayOf(0x42, 0x01, 0x00),
         )
 
         val info = HevcSps.parse(record)
@@ -79,8 +76,8 @@ class HevcSpsTest {
 
     @Test
     fun `sps is found after other nal units`() {
-        val vps = byteArrayOf(0x40, 0x01, 0x0C, 0x01) // nal type 32
-        val pps = byteArrayOf(0x44, 0x01, 0xC0.toByte()) // nal type 34
+        val vps = byteArrayOf(0x40, 0x01, 0x0C, 0x01)
+        val pps = byteArrayOf(0x44, 0x01, 0xC0.toByte())
         val info = HevcSps.parse(
             annexB(vps, spsNal(profileIdc = 2, bitDepthLuma = 10), pps),
         )
@@ -131,30 +128,29 @@ class HevcSpsTest {
         ) + nal
     }
 
-    /** Builds a syntactically valid SPS through `bit_depth_chroma_minus8`. */
     private fun spsNal(profileIdc: Int, bitDepthLuma: Int): ByteArray {
         val bits = BitWriter()
-        bits.u(0, 4) // sps_video_parameter_set_id
-        bits.u(0, 3) // sps_max_sub_layers_minus1
-        bits.u(1, 1) // sps_temporal_id_nesting_flag
-        bits.u(0, 2) // general_profile_space
-        bits.u(0, 1) // general_tier_flag
+        bits.u(0, 4)
+        bits.u(0, 3)
+        bits.u(1, 1)
+        bits.u(0, 2)
+        bits.u(0, 1)
         bits.u(profileIdc, 5)
-        bits.u(0, 32) // general_profile_compatibility_flag
-        bits.u(0, 1) // progressive
-        bits.u(0, 1) // interlaced
-        bits.u(0, 1) // non_packed
-        bits.u(1, 1) // frame_only
-        bits.u(0, 44) // constraint flags
-        bits.u(120, 8) // general_level_idc
-        bits.ue(0) // sps_seq_parameter_set_id
-        bits.ue(1) // chroma_format_idc
-        bits.ue(1920) // pic_width_in_luma_samples
-        bits.ue(1080) // pic_height_in_luma_samples
-        bits.u(0, 1) // conformance_window_flag
+        bits.u(0, 32)
+        bits.u(0, 1)
+        bits.u(0, 1)
+        bits.u(0, 1)
+        bits.u(1, 1)
+        bits.u(0, 44)
+        bits.u(120, 8)
+        bits.ue(0)
+        bits.ue(1)
+        bits.ue(1920)
+        bits.ue(1080)
+        bits.u(0, 1)
         bits.ue(bitDepthLuma - 8)
         bits.ue(bitDepthLuma - 8)
-        bits.u(1, 1) // rbsp_stop_one_bit
+        bits.u(1, 1)
         val rbsp = bits.toByteArray()
         return byteArrayOf(0x42, 0x01) + rbsp
     }
@@ -168,7 +164,6 @@ class HevcSpsTest {
         return out.toByteArray()
     }
 
-    /** Minimal hvcC with one array of [nalType] carrying [sps]. */
     private fun hvcC(
         profileIdc: Int,
         bitDepthLuma: Int,
@@ -176,24 +171,24 @@ class HevcSpsTest {
         sps: ByteArray = spsNal(profileIdc, bitDepthLuma),
     ): ByteArray {
         val header = mutableListOf<Byte>()
-        header += 1 // configurationVersion
+        header += 1
         header += profileIdc.toByte()
-        repeat(4) { header += 0 } // compatibility flags
-        repeat(6) { header += 0 } // constraint flags
-        header += 120.toByte() // level_idc
+        repeat(4) { header += 0 }
+        repeat(6) { header += 0 }
+        header += 120.toByte()
         header += 0xF0.toByte()
         header += 0x00
-        header += 0xFC.toByte() // parallelismType
-        header += (0xFC or 1).toByte() // chromaFormat = 4:2:0
+        header += 0xFC.toByte()
+        header += (0xFC or 1).toByte()
         header += (0xF8 or (bitDepthLuma - 8)).toByte()
         header += (0xF8 or (bitDepthLuma - 8)).toByte()
         header += 0
         header += 0
-        header += 0x03 // lengthSizeMinusOne = 3
-        header += 1 // numOfArrays
-        header += (0x80 or nalType).toByte() // array_completeness | NAL type
+        header += 0x03
+        header += 1
+        header += (0x80 or nalType).toByte()
         header += 0
-        header += 1 // numNalus
+        header += 1
         header += ((sps.size ushr 8) and 0xFF).toByte()
         header += (sps.size and 0xFF).toByte()
         header += sps.toList()

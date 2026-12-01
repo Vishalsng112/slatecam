@@ -121,9 +121,7 @@ class PictureProfileLibraryTest {
             colorDepthY = -2,
         )
         val keys = ProfileSettings.EDITOR_KEYS
-        // Every editor key resets to identity when applied together.
         assertEquals(ProfileSettings.DEFAULTS, keys.fold(changed) { acc, key -> acc.reset(key) })
-        // And each key is individually accepted by the library.
         keys.forEach { key ->
             assertEquals(ProfileSettings.DEFAULTS, ProfileSettings.DEFAULTS.reset(key))
         }

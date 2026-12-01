@@ -15,13 +15,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
-/**
- * Tries to configure two cameras at once, using only pairs the platform reports
- * through `getConcurrentCameraIds`.
- *
- * Devices often advertise concurrency and then fail at stream configuration, so
- * this is a verification check, not a capability flag.
- */
+
 class ConcurrentSessionVerifier(private val context: Context) {
 
     fun verify(): VerificationCheck {
@@ -132,8 +126,6 @@ class ConcurrentSessionVerifier(private val context: Context) {
             devices.values.forEach { runCatching { it.close() } }
             surfaces.forEach { runCatching { it.release() } }
             textures.forEach { runCatching { it.release() } }
-            // device.close() dispatches onClosed on this executor; shutting it down
-            // immediately crashes some vendor camera stacks.
             handler.postDelayed({ thread.quitSafely() }, 500)
         }
     }

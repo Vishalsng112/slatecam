@@ -28,12 +28,7 @@ import kotlin.math.roundToInt
 import java.time.Instant
 import java.util.UUID
 
-/**
- * Orchestrates a probe run. Blocking: call from a background thread.
- *
- * Every platform read is best-effort; a vendor HAL that throws on one
- * characteristic must not abort the whole report.
- */
+
 class ProbeRunner(private val context: Context) {
 
     fun run(kind: String = "summary", verify: Boolean = true): ProbeReport {
@@ -62,9 +57,6 @@ class ProbeRunner(private val context: Context) {
         val encoders = EncoderSource().read(warnings)
         val audio = AudioSource.read(context)
 
-        // Verify every size the app can record in 10-bit, and every lens that
-        // participates in a shoot set. A verdict covers only the size and camera
-        // that were actually exercised.
         val primaryCameraInfo = cameras
             .filter { it.facing == "back" }
             .minWithOrNull(
@@ -79,9 +71,6 @@ class ProbeRunner(private val context: Context) {
             .filter { it.tenBit }
             .map { it.width to it.height }
             .toSet()
-        // Verify the sizes this device actually claims, not a fixed test-bench
-        // list. Largest first so UHD evidence is preferred; a device whose
-        // 10-bit path is only exposed below UHD still gets a verdict.
         val sizesToVerify = claimedTenBitSizes
             .sortedWith(
                 compareByDescending<Pair<Int, Int>> { it.first.toLong() * it.second }
@@ -158,8 +147,6 @@ class ProbeRunner(private val context: Context) {
         } else {
             emptyList()
         }
-        // Run last: opening a vendor-hidden logical camera can disturb the
-        // camera list for the checks above.
         val logicalZoomChecks = if (verify) {
             cameras
                 .filter { it.logicalZoom?.handoffEligible == true }
@@ -172,9 +159,6 @@ class ProbeRunner(private val context: Context) {
         } else {
             emptyList()
         }
-        // Same-facing adjacent lenses are the ones a Lens set switches between.
-        // Measure the trim the runtime would apply; this is evidence for the
-        // device database, not a user calibration gate.
         val lensMatchChecks = if (verify) {
             val verifier = LensMatchVerifier(context)
             cameras
@@ -194,9 +178,6 @@ class ProbeRunner(private val context: Context) {
             emptyList()
         }
 
-        // A device is cinema-capable when any claimed size passed both halves
-        // on the primary camera. Requiring UHD specifically would lock out
-        // devices whose P010 path exists only at FHD or a 4:3 size.
         val passingEncodeSizes = encodeOutcomes
             .filter { it.check.status == "pass" }
             .map { it.width to it.height }
@@ -234,8 +215,6 @@ class ProbeRunner(private val context: Context) {
         val encodersWithVerification = encoders.map { encoder ->
             when (encoder.mime) {
                 "video/hevc" -> {
-                    // Credit only a codec that produced output. Everyone else
-                    // stays not_run rather than inheriting a pass.
                     val verified = if (encoder.name in passingCodecs) "pass" else "not_run"
                     encoder.copy(main10Verified = verified)
                 }
@@ -246,8 +225,6 @@ class ProbeRunner(private val context: Context) {
             }
         }
 
-        // A preset is verified only when the encoder passed at that size and the
-        // session for that exact camera and size also passed.
         val verifiedSizesByCamera = buildMap<String, MutableSet<Pair<Int, Int>>> {
             sessionResults.forEach { result ->
                 val sizeIndex = sizesToVerify.indexOf(result.width to result.height)
@@ -363,11 +340,7 @@ class ProbeRunner(private val context: Context) {
         val check: VerificationCheck,
     )
 
-    /**
-     * Cameras whose 10-bit path is worth exercising outside the primary lens:
-     * exposed or probe-openable, de-duplicated by facing/role/focal length so
-     * logical aliases do not repeat the same session.
-     */
+
     private fun uniqueVerificationCameras(
         cameras: List<CameraInfo>,
         primaryId: String?,
@@ -398,11 +371,7 @@ class ProbeRunner(private val context: Context) {
     companion object {
         const val PROBER_VERSION = "1.14.0"
 
-        /**
-         * Cap on 10-bit sizes exercised per run. Each size costs one encode and
-         * one session per lens, so a device that claims every size is sampled
-         * rather than spending minutes in the prober.
-         */
+
         private const val MAX_VERIFY_SIZES = 6
 
         private fun checkId(base: String, width: Int, height: Int, index: Int): String {
@@ -421,8 +390,6 @@ class ProbeRunner(private val context: Context) {
             prettyPrint = true
             encodeDefaults = true
             explicitNulls = false
-            // Forward compatibility: a report from a newer prober may carry fields
-            // this build does not know. Never fail on them.
             ignoreUnknownKeys = true
         }
     }

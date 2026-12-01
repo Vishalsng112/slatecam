@@ -1,17 +1,12 @@
 package io.github.vishalsng112.slatecam.core.profile
 
-/** A user-created picture profile. Built-ins stay in [PictureProfile]. */
 data class UserPictureProfile(
     val id: String,
     val name: String,
     val settings: ProfileSettings = ProfileSettings.DEFAULTS,
 )
 
-/**
- * In-memory library of user-created picture profiles. The bridge owns
- * persistence ordering and IDs; this class only enforces the editing rules, so
- * it is pure JVM code and testable without Android.
- */
+
 class PictureProfileLibrary {
     private val profiles = LinkedHashMap<String, UserPictureProfile>()
 
@@ -55,7 +50,6 @@ class PictureProfileLibrary {
 
     fun resetSettings(id: String): Boolean = updateSettings(id, ProfileSettings.DEFAULTS)
 
-    /** Resets one named parameter to its library default. */
     fun resetParameter(id: String, key: String): Boolean {
         if (key !in ProfileSettings.EDITOR_KEYS) return false
         val profile = profiles[id] ?: return false

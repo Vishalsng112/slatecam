@@ -6,20 +6,9 @@ import kotlin.math.atan
 import kotlin.math.hypot
 import kotlin.math.tan
 
-/**
- * Classifies lenses relative to each other, following CameraX's convention:
- * a "default" lens has zoom ratio 1.0, an ultra-wide lens is below it and a
- * telephoto lens is above it.
- *
- * Android exposes no "main camera" flag. The reference lens is therefore an
- * explicit policy: the lens with a field of view closest to 70° (a normal
- * phone lens), tie-broken by capability score and then ID. Everything else is
- * judged against that reference. Roles are relative on purpose — a phone's
- * "wide" is another phone's "ultra-wide".
- */
+
 object CameraRoles {
 
-    /** 35 mm film diagonal in millimetres. */
     private const val FULL_FRAME_DIAGONAL_MM = 43.266
 
     private const val DEFAULT_FOV_TARGET = 70.0
@@ -32,24 +21,16 @@ object CameraRoles {
     data class Candidate(
         val id: String,
         val facing: String,
-        /** Horizontal field of view in degrees, null when geometry is missing. */
         val hfovDeg: Double?,
-        /** Higher wins ties: RAW support, sensor size, verified presets, etc. */
         val score: Int = 0,
-        /** Listed by cameraIdList; preferred as the default lens. */
         val exposed: Boolean = true,
-        /** True when LENS_INFO_MINIMUM_FOCUS_DISTANCE is zero. */
         val fixedFocus: Boolean = false,
-        /** Sensor pixel count, used to separate a macro from the main lens. */
         val pixelCount: Long = 0,
     )
 
     data class Role(
-        /** default | ultrawide | tele | macro | unknown */
         val role: String,
-        /** intrinsic_zoom_ratio | fov_ratio | absolute_fov | only_camera | no_optical_data | fixed_focus_small_sensor */
         val basis: String,
-        /** high | medium | low */
         val confidence: String,
         val intrinsicZoomRatio: Double?,
     )
@@ -62,7 +43,6 @@ object CameraRoles {
         return result
     }
 
-    /** 35 mm-equivalent focal length from physical sensor geometry. */
     fun focalLength35mmEquivalent(
         focalLengthMm: Double?,
         sensorWidthMm: Double?,
@@ -75,7 +55,6 @@ object CameraRoles {
         return focalLengthMm * FULL_FRAME_DIAGONAL_MM / hypot(width, height)
     }
 
-    /** Horizontal field of view from focal length and sensor width. */
     fun horizontalFovDegrees(focalLengthMm: Double?, sensorWidthMm: Double?): Double? {
         if (focalLengthMm == null || focalLengthMm <= 0.0) return null
         if (sensorWidthMm == null || sensorWidthMm <= 0.0) return null

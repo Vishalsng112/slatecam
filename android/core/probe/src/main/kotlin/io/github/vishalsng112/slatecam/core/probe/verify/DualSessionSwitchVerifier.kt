@@ -22,14 +22,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
 
-/**
- * Verifies that two cameras can run concurrently and that a sample boundary
- * between their streams has no timestamp gap or large exposure/WB jump.
- *
- * The GPU-side switch is not involved here; the check proves the camera/session
- * half that the renderer switch depends on. A pass still needs the runtime
- * standby path to be configured at the active recording mode.
- */
+
 class DualSessionSwitchVerifier(private val context: Context) {
 
     fun verify(cameraA: String, cameraB: String): VerificationCheck {

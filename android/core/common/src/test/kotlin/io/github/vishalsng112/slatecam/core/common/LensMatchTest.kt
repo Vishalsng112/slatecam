@@ -22,7 +22,6 @@ class LensMatchTest {
 
     @Test
     fun `brighter target lens is reduced by the exposure ratio`() {
-        // Target needs twice the exposure value, so it is one stop brighter.
         val trim = LensMatch.trim(
             active = sample(exposureNs = 16_666_666L, iso = 400),
             target = sample(exposureNs = 33_333_333L, iso = 400),
@@ -36,7 +35,6 @@ class LensMatchTest {
             active = sample(exposureNs = 33_333_333L, iso = 800),
             target = sample(exposureNs = 16_666_666L, iso = 200),
         )
-        // Four stops of difference must clamp to one stop.
         assertEquals(2f, trim.exposureGain, 1e-4f)
     }
 

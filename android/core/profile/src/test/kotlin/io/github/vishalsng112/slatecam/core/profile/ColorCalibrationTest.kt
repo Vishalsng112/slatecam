@@ -7,7 +7,6 @@ import org.junit.Test
 import kotlin.math.abs
 
 class ColorCalibrationTest {
-    // ColorChecker Classic sRGB (8-bit), in patch order.
     private val reference = listOf(
         intArrayOf(115, 82, 68),
         intArrayOf(194, 150, 130),
@@ -134,8 +133,6 @@ class ColorCalibrationTest {
         }
         val profile = ColorCalibration.solve(samples, doubledNeutrals)
 
-        // The matrix itself is identity; the trim has to remove a 2x lift that
-        // only the neutral patches saw.
         assertEquals(0.5f, profile.exposureTrim, 0.05f)
     }
 

@@ -1,21 +1,4 @@
 #!/usr/bin/env python3
-"""Block documentation drift introduced by the change under review.
-
-A state document declares the paths it describes (`claims` in
-docs/registry/docs.json). When a change touches one of those paths, the same
-change must touch the document, or accept the drift explicitly:
-
-  scripts/docs_impact.py --base HEAD~1          review a range
-  scripts/docs_impact.py --base origin/main --ack "copy-only change"
-
-Exit status is 1 when a claimed document was not updated and no acknowledgement
-was given. Existing staleness is not reported here: only paths this change
-touches. That keeps legacy debt out of the way while making new debt
-impossible to merge silently.
-
-CI runs this per pull request; apply the `docs: none` label to acknowledge.
-Stdlib only.
-"""
 
 from __future__ import annotations
 

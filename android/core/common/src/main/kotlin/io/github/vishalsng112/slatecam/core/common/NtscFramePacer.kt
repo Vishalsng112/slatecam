@@ -1,24 +1,6 @@
 package io.github.vishalsng112.slatecam.core.common
 
-/**
- * Puts the encoder timeline on the 1000/1001 NTSC grid when the sensor runs at
- * its integer nominal cadence.
- *
- * Camera2 only exposes integer target frame rates, so a phone that clocks its
- * "30 fps" mode at exactly 30.000 cannot be asked for 29.97 directly. The
- * preview keeps every frame; the encoder drops one frame per 1001 so the clip
- * averages the fractional rate while staying in real time, which keeps the
- * separately recorded audio in sync. The gap is one frame roughly every 33 s
- * at 30 fps.
- *
- * If the sensor already delivers the fractional cadence (many devices clock
- * 30 as 29.97), the pacer detects it from the camera timestamps and encodes
- * every frame, so the rate is never dropped twice.
- *
- * The pacer is deliberately pure Kotlin and timestamp-driven: the renderer feeds
- * it the camera frame timestamp and only skips the encoder draw, never the
- * preview or analysis.
- */
+
 class NtscFramePacer {
     private enum class Cadence { UNKNOWN, INTEGER, FRACTIONAL }
 
@@ -30,20 +12,13 @@ class NtscFramePacer {
     private var dropCountdown = FIRST_DROP_FRAMES
     private var dropped = 0L
 
-    /** True when the take is an NTSC mode. */
     val isNtsc: Boolean get() = enabled
 
-    /** Frames skipped since [configure]. */
     fun droppedFrames(): Long = dropped
 
-    /** Classified cadence: `integer`, `fractional` or `unknown`. */
     fun cadenceLabel(): String = cadence.name.lowercase()
 
-    /**
-     * Starts a new take. Call before the first encoded frame; the measurement
-     * window and drop phase reset so a new clip does not inherit the previous
-     * cadence.
-     */
+
     fun configure(nominalFps: Int, ntsc: Boolean) {
         this.nominalFps = nominalFps.coerceAtLeast(1)
         enabled = ntsc
@@ -54,10 +29,7 @@ class NtscFramePacer {
         dropped = 0L
     }
 
-    /**
-     * Returns false when this camera frame must not reach the encoder. The
-     * caller still renders preview and analysis.
-     */
+
     fun shouldEncode(timestampNs: Long): Boolean {
         if (!enabled) return true
         if (lastTimestampNs != 0L) {
@@ -93,8 +65,6 @@ class NtscFramePacer {
         val fractionalNs = 1_000_000_000L * 1001L / (nominalFps * 1000L)
         val integerDistance = kotlin.math.abs(median - integerNs)
         val fractionalDistance = kotlin.math.abs(median - fractionalNs)
-        // Ties go to fractional: a missed drop is invisible, a double drop is
-        // a 1000/1001 error on a stream that was already correct.
         return if (fractionalDistance <= integerDistance) {
             Cadence.FRACTIONAL
         } else {

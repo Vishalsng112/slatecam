@@ -1,5 +1,6 @@
 package io.github.vishalsng112.slatecam.core.camera
 
+import android.hardware.camera2.CameraCharacteristics
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -8,52 +9,54 @@ import org.junit.Test
 class FocusControllerTest {
 
     @Test
-    fun `software is the default when the lens has a focus range`() {
+    fun `continuous is the default when the lens supports it`() {
         val focus = FocusController()
         focus.bind(
             halModes = listOf("off", "auto", "continuous_picture", "continuous_video"),
             minimumFocusDistance = 5f,
         )
 
-        assertEquals(FocusMode.SOFTWARE, focus.mode)
-        assertEquals(FocusMode.SOFTWARE, focus.preferredMode)
+        assertEquals(FocusMode.CONTINUOUS, focus.mode)
+        assertEquals(FocusMode.CONTINUOUS, focus.preferredMode)
+        assertTrue(focus.autoFocus)
+    }
+
+    @Test
+    fun `single is the default when the lens has no continuous AF`() {
+        val focus = FocusController()
+        focus.bind(listOf("off", "auto"), 5f)
+
+        assertEquals(FocusMode.SINGLE, focus.mode)
+        assertEquals(FocusMode.SINGLE, focus.preferredMode)
+    }
+
+    @Test
+    fun `manual is the default when the lens only offers AF off`() {
+        val focus = FocusController()
+        focus.bind(listOf("off"), 10f)
+
+        assertEquals(FocusMode.MANUAL, focus.mode)
         assertFalse(focus.autoFocus)
     }
 
     @Test
-    fun `a restored operator choice overrides the SAF default`() {
+    fun `a restored operator choice overrides the default`() {
         val focus = FocusController()
-        focus.restorePreferredMode(FocusMode.CONTINUOUS)
+        focus.restorePreferredMode(FocusMode.MANUAL)
+        focus.bind(listOf("off", "continuous_video"), 5f)
+
+        assertEquals(FocusMode.MANUAL, focus.mode)
+        assertEquals(FocusMode.MANUAL, focus.preferredMode)
+    }
+
+    @Test
+    fun `a persisted SAF-C choice restores as CAF`() {
+        val focus = FocusController()
+        focus.restorePreferredMode("software")
         focus.bind(listOf("off", "continuous_video"), 5f)
 
         assertEquals(FocusMode.CONTINUOUS, focus.mode)
         assertEquals(FocusMode.CONTINUOUS, focus.preferredMode)
-    }
-
-    @Test
-    fun `software is offered last and only when a range exists`() {
-        val focus = FocusController()
-        focus.bind(listOf("continuous_video", "off"), 4.5f)
-
-        assertEquals(
-            listOf(FocusMode.CONTINUOUS, FocusMode.MANUAL, FocusMode.SOFTWARE),
-            focus.availableModes,
-        )
-        assertEquals(FocusMode.SOFTWARE, focus.mode)
-    }
-
-    @Test
-    fun `a lens without a focus range hides software and manual is gated by off`() {
-        val focus = FocusController()
-        focus.bind(listOf("off", "auto"), 0f)
-
-        assertFalse(FocusMode.SOFTWARE in focus.availableModes)
-        assertTrue(FocusMode.MANUAL in focus.availableModes)
-        assertEquals(FocusMode.SINGLE, focus.mode)
-
-        focus.bind(listOf("auto"), 0f)
-        assertFalse(FocusMode.MANUAL in focus.availableModes)
-        assertEquals(FocusMode.SINGLE, focus.mode)
     }
 
     @Test
@@ -87,16 +90,18 @@ class FocusControllerTest {
     }
 
     @Test
-    fun `restored SAF tuning does not change the active mode`() {
+    fun `capture results update the HAL report in every mode`() {
         val focus = FocusController()
         focus.bind(listOf("off", "continuous_video"), 5f)
-        assertTrue(focus.selectMode(FocusMode.CONTINUOUS, 0L))
 
-        focus.restoreFocusSettings(sensitivity = 0.2f, speed = 0.15f)
+        focus.onCaptureResult(2f, 1L)
+        assertEquals(2f, focus.diopters, 0.001f)
+        assertEquals(2f, focus.reportedDiopters, 0.001f)
 
-        assertEquals(FocusMode.CONTINUOUS, focus.mode)
-        assertEquals(0.2f, focus.shiftSensitivity, 0.001f)
-        assertEquals(0.15f, focus.transitionSpeed, 0.001f)
+        focus.selectManual(4f, 2L)
+        focus.onCaptureResult(1.5f, 3L)
+        assertEquals(1.5f, focus.reportedDiopters, 0.001f)
+        assertEquals(4f, focus.targetDiopters, 0.001f)
     }
 
     @Test
@@ -114,11 +119,109 @@ class FocusControllerTest {
         assertEquals(FocusController.PointFocus.HARDWARE, focus.onPointFocus(1L))
         assertTrue(focus.consumeTrigger())
 
-        assertTrue(focus.selectMode(FocusMode.SOFTWARE, 0L))
-        assertEquals(FocusController.PointFocus.SOFTWARE, focus.onPointFocus(2L))
-
         assertTrue(focus.selectMode(FocusMode.MANUAL, 0L))
         assertEquals(FocusController.PointFocus.IGNORE, focus.onPointFocus(3L))
+    }
+
+    @Test
+    fun `lock freezes the reported lens distance until released`() {
+        val focus = FocusController()
+        focus.bind(listOf("off", "continuous_video"), 10f)
+        focus.onCaptureResult(3.5f, 1L)
+
+        assertTrue(focus.lockAvailable)
+        assertTrue(focus.setLensLock(true))
+        assertTrue(focus.lensLocked)
+        assertEquals(3.5f, focus.lockDiopters, 0.001f)
+        assertEquals(FocusMode.CONTINUOUS, focus.mode)
+
+        focus.onCaptureResult(1.2f, 2L)
+        assertEquals(3.5f, focus.diopters, 0.001f)
+        assertEquals(3.5f, focus.targetDiopters, 0.001f)
+
+        assertEquals(FocusController.PointFocus.HARDWARE, focus.onPointFocus(3L))
+        assertFalse(focus.lensLocked)
+        assertTrue(focus.isRelocking)
+        assertTrue(focus.consumeTrigger())
+        assertEquals(3.5f, focus.diopters, 0.001f)
+
+        focus.onCaptureResult(4.4f, 4L, CameraCharacteristics.CONTROL_AF_STATE_ACTIVE_SCAN)
+        assertTrue(focus.isRelocking)
+        assertEquals(4.4f, focus.diopters, 0.001f)
+        focus.onCaptureResult(4.6f, 5L, CameraCharacteristics.CONTROL_AF_STATE_FOCUSED_LOCKED)
+        assertTrue(focus.lensLocked)
+        assertEquals(4.6f, focus.lockDiopters, 0.001f)
+        assertEquals(4.6f, focus.diopters, 0.001f)
+
+        assertTrue(focus.setLensLock(false))
+        assertFalse(focus.lensLocked)
+    }
+
+    @Test
+    fun `tap relock freezes without an AF-state report after the timeout`() {
+        val focus = FocusController()
+        focus.bind(listOf("off", "continuous_video"), 10f)
+        focus.onCaptureResult(2f, 1L)
+        assertTrue(focus.setLensLock(true))
+
+        assertEquals(FocusController.PointFocus.HARDWARE, focus.onPointFocus(100L))
+        focus.onCaptureResult(3.2f, 1_000L)
+        assertFalse(focus.lensLocked)
+        focus.onCaptureResult(3.4f, 1_350L)
+        assertTrue(focus.lensLocked)
+        assertEquals(3.4f, focus.lockDiopters, 0.001f)
+    }
+
+    @Test
+    fun `a tap in manual focus stays ignored while locked`() {
+        val focus = FocusController()
+        focus.bind(listOf("off", "continuous_video"), 10f)
+        focus.onCaptureResult(3f, 1L)
+        assertTrue(focus.setLensLock(true))
+        assertTrue(focus.selectMode(FocusMode.MANUAL, 2L))
+        assertTrue(focus.setLensLock(true))
+
+        assertEquals(FocusController.PointFocus.IGNORE, focus.onPointFocus(3L))
+        assertTrue(focus.lensLocked)
+    }
+
+    @Test
+    fun `lock refuses a lens without a focus range or a report`() {
+        val fixed = FocusController()
+        fixed.bind(listOf("off", "continuous_video"), 0f)
+        fixed.onCaptureResult(0f, 1L)
+        assertFalse(fixed.lockAvailable)
+        assertFalse(fixed.setLensLock(true))
+
+        val lens = FocusController()
+        lens.bind(listOf("off", "continuous_video"), 10f)
+        assertTrue(lens.lockAvailable)
+        assertFalse(lens.setLensLock(true))
+    }
+
+    @Test
+    fun `unlocking a one-shot lens re-arms the trigger`() {
+        val focus = FocusController()
+        focus.bind(listOf("off", "auto"), 10f)
+        focus.onCaptureResult(2f, 1L)
+        assertTrue(focus.selectMode(FocusMode.SINGLE, 2L))
+        assertTrue(focus.consumeTrigger())
+
+        assertTrue(focus.setLensLock(true))
+        assertFalse(focus.consumeTrigger())
+        assertTrue(focus.setLensLock(false))
+        assertTrue(focus.consumeTrigger())
+    }
+
+    @Test
+    fun `selecting a mode releases the lock`() {
+        val focus = FocusController()
+        focus.bind(listOf("off", "continuous_video"), 10f)
+        focus.onCaptureResult(4f, 1L)
+        assertTrue(focus.setLensLock(true))
+
+        assertTrue(focus.selectMode(FocusMode.MANUAL, 2L))
+        assertFalse(focus.lensLocked)
     }
 
     @Test

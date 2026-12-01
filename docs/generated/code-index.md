@@ -45,7 +45,6 @@ Every source file, its module and its top-level declarations. Generated from the
 | `RecordingModeCatalog.kt` | `RecordingResolution`, `RecordingAspect`, `RecordingBitDepth`, `BitrateControl`, `RecordingBitrate`, `FrameRate`, `RecordingMode`, `RecordingModeCatalog` |
 | `ShadingCorrection.kt` | `ShadingCorrection` |
 | `SmoothZoom.kt` | `SmoothZoom` |
-| `SoftwareFocus.kt` | `SoftwareFocusSettings`, `SoftwareFocusEngine` |
 | `TakeOrientation.kt` | `TakeOrientation` |
 
 ## `:core:codec`
@@ -161,7 +160,7 @@ Every source file, its module and its top-level declarations. Generated from the
 | File | Top-level |
 |---|---|
 | `slatecam.dart` | `LensOption`, `RecordingMode`, `ShootProfile`, `LensSetLens`, `ProfileSettings`, `PictureProfileInfo`, `MediaClip`, `MediaStorageInfo` … |
-| `control_deck_test.dart` | `_FakeHost` |
+| `control_deck_test.dart` | `_FakeHost`, `_LockHost` |
 | `gesture_isolation_test.dart` |  |
 | `guides_test.dart` |  |
 | `camera_state_fixture.dart` |  |

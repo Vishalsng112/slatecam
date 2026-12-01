@@ -90,9 +90,7 @@ class NtscFramePacerTest {
     fun `irregular gap does not poison the cadence`() {
         val pacer = NtscFramePacer()
         pacer.configure(30, ntsc = true)
-        // Warm up on the integer cadence.
         feed(pacer, 30, 33_333_333L)
-        // A lens-switch style gap larger than 1 s is ignored.
         pacer.shouldEncode(5_000_000_000L)
         val (encoded, dropped) = feed(pacer, 1001, 33_333_333L, 5_033_333_333L)
         assertTrue(encoded > 990)

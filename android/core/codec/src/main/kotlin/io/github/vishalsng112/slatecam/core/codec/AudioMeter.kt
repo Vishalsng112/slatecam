@@ -5,10 +5,7 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
-/**
- * One meter snapshot in dBFS. Values are clamped at [AudioMeter.FLOOR_DB] so
- * the UI never has to handle negative infinity.
- */
+
 data class AudioLevel(
     val peakDbL: Float = AudioMeter.FLOOR_DB,
     val peakDbR: Float = AudioMeter.FLOOR_DB,
@@ -21,18 +18,11 @@ data class AudioLevel(
     }
 }
 
-/**
- * Pure PCM16 meter and gain math. Kept free of Android types so the audio floor,
- * gain and clip behaviour are unit-tested on the JVM.
- */
+
 object AudioMeter {
-    /** Lowest displayed level; also the value used for silence. */
     const val FLOOR_DB = -120f
 
-    /**
-     * Applies gain in place and returns true when the result clipped. A gain of
-     * 0 dB still reports a pre-existing full-scale sample as clipped.
-     */
+
     fun applyGain(pcm: ByteArray, length: Int, gainDb: Float): Boolean {
         val usable = (length / 2) * 2
         val linear = if (gainDb == 0f) 1f else 10f.pow(gainDb / 20f)
@@ -52,10 +42,7 @@ object AudioMeter {
         return clipped
     }
 
-    /**
-     * Peak and RMS per channel. Mono input is shown on both meters so a single
-     * microphone still produces a useful stereo-style readout.
-     */
+
     fun measure(pcm: ByteArray, length: Int, channels: Int): AudioLevel {
         val channelCount = if (channels <= 1) 1 else 2
         val frames = length / (2 * channelCount)
@@ -93,7 +80,6 @@ object AudioMeter {
         )
     }
 
-    /** Applies gain (optionally through a limiter), then measures the signal. */
     fun process(
         pcm: ByteArray,
         length: Int,
@@ -103,8 +89,6 @@ object AudioMeter {
     ): AudioLevel {
         val clipped = if (limiter != null) {
             limiter.process(pcm, length, gainDb)
-            // The limiter keeps the output below full scale; its activity is
-            // not the same as a clipped recording.
             false
         } else {
             applyGain(pcm, length, gainDb)

@@ -1,6 +1,7 @@
 # ADR 0043 — SAF default and a noise-tolerant focus search
 
-- **Status:** Accepted
+- **Status:** Superseded in part
+- **Superseded in part by:** ADR 0054 (software AF removed, CAF default)
 - **Date:** 2026-12-01
 - **Phase:** 5 (advanced capture)
 - **Supersedes in part:** ADR 0031 (CAF default)

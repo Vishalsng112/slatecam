@@ -76,8 +76,6 @@ class WaveformPainter extends CustomPainter {
   bool shouldRepaint(covariant WaveformPainter oldDelegate) => true;
 }
 
-/// Framing guide overlay. One guide is shown at a time so the frame stays
-/// readable; the operator picks the type in the Monitoring card.
 enum GuideType { thirds, center, safeArea, crosshair }
 
 extension GuideTypeLabel on GuideType {
@@ -142,8 +140,6 @@ class GuidesPainter extends CustomPainter {
       oldDelegate.type != type;
 }
 
-/// Gravity-referenced horizon. A fixed pair of centre ticks is the reference;
-/// the long line rotates with the device roll and turns green when level.
 class LevelPainter extends CustomPainter {
   LevelPainter(this.rollDegrees, {this.available = true});
 

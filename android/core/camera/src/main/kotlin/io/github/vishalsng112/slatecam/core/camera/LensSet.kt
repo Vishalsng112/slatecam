@@ -1,19 +1,12 @@
 package io.github.vishalsng112.slatecam.core.camera
 
-/**
- * How many lenses the operator is recording with.
- *
- * A single lens records with that camera's own capabilities. A lens set keeps
- * one recording mode across at least two cameras, derived from their common
- * capabilities.
- */
+
 enum class LensSetMode(val wireValue: String, val label: String) {
     SINGLE("single", "Single lens"),
     SET("set", "Lens set"),
     ;
 
     companion object {
-        /** A set needs at least two cameras for a survive-the-switch mode. */
         const val MIN_LENSES = 2
 
         fun fromWire(value: String): LensSetMode = when (value.lowercase()) {
@@ -23,13 +16,7 @@ enum class LensSetMode(val wireValue: String, val label: String) {
     }
 }
 
-/**
- * The selected lenses and mode, with the validation rules in one place.
- *
- * The selected IDs are ordered as the UI presents them. A set never becomes
- * invalid through [toggle]; the bridge/profile path resolves a short set back
- * to single instead of silently keeping a mode that cannot be recorded.
- */
+
 data class LensSet(
     val mode: LensSetMode,
     val selectedIds: List<String>,
@@ -40,7 +27,6 @@ data class LensSet(
 
     val count: Int get() = selectedIds.size
 
-    /** False when removing [id] would leave a set below its minimum. */
     fun canDeselect(id: String): Boolean =
         mode != LensSetMode.SET || id !in selectedIds ||
             selectedIds.size > LensSetMode.MIN_LENSES
@@ -55,7 +41,6 @@ data class LensSet(
     }
 
     companion object {
-        /** Resolve a requested mode against the current selection. */
         fun resolve(
             requested: LensSetMode,
             selectedIds: List<String>,
@@ -70,10 +55,7 @@ data class LensSet(
     }
 }
 
-/**
- * Shared recording modes for the lens set, reusing the recording-mode catalog
- * so the set and single-camera paths cannot diverge.
- */
+
 object LensSetModes {
     fun common(
         cameras: List<Pair<CameraCapabilities, RecordingModeCatalog.TenBitVerifier>>,

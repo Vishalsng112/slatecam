@@ -47,7 +47,6 @@ class SmoothZoomTest {
         val zoom = ramped().apply { snapTo(1f) }
         zoom.retarget(10f)
         zoom.advance(1f / 30f)
-        // exp(6 / 30) - 1 = 0.221, so one 30 fps step cannot exceed ~1.23x.
         assertTrue(zoom.value <= 1.23f)
         assertTrue(zoom.isAnimating)
     }
@@ -92,7 +91,6 @@ class SmoothZoomTest {
     fun `zero dt tick does not drop the target`() {
         val zoom = ramped().apply { snapTo(1f) }
         zoom.retarget(5f)
-        // The first ramp callback can land in the same millisecond as the tap.
         assertTrue(zoom.advance(0f))
         assertTrue(zoom.isAnimating)
         assertEquals(5f, zoom.settle(), 0f)

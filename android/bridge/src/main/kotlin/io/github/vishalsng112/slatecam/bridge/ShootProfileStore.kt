@@ -4,27 +4,23 @@ import java.util.Base64
 import java.util.UUID
 import kotlin.math.roundToInt
 
-/** A lens that can join a shoot set, with an identity that survives reconnects. */
 internal data class ShootLensRef(
     val id: String,
     val key: String,
 )
 
-/** Stable lens identity: facing, role and rounded 35 mm-equivalent focal length. */
 internal fun shootLensKey(
     facing: String,
     role: String,
     focalLength35mmEquiv: Double?,
 ): String = "$facing:$role:${(focalLength35mmEquiv ?: 0.0).roundToInt()}"
 
-/** One named lens set. [keys] are lens keys, not camera ids. */
 internal data class ShootProfileEntry(
     val id: String,
     val name: String,
     val keys: Set<String>,
 )
 
-/** Raw persistence; the bridge backs this with SharedPreferences. */
 internal interface ShootProfileStorage {
     fun readProfiles(): String?
     fun writeProfiles(raw: String)
@@ -38,12 +34,7 @@ internal sealed interface DeleteResult {
     data object NotFound : DeleteResult
 }
 
-/**
- * Named shoot profiles, persisted as a small line-oriented record.
- *
- * Lens identity is the probe-derived key (`facing:role:focal`), not the camera
- * id, so a profile still applies when ids are renumbered between probes.
- */
+
 internal class ShootProfileStore(
     private val storage: ShootProfileStorage,
     private val newId: () -> String = { UUID.randomUUID().toString() },
@@ -55,10 +46,7 @@ internal class ShootProfileStore(
 
     fun activeId(): String? = storage.readActive()
 
-    /**
-     * Returns the stored profiles, seeding a `Default` profile from [defaultKeys]
-     * on first use and repairing an active id that no longer resolves.
-     */
+
     fun ensure(defaultKeys: Set<String>): MutableList<ShootProfileEntry> {
         val profiles = profiles()
         if (profiles.isEmpty()) {
@@ -78,15 +66,12 @@ internal class ShootProfileStore(
         return profiles
     }
 
-    /** Selected lens ids for a profile, ignoring keys this device no longer has. */
     fun selectionOf(profile: ShootProfileEntry, eligible: List<ShootLensRef>): Set<String> =
         eligible.filter { it.key in profile.keys }.map { it.id }.toSet()
 
-    /** Lens keys for the selected ids. Unknown ids are ignored. */
     fun keysOf(selectedIds: Set<String>, eligible: List<ShootLensRef>): Set<String> =
         eligible.filter { it.id in selectedIds }.map { it.key }.toSet()
 
-    /** Marks [id] active; returns false when the id is unknown. */
     fun setActive(id: String): Boolean {
         if (profiles().none { it.id == id }) return false
         storage.writeActive(id)
@@ -98,7 +83,6 @@ internal class ShootProfileStore(
         return profile.keys.count { it in available }
     }
 
-    /** Rewrites the active profile's lens set, e.g. after a chip toggle. */
     fun updateActive(keys: Set<String>) {
         val profiles = ensure(emptySet())
         val active = activeId()
@@ -109,10 +93,7 @@ internal class ShootProfileStore(
         )
     }
 
-    /**
-     * Saves [keys] as [name] and makes it active. A name match (case-insensitive)
-     * updates the existing profile instead of creating a duplicate.
-     */
+
     fun save(name: String, keys: Set<String>): ShootProfileEntry? {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return null
@@ -135,10 +116,7 @@ internal class ShootProfileStore(
         return true
     }
 
-    /**
-     * Deletes [id] unless it is the last profile. The returned active id is the
-     * one to apply afterwards (unchanged when deleting an inactive profile).
-     */
+
     fun delete(id: String): DeleteResult {
         val profiles = profiles()
         if (profiles.none { it.id == id }) return DeleteResult.NotFound

@@ -7,6 +7,10 @@ structure, and [`docs/dropped.md`](docs/dropped.md) before proposing an approach
 
 ## Rules
 
+- **Hard constraint: no comments in code.** Never write code comments — no line
+  comments, block comments, KDoc or docstrings — in Kotlin, Dart, Gradle, YAML
+  or scripts. Names, types, structure and tests carry the explanation;
+  documentation belongs in `docs/`.
 - **No device-specific branches.** Gate features with probe verdicts, live
   `CameraCharacteristics` and device-database data. Never on brand/model/SoC.
 - **Probe first.** Claimed capability is not verified capability; read the SPS,

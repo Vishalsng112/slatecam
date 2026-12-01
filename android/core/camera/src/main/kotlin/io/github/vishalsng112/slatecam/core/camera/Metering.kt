@@ -3,14 +3,7 @@ package io.github.vishalsng112.slatecam.core.camera
 import kotlin.math.exp
 import kotlin.math.log2
 
-/**
- * Exposure metering patterns modelled on a mirrorless camera.
- *
- * These are software patterns over the GPU luma grid, not Camera2 AE rectangles:
- * Camera2 exposes one weighted region, which cannot express highlight priority
- * or five distinct patterns. The meter produces a target error; the camera
- * controller decides how to apply it (AE compensation in P, ISO in S).
- */
+
 enum class MeteringMode(val wireValue: String, val label: String) {
     MULTI("multi", "Multi"),
     CENTER("center", "Center"),
@@ -27,12 +20,10 @@ enum class MeteringMode(val wireValue: String, val label: String) {
     }
 }
 
-/** What the meter measured and what the active pattern wants it to be. */
 data class MeterSample(
     val measuredLuma: Float,
     val targetLuma: Float,
 ) {
-    /** Positive means the image is too dark and needs more exposure. */
     val errorEv: Float
         get() {
             val measured = measuredLuma.coerceAtLeast(MIN_LUMA)
@@ -44,17 +35,10 @@ data class MeterSample(
     }
 }
 
-/**
- * Pure linear-luma metering over a row-major grid.
- *
- * The grid is the upright analysis frame from the GPU. Values are normalised
- * 0..1. Callers are expected to pass the dimensions that match the array.
- */
+
 object ExposureMeter {
-    /** Mid-grey target used by every pattern except highlight priority. */
     const val NEUTRAL_TARGET = 0.45f
 
-    /** Highlight metering only pulls exposure down to keep this ceiling. */
     const val HIGHLIGHT_TARGET = 0.85f
 
     private const val HIGHLIGHT_PERCENTILE = 0.90f
@@ -80,9 +64,6 @@ object ExposureMeter {
             MeteringMode.SPOT -> gaussian(values, width, height, SPOT_SIGMA)
             MeteringMode.MULTI -> multi(values, width, height)
             MeteringMode.HIGHLIGHT -> {
-                // Protect-only: target the lesser of the measured highlight and
-                // the ceiling. A flat scene yields error 0 instead of being
-                // pushed up to 0.85.
                 val highlight = percentile(values, HIGHLIGHT_PERCENTILE)
                 target = minOf(highlight, HIGHLIGHT_TARGET)
                 highlight
@@ -98,10 +79,7 @@ object ExposureMeter {
         return sum / values.size
     }
 
-    /**
-     * Matrix-style metering: reject the extreme 5% at each end, then apply a
-     * mild centre bias so a bright sky or a dark foreground cannot dominate.
-     */
+
     private fun multi(values: FloatArray, width: Int, height: Int): Float {
         val sorted = values.sortedArray()
         val last = sorted.size - 1
@@ -111,7 +89,6 @@ object ExposureMeter {
         return gaussian(clipped, width, height, MULTI_SIGMA)
     }
 
-    /** Centre-weighted average with a Gaussian falloff over the frame. */
     private fun gaussian(
         values: FloatArray,
         width: Int,

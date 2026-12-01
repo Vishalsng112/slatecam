@@ -16,7 +16,6 @@ jobs:
       - name: Check out history
         uses: actions/checkout@v4
         with:
-          # The suspect report compares git timestamps, so history is required.
           fetch-depth: 0
 
       - name: Set up Python

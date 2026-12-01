@@ -1,10 +1,6 @@
 package io.github.vishalsng112.slatecam.core.common
 
-/**
- * Wall-clock for one take. Pausing freezes the reported duration and resuming
- * subtracts the paused interval, so the clip timer matches the recorded
- * timeline rather than the time the screen was open.
- */
+
 class TakeTimer {
     private var startMs = 0L
     private var pausedAtMs = 0L
@@ -19,14 +15,12 @@ class TakeTimer {
         pausedTotalMs = 0L
     }
 
-    /** Returns true when this call actually paused a running take. */
     fun pause(nowMs: Long): Boolean {
         if (startMs <= 0L || pausedAtMs > 0L) return false
         pausedAtMs = nowMs
         return true
     }
 
-    /** Returns true when this call actually resumed a paused take. */
     fun resume(nowMs: Long): Boolean {
         if (pausedAtMs <= 0L) return false
         pausedTotalMs += (nowMs - pausedAtMs).coerceAtLeast(0L)

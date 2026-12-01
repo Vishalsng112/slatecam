@@ -7,7 +7,6 @@ import 'package:video_player/video_player.dart';
 import '../pigeon/slatecam.g.dart';
 import 'ui_tokens.dart';
 
-/// Clip review and media management: library, playback, delete and share.
 class PlaybackScreen extends StatefulWidget {
   const PlaybackScreen({super.key, required this.host});
 

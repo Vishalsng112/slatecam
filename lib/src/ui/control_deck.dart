@@ -12,8 +12,6 @@ import 'widgets.dart';
 
 const _angleOptions = [45.0, 90.0, 180.0, 270.0, 360.0];
 
-/// A rate chip option. NTSC variants share the nominal integer the sensor is
-/// asked for; the label keeps 23.976/29.97/59.94 distinct from 24/30/60.
 class _RateOption {
   const _RateOption(this.label, this.nominal, {this.ntsc = false});
 
@@ -79,11 +77,6 @@ const _colorModeOptions = <String, String>{
   'bt709': '709',
 };
 
-/// One control surface for the whole camera.
-///
-/// Every primary action lives on this rail: no tabs, no nested menus for the
-/// camera, shoot mode or recording mode. The record button and quick bar stay
-/// fixed at the top so they are always one tap away, including from automation.
 class ControlDeck extends StatefulWidget {
   const ControlDeck({
     super.key,
@@ -133,7 +126,6 @@ class ControlDeck extends StatefulWidget {
   final ValueListenable<CameraTelemetry?> telemetry;
   final ValueListenable<AudioTelemetry?> audio;
 
-  /// Landscape presentation: a full-height panel docked to the right edge.
   final bool sidePanel;
 
   @override
@@ -145,8 +137,6 @@ class _ControlDeckState extends State<ControlDeck> {
   double? _isoDraft;
   double? _shutterDraft;
   double? _focusDioptersDraft;
-  double? _focusSensitivityDraft;
-  double? _focusTransitionDraft;
   double? _wbKelvinDraft;
   double? _wbTintDraft;
   final Map<String, double> _profileDrafts = {};
@@ -163,12 +153,6 @@ class _ControlDeckState extends State<ControlDeck> {
     if (oldWidget.state.shutterNs != state.shutterNs) _shutterDraft = null;
     if (oldWidget.state.focusMode != state.focusMode) {
       _focusDioptersDraft = null;
-    }
-    if (oldWidget.state.focusShiftSensitivity != state.focusShiftSensitivity) {
-      _focusSensitivityDraft = null;
-    }
-    if (oldWidget.state.focusTransitionSpeed != state.focusTransitionSpeed) {
-      _focusTransitionDraft = null;
     }
     if (oldWidget.state.whiteBalanceKelvin != state.whiteBalanceKelvin) {
       _wbKelvinDraft = null;
@@ -194,10 +178,6 @@ class _ControlDeckState extends State<ControlDeck> {
   double get _shutter => _shutterDraft ?? state.shutterNs.toDouble();
   double get _focusDiopters =>
       _focusDioptersDraft ?? state.focusDiopters.toDouble();
-  double get _focusSensitivity =>
-      _focusSensitivityDraft ?? state.focusShiftSensitivity;
-  double get _focusTransition =>
-      _focusTransitionDraft ?? state.focusTransitionSpeed;
   double get _peakingSensitivity =>
       _peakingSensitivityDraft ?? state.peakingSensitivity;
   double get _peakingStrength => _peakingStrengthDraft ?? state.peakingStrength;
@@ -214,10 +194,6 @@ class _ControlDeckState extends State<ControlDeck> {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      // The sheet is deliberately transparent. Make the whole surface absorb
-      // taps so an empty card area does not reach the viewfinder behind it.
-      // Drag-to-close lives on the handle and header only; the card body
-      // belongs to its scroll view and sliders.
       behavior: HitTestBehavior.opaque,
       onTap: () {},
       child: Semantics(
@@ -232,8 +208,6 @@ class _ControlDeckState extends State<ControlDeck> {
               : const BorderRadius.vertical(
                   top: Radius.circular(UiTokens.barRadius),
                 ),
-          // Translucent enough to keep judging the viewfinder while the
-          // amber headers and light controls stay readable.
           tint: UiTokens.surface.withValues(alpha: 0.55),
           blurred: false,
           child: Column(
@@ -317,7 +291,6 @@ class _ControlDeckState extends State<ControlDeck> {
                           ],
                         );
                       }
-                      // Device is diagnostics, not a shooting control: always last.
                       return Column(children: [columns, _deviceCard(context)]);
                     },
                   ),
@@ -354,8 +327,6 @@ class _ControlDeckState extends State<ControlDeck> {
     );
   }
 
-  /// Drag-to-close is limited to the sheet handle and header so the card body
-  /// keeps every vertical drag for its scroll view and sliders.
   Widget _closeDrag({required Widget child}) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -629,9 +600,6 @@ class _ControlDeckState extends State<ControlDeck> {
     final resolution = current.resolution;
     final wide = current.aspect == '16:9';
 
-    // Resolution families come from the device's enabled modes, so a 720-only
-    // or 1440/2.7K device is not forced into the test bench's 4K/1080 chips,
-    // and baseline-but-unavailable families stay out of the picker.
     final resolutions =
         state.recordingModes
             .where(
@@ -659,8 +627,6 @@ class _ControlDeckState extends State<ControlDeck> {
         .map((mode) => mode.fpsLabel)
         .toSet()
         .toList();
-    // The full canonical ladder is always visible; a rate this resolution
-    // cannot record stays on screen disabled and red rather than disappearing.
     final rateOptions = <_RateOption>[..._frameRateOptions];
     for (final label in supportedRates) {
       if (rateOptions.any((option) => option.label == label)) continue;
@@ -680,8 +646,6 @@ class _ControlDeckState extends State<ControlDeck> {
       return av.compareTo(bv);
     });
 
-    // Only show depths that can actually be selected at this resolution,
-    // aspect and rate. A 4K 4:3 mode is 8-bit until the probe verifies it.
     final depths = state.recordingModes
         .where(
           (mode) =>
@@ -878,9 +842,6 @@ class _ControlDeckState extends State<ControlDeck> {
     );
   }
 
-  /// Frame rate chips grouped by shooting role so a long list stays readable.
-  /// The NTSC siblings sit beside their integer rate so 24 and 23.976 are
-  /// visibly separate choices.
   Widget _frameRateRow(
     String current,
     List<_RateOption> rates, {
@@ -985,9 +946,6 @@ class _ControlDeckState extends State<ControlDeck> {
     widget.host.selectRecordingMode(_bestVariant(candidates, current).id);
   }
 
-  /// Keeps the active rate, depth, codec and transfer when the new family
-  /// offers them; otherwise picks the closest enabled variant instead of
-  /// sending a disabled id that the bridge would ignore.
   RecordingMode _bestVariant(
     List<RecordingMode> candidates,
     RecordingMode? current,
@@ -1003,9 +961,6 @@ class _ControlDeckState extends State<ControlDeck> {
       if (mode.aspect == current.aspect) score += 100;
       if (mode.fps == current.fps && mode.ntsc == current.ntsc) score += 20;
       if (!hasCurrentRate) {
-        // A resolution/depth change must not silently land on a high-speed
-        // mode. Follow the documented 30 -> 25 -> 24 fallback and prefer the
-        // integer sibling over NTSC when the exact rate is unavailable.
         score += switch (mode.fps) {
           30 => mode.ntsc ? 38 : 40,
           25 => 35,
@@ -1017,7 +972,6 @@ class _ControlDeckState extends State<ControlDeck> {
       if (mode.ntsc == current.ntsc) score += 2;
       if (mode.codec == current.codec) score += 3;
       if (mode.transfer == current.transfer) score += 1;
-      // Prefer the larger size when two variants tie, so 1080p beats 720p.
       score += 10 - _resolutionRank(mode.resolution);
       if (score > bestScore) {
         best = mode;
@@ -1103,10 +1057,6 @@ class _ControlDeckState extends State<ControlDeck> {
 
   String _transferLabel(String transfer) => transfer == 'hlg' ? 'HLG' : 'SDR';
 
-  /// Chooses a mode by the core's recording-mode elements. It keeps the
-  /// requested rate, depth, codec and transfer where possible, then falls back
-  /// within the same resolution/aspect, and finally asks for the first mode at
-  /// that resolution/aspect so its disabled reason is shown.
   void _chooseMode(
     String resolution,
     String aspect,
@@ -1289,6 +1239,19 @@ class _ControlDeckState extends State<ControlDeck> {
                 selected: state.exposureMode == mode,
                 onTap: () => widget.host.setExposureMode(mode),
               ),
+          ]),
+          _modeRow('AE lock', [
+            modeChip(
+              label: 'AE-L',
+              tooltip: !state.aeLockAvailable
+                  ? 'AE lock is available in AE and P'
+                  : state.aeLocked
+                  ? 'Release AE lock'
+                  : 'Freeze exposure at the current values',
+              selected: state.aeLocked,
+              unsupported: !state.aeLockAvailable,
+              onTap: () => widget.host.setAeLock(!state.aeLocked),
+            ),
           ]),
           const SizedBox(height: 4),
           LabeledSlider(
@@ -2246,7 +2209,6 @@ class _ControlDeckState extends State<ControlDeck> {
     final modes = state.focusModes;
     final focusMax = state.focusMax <= 0 ? 1.0 : state.focusMax;
     final focusValue = _focusDiopters.clamp(0.0, focusMax);
-    final safActive = state.focusMode == 'software';
     return DeckCard(
       key: UiKeys.card('focus'),
       title: 'Focus & stabilization',
@@ -2261,6 +2223,31 @@ class _ControlDeckState extends State<ControlDeck> {
             )
           else
             _focusModeGroup(modes),
+          if (modes.isNotEmpty)
+            _modeRow('AF lock', [
+              modeChip(
+                label: 'AF-L',
+                tooltip: !state.focusLockAvailable
+                    ? 'This lens cannot hold a focus distance'
+                    : state.focusLocked
+                    ? 'Release focus lock'
+                    : 'Freeze the lens at its current distance',
+                selected: state.focusLocked,
+                unsupported: !state.focusLockAvailable,
+                onTap: () => widget.host.setFocusLock(!state.focusLocked),
+              ),
+            ]),
+          if (state.focusLocked)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                'Lens frozen at ${formatDiopters(state.focusDiopters)}. '
+                'Tap the frame to refocus and re-lock, or AF-L to resume '
+                '${_focusModeLabel(state.focusMode)}.',
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: UiTokens.accent),
+              ),
+            ),
           if (state.focusMode == 'manual') ...[
             const SizedBox(height: 4),
             Row(
@@ -2286,39 +2273,6 @@ class _ControlDeckState extends State<ControlDeck> {
                 ),
               ],
             ),
-          ],
-          if (state.focusModes.contains('software')) ...[
-            const SizedBox(height: 2),
-            Text('SAF-C TUNING', style: Theme.of(context).textTheme.labelSmall),
-            const SizedBox(height: 4),
-            LabeledSlider(
-              label: 'AF sensitivity',
-              valueLabel: '${(_focusSensitivity * 100).round()}%',
-              value: _focusSensitivity,
-              min: 0,
-              max: 1,
-              enabled: safActive,
-              onChanged: (value) =>
-                  setState(() => _focusSensitivityDraft = value),
-              onChangeEnd: widget.host.setFocusShiftSensitivity,
-            ),
-            LabeledSlider(
-              label: 'AF speed',
-              valueLabel: '${(_focusTransition * 100).round()}%',
-              value: _focusTransition,
-              min: 0,
-              max: 1,
-              enabled: safActive,
-              onChanged: (value) =>
-                  setState(() => _focusTransitionDraft = value),
-              onChangeEnd: widget.host.setFocusTransitionSpeed,
-            ),
-            if (!safActive)
-              Text(
-                'AF sensitivity and AF speed apply to SAF-C only.',
-                style: Theme.of(context).textTheme.bodySmall
-                    ?.copyWith(color: UiTokens.muted),
-              ),
           ],
           if (state.stabilizationModes.length > 1) ...[
             const Divider(height: 14, color: UiTokens.border),
@@ -2382,7 +2336,6 @@ class _ControlDeckState extends State<ControlDeck> {
     'manual' => 'MF',
     'single' => 'AF',
     'continuous' => 'CAF',
-    'software' => 'SAF-C',
     _ => humanizeWireValue(mode).toUpperCase(),
   };
 
@@ -2390,7 +2343,6 @@ class _ControlDeckState extends State<ControlDeck> {
     'manual' => 'Manual lens distance',
     'single' => 'One-shot autofocus; taps re-trigger it',
     'continuous' => 'Continuous autofocus for video',
-    'software' => 'Software continuous contrast autofocus',
     _ => humanizeWireValue(mode),
   };
 
@@ -2821,9 +2773,6 @@ class _ControlDeckState extends State<ControlDeck> {
 
   double _shutterCeiling(CameraState state) => state.shutterMaxNs.toDouble();
 
-  /// Angles that fit inside the mode's exposure ceiling. A 360° shutter at
-  /// 30 fps needs 1/30 s, so it is hidden when the controller caps at 1/48 s
-  /// instead of leaving a chip that silently snaps to a different value.
   List<double> _angleOptionsFor(CameraState state) {
     final fps = state.frameRate <= 0 ? 30 : state.frameRate;
     final maxNs = state.shutterMaxNs;
@@ -2835,8 +2784,6 @@ class _ControlDeckState extends State<ControlDeck> {
     return fitting.isEmpty ? [_angleOptions.first] : fitting;
   }
 
-  /// Full sensor exposure range up to the ghost floor. Manual/S shutter is
-  /// continuous; the floor is the only slow limit.
   ({double min, double max, int? divisions}) _shutterRange(CameraState state) =>
       (
         min: state.shutterMinNs.toDouble(),
@@ -2845,7 +2792,6 @@ class _ControlDeckState extends State<ControlDeck> {
       );
 }
 
-/// Owns the text controller so it outlives the dialog's exit animation.
 class _ProfileNameDialog extends StatefulWidget {
   const _ProfileNameDialog({required this.title, required this.initial});
 
@@ -2871,8 +2817,6 @@ class _ProfileNameDialogState extends State<_ProfileNameDialog> {
 
   @override
   Widget build(BuildContext context) {
-    // Landscape IMEs can leave little room above the keyboard, so the prompt
-    // stays a single compact row instead of a title + stacked buttons.
     return Dialog(
       alignment: Alignment.topCenter,
       insetPadding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
@@ -2911,8 +2855,6 @@ class _ProfileNameDialogState extends State<_ProfileNameDialog> {
   }
 }
 
-/// Stereo peak/RMS meter with a short peak hold and latching clip indicator.
-/// Rebuilt only by the audio [ValueListenable], never by full camera state.
 class _AudioMeter extends StatefulWidget {
   const _AudioMeter({required this.level, required this.active});
 

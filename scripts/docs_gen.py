@@ -1,27 +1,4 @@
 #!/usr/bin/env python3
-"""Render the generated documentation from the registry and the source tree.
-
-Inputs (the only hand-edited sources):
-  docs/registry/concerns.json   concerns, change guides, flows
-  docs/registry/verdicts.json   probe verdict -> evaluator -> gate consumer
-  android/, lib/, pigeon/       the code itself
-  docs/adr/*.md                 decision records
-
-Outputs (never edit by hand):
-  docs/generated/concerns.md
-  docs/generated/changes.md
-  docs/generated/flows.md
-  docs/generated/code-index.md
-  docs/generated/adr-index.md
-  docs/generated/pigeon-contract.md
-  docs/generated/verdict-matrix.md
-  docs/generated/index.json     machine index used by scripts/where
-
-`--check` regenerates in memory and exits non-zero if a file on disk differs,
-so CI and `scripts/verify` can prove the documentation matches the code.
-
-Stdlib only. No network. Deterministic output: sorted everywhere.
-"""
 
 from __future__ import annotations
 
@@ -93,7 +70,6 @@ def source_files() -> list[str]:
 
 
 def declarations(path: str) -> list[tuple[int, str, str, int]]:
-    """(indent, kind, name, line) for each declaration in a source file."""
     found = []
     for number, line in enumerate(read(path).splitlines(), 1):
         if line.lstrip().startswith(("//", "*", "/*")):
@@ -135,6 +111,7 @@ def pigeon_api() -> dict[str, list[dict]]:
     path = os.path.join(ROOT, "pigeon", "slatecam.dart")
     if not os.path.exists(path):
         return {"host": [], "flutter": []}
+    docs = load("pigeon.json")
     api = "none"
     result: dict[str, list[dict]] = {"host": [], "flutter": []}
     pending: list[str] = []
@@ -156,11 +133,13 @@ def pigeon_api() -> dict[str, list[dict]]:
         if api != "none":
             match = re.match(r"^\s{2}([A-Za-z0-9_<>?,\s\[\]]+?)\s+(\w+)\((.*)\);\s*$", line)
             if match:
+                name = match.group(2)
                 result[api].append({
                     "returns": match.group(1).strip(),
-                    "name": match.group(2),
+                    "name": name,
                     "args": match.group(3).strip(),
-                    "doc": " ".join(pending).strip(),
+                    "doc": " ".join(pending).strip()
+                    or docs.get(api, {}).get(name, ""),
                 })
                 pending = []
             elif line.strip() and not line.strip().startswith("//"):
@@ -383,11 +362,6 @@ def git_dirty_paths() -> set[str]:
 
 
 def stale_rows(docs_registry: dict) -> list[dict]:
-    """State docs whose claimed paths changed after the doc was last edited.
-
-    A doc with uncommitted edits already addresses the drift, so it counts as
-    `edited` rather than stale.
-    """
     dirty = git_dirty_paths()
     rows = []
     for doc in docs_registry.get("docs", []):
@@ -396,8 +370,6 @@ def stale_rows(docs_registry: dict) -> list[dict]:
         doc_time = git_last_change(doc["path"])
         claim_time = max((git_last_change(claim) for claim in doc["claims"]), default=0)
         edited = doc["path"] in dirty
-        # One minute of grace: a doc and the code it describes are often changed
-        # in the same commit, and git timestamps are second resolution.
         stale = not edited and claim_time > doc_time + 60
         rows.append({
             "path": doc["path"],
@@ -505,9 +477,6 @@ def main() -> int:
         elif write_if_changed(path, text):
             print(f"wrote docs/generated/{name}")
 
-    # The suspect report is derived from git history, so it is a build artefact,
-    # not a committed document: rewriting it on every commit must not fail
-    # `--check`.
     report, stale_count, total = render_suspect(docs_registry)
     report_path = os.path.join(ROOT, "build", "reports", "docs-suspect.md")
     write_if_changed(report_path, report)

@@ -19,32 +19,15 @@ import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
-/**
- * Proves the camera side of the cinema claim: open the back camera and configure
- * a regular capture session whose output carries the HLG10 dynamic range
- * profile at UHD.
- *
- * This is the fact no CameraCharacteristics read can establish. A device can
- * advertise `DYNAMIC_RANGE_TEN_BIT` and still reject the profile at a given
- * size.
- *
- * Phase 2's production session in `:core:camera` will replace this harness; it
- * exists now because `verified` must mean something.
- */
+
 class CameraSessionVerifier(private val context: Context) {
 
     data class Outcome(
         val check: VerificationCheck,
-        /** Camera that accepted the HLG10 session, or null when none did. */
         val cameraId: String? = null,
     )
 
-    /**
-     * Verifies that [width] x [height] can be configured with the HLG10 dynamic
-     * range profile. The size is part of the test: a profile can be accepted at
-     * one resolution and rejected at another, and a preset verdict must cover
-     * only the size that was actually configured.
-     */
+
     fun verifyHlg10Session(
         width: Int,
         height: Int,
@@ -130,8 +113,6 @@ class CameraSessionVerifier(private val context: Context) {
             runCatching { device?.close() }
             runCatching { surface?.release() }
             runCatching { texture?.release() }
-            // Never shut the executor down immediately: device.close() dispatches
-            // its onClosed callback here.
             handler.postDelayed({ thread.quitSafely() }, 500)
         }
 

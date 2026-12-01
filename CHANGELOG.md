@@ -9,6 +9,29 @@ are the APK `versionCode` used during device tests.
 
 ## [Unreleased]
 
+### Added — independent AE and focus lock
+
+- `AE-L` holds auto exposure in AE and P until released; in P it also freezes
+  the software compensation bias. The automatic AE hold still runs when the
+  operator lock is off.
+- `AF-L` freezes the lens at its last reported distance by switching the request
+  to AF OFF plus that distance, without changing the visible CAF/AF mode.
+  Tapping the frame while locked refocuses at that point and re-freezes at the
+  new distance; unlock resumes CAF or re-arms one-shot AF.
+- Both locks appear as pills in the viewfinder exposure column and as toggles in
+  the Exposure and Focus cards, with the disabled reason when the lens or
+  exposure mode cannot hold them. ADR 0055.
+
+### Removed — software AF engine; CAF is the default
+
+- SAF-C is removed: the state machine, phase/snapshot debug surface, GPU
+  Laplacian focus score, software focus ROI, AF sensitivity and AF speed
+  settings, and the Focus-card debug strip are gone.
+- CAF is the default whenever the lens reports continuous AF; one-shot AF is
+  the next fallback, then MF. A persisted SAF-C choice restores as CAF.
+- The Focus card lists only the modes the active lens advertises and no longer
+  shows dead SAF controls. ADR 0054 supersedes ADR 0043 and ADR 0044.
+
 ### Added — LUT import and 65³ support
 
 - The Look card now lists the available `.cube` LUTs, selects one, reloads the

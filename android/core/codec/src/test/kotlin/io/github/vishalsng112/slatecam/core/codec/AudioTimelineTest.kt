@@ -22,7 +22,7 @@ class AudioTimelineTest {
         val pts = AudioTimeline.ptsUs(
             audioOriginNs = 1_000_000_000L,
             videoOriginNs = 1_200_000_000L,
-            framesRead = 9_600, // 200 ms at 48 kHz
+            framesRead = 9_600,
             sampleRate = 48_000,
         )
         assertEquals(0L, pts)
@@ -33,7 +33,7 @@ class AudioTimelineTest {
         val pts = AudioTimeline.ptsUs(
             audioOriginNs = 1_000_000_000L,
             videoOriginNs = 900_000_000L,
-            framesRead = 4_800, // 100 ms
+            framesRead = 4_800,
             sampleRate = 48_000,
         )
         assertEquals(200_000L, pts)

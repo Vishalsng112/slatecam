@@ -1,25 +1,15 @@
 package io.github.vishalsng112.slatecam.core.probe.eval
 
 
-/**
- * Pure analysis for the `logicalZoomHandoff` verdict.
- *
- * The verifier captures a short camera stream while sweeping across the
- * logical zoom stops. A pass means the frames kept arriving and exposure/WB did
- * not jump at a handoff. It does not judge image quality or focus.
- */
+
 object LogicalZoomMetrics {
     data class Sample(
         val timestampNs: Long,
-        /** SENSOR_EXPOSURE_TIME, when reported. */
         val exposureNs: Long? = null,
-        /** SENSOR_SENSITIVITY, when reported. */
         val iso: Int? = null,
-        /** COLOR_CORRECTION_GAINS red/green/blue, when reported. */
         val wbRed: Float? = null,
         val wbGreen: Float? = null,
         val wbBlue: Float? = null,
-        /** LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID, when reported. */
         val activePhysicalId: String? = null,
     )
 
@@ -63,9 +53,6 @@ object LogicalZoomMetrics {
         val maxGap = gaps.maxOrNull() ?: 0L
         val gapLimit = maxOf(median * 3L, GAP_ABSOLUTE_MS)
 
-        // A dual-session switch joins two different sensors/scenes, so a
-        // boundary exposure or WB difference is expected. The logical-zoom
-        // path hands off within one scene and must keep it bounded.
         val exposureJump = if (checkHandoffExposure) maxExposureJump(ordered) else 1f
         val wbJump = if (checkHandoffExposure) maxWbJump(ordered) else 1f
         val physicalIds = ordered.mapNotNull { it.activePhysicalId }

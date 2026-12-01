@@ -4,14 +4,7 @@ import kotlin.math.abs
 import kotlin.math.ln
 import kotlin.math.pow
 
-/**
- * One camera's converged 3A reading, used to match lenses during a switch.
- *
- * Exposure and white-balance gains are exactly what the HAL reported for the
- * current scene. They are a relative hint, not a calibration: the same sensor
- * under different light produces different gains, so a trim is only valid for
- * the switch that measured it.
- */
+
 data class LensSample(
     val exposureNs: Long,
     val iso: Int,
@@ -27,12 +20,7 @@ data class LensSample(
             wbBlue.isFinite() && wbBlue > 0f
 }
 
-/**
- * Relative exposure correction applied to the incoming lens.
- *
- * White balance is deliberately absent: each lens's AWB is the only colour
- * authority. Cross-sensor WB matching produced visible casts.
- */
+
 data class LensTrim(
     val exposureGain: Float = 1f,
 ) {
@@ -54,10 +42,7 @@ data class LensTrim(
     }
 }
 
-/**
- * Scene statistics from the shared analysis frame, used to refine a switch
- * after both lenses have rendered the same scene.
- */
+
 data class SceneColor(
     val red: Float,
     val green: Float,
@@ -72,25 +57,13 @@ data class SceneColor(
             green > 0.01f && luma > 0.01f && luma < 0.98f
 }
 
-/**
- * Automatic lens matching from HAL 3A metadata.
- *
- * This is deliberately metadata-based rather than chart-based: the operator
- * never calibrates anything. The active and standby lenses are looking at the
- * same scene, so their converged exposure values and white-balance gains are a
- * usable relative hint. Corrections are clamped hard; a large difference is
- * more likely to be a different scene or a bad HAL reading than a real sensor
- * mismatch.
- */
+
 object LensMatch {
 
-    /** Never move more than one stop automatically. */
     private const val MAX_EXPOSURE_STOPS = 1f
 
-    /** The post-switch scene pass is a residual, so it is much smaller. */
     private const val MAX_REFINE_STOPS = 0.18f
 
-    /** Reject a residual when the two frames cannot be the same scene. */
     private const val MAX_REFINE_LUMA_RATIO = 2.0f
 
     fun trim(active: LensSample?, target: LensSample?): LensTrim {
@@ -100,8 +73,6 @@ object LensMatch {
             return LensTrim.IDENTITY
         }
 
-        // Exposure value is proportional to ISO × exposure time. If the
-        // target lens converges to a higher EV, reduce it to the active EV.
         val activeEv = active.iso.toDouble() * active.exposureNs.toDouble()
         val targetEv = target.iso.toDouble() * target.exposureNs.toDouble()
         val gain = if (activeEv > 0.0 && targetEv > 0.0) {
@@ -114,18 +85,10 @@ object LensMatch {
             1f
         }
 
-        // HAL AWB gains are sensor-relative, not a shared output white point.
-        // Comparing them across sensors produced strong yellow/blue casts when
-        // switching between the main and ultra-wide lenses, so WB matching is
-        // left to the scene residual below. Exposure matching remains useful.
         return LensTrim(exposureGain = gain)
     }
 
-    /**
-     * Residual correction after the metadata trim: compare the outgoing and
-     * incoming scene averages. This is intentionally tiny because the scene can
-     * move during a switch and the analysis frame is display-referred.
-     */
+
     fun refine(outgoing: SceneColor?, incoming: SceneColor?): LensTrim {
         if (outgoing == null || incoming == null ||
             !outgoing.isValid || !incoming.isValid
@@ -136,11 +99,8 @@ object LensMatch {
         if (lumaRatio < 1f / MAX_REFINE_LUMA_RATIO ||
             lumaRatio > MAX_REFINE_LUMA_RATIO
         ) {
-            // More than a stop apart: the scene moved or the switch is stale.
             return LensTrim.IDENTITY
         }
-        // AWB owns colour: a scene residual applied while the incoming lens is
-        // still converging was itself visible as a temporary colour shift.
         val exposureGain = lumaRatio.coerceIn(
             2f.pow(-MAX_REFINE_STOPS),
             2f.pow(MAX_REFINE_STOPS),
@@ -148,7 +108,6 @@ object LensMatch {
         return LensTrim(exposureGain = exposureGain)
     }
 
-    /** Diagnostics for the switch log; no UI surface. */
     fun describe(trim: LensTrim): String {
         val stops = if (trim.exposureGain > 0f) ln(trim.exposureGain.toDouble()) / ln(2.0) else 0.0
         return String.format(

@@ -10,14 +10,7 @@ import android.view.WindowManager
 import kotlin.math.atan2
 import kotlin.math.sqrt
 
-/**
- * Gravity-referenced roll for the level overlay.
- *
- * The rotation vector is the primary source: it is already fused and stable.
- * Devices without one fall back to the accelerometer. The result is remapped to
- * the current display rotation so portrait and landscape share the same
- * horizon, and lightly low-passed so the line does not jitter.
- */
+
 class LevelSensor(context: Context) {
     private val manager =
         context.getSystemService(Context.SENSOR_SERVICE) as SensorManager

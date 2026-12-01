@@ -108,8 +108,6 @@ class CameraRolesTest {
                 candidate("5", 74.0, score = 9),
             ),
         )
-        // Both are equally close to the 70-degree target; the higher-capability
-        // one becomes the reference.
         assertEquals(1.0, roles.getValue("5").intrinsicZoomRatio!!, 0.001)
         assertEquals("default", roles.getValue("5").role)
     }

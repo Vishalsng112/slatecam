@@ -1,12 +1,5 @@
 import 'package:flutter/material.dart';
 
-/// Shared visual tokens for the camera chrome.
-///
-/// The language is the mcpro24fps "field monitor" language: true black canvas,
-/// flat square controls, light chrome on black, and a single warm amber accent.
-/// The settings panel is the only large colour surface (deep amber with white
-/// rows), so opening it is unmistakable. See `mcpro_ui.md` at the repository
-/// root for the on-device study behind these values.
 class UiTokens {
   const UiTokens._();
 
@@ -16,12 +9,10 @@ class UiTokens {
   static const surfaceGlass = Color(0x99141414);
   static const border = Color(0x3DFFFFFF);
 
-  /// Chrome fills. Values sit on light pills; tools sit on dark disks.
   static const chrome = Color(0xFFC8C8C8);
   static const chromeDark = Color(0xB34A4A4A);
   static const onChrome = Color(0xFF111111);
 
-  /// Settings panel.
   static const panel = Color(0xFFA35D0F);
   static const panelDeep = Color(0xFF9E5906);
   static const panelActive = Color(0xFFC76F07);
@@ -29,7 +20,6 @@ class UiTokens {
   static const panelRowAlt = Color(0xFF9A5304);
   static const onPanel = Color(0xFFFFFFFF);
 
-  /// Back-compat aliases used by existing surfaces.
   static const glassTint = Color(0xE6141414);
   static const glassStrong = Color(0xF2141414);
   static const glassBorder = Color(0x3DFFFFFF);
@@ -47,7 +37,6 @@ class UiTokens {
   static const info = Color(0xFFE08B24);
   static const autoTeal = Color(0xFF3F7F6A);
 
-  /// Section tones stay inside the warm family; no rainbow of card accents.
   static const cardRecording = Color(0xFFE08B24);
   static const cardShoot = Color(0xFFC9A227);
   static const cardExposure = Color(0xFFE08B24);
@@ -62,10 +51,8 @@ class UiTokens {
   static const controlRadius = 2.0;
   static const barRadius = 2.0;
 
-  /// Tabular figures keep live ISO/shutter/zoom readouts from jittering.
   static const tabular = [FontFeature.tabularFigures()];
 
-  /// Flat chrome needs far less shadow than translucent glass did.
   static const textShadow = [
     Shadow(color: Color(0x99000000), blurRadius: 3, offset: Offset(0, 1)),
   ];

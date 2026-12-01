@@ -1,6 +1,7 @@
 # ADR 0044 — Remove focus scenarios and sweep SAF continuously
 
-- **Status:** Accepted
+- **Status:** Superseded in part
+- **Superseded in part by:** ADR 0054 (software AF removed)
 - **Date:** 2026-12-01
 - **Phase:** 5 (advanced capture)
 - **Supersedes in part:** ADR 0012 (scenario presets), ADR 0043 (scenario entry)

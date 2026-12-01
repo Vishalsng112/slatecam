@@ -91,8 +91,6 @@ class TierEvaluatorTest {
 
     @Test
     fun `verified Main10 without an advertised profile still reaches cinema`() {
-        // MediaTek HALs commonly omit Main10 from CodecCapabilities while the
-        // encoder can produce it. Verification must be able to override the claim.
         val verdict = TierEvaluator.evaluate(
             cinemaDevice("pass").copy(hardwareHevcMain10 = false),
         )
