@@ -8,20 +8,30 @@ import org.junit.Test
 class FocusControllerTest {
 
     @Test
-    fun `continuous is the default when the lens reports it`() {
+    fun `software is the default when the lens has a focus range`() {
         val focus = FocusController()
         focus.bind(
             halModes = listOf("off", "auto", "continuous_picture", "continuous_video"),
             minimumFocusDistance = 5f,
         )
 
-        assertEquals(FocusMode.CONTINUOUS, focus.mode)
-        assertEquals(FocusMode.CONTINUOUS, focus.preferredMode)
-        assertTrue(focus.autoFocus)
+        assertEquals(FocusMode.SOFTWARE, focus.mode)
+        assertEquals(FocusMode.SOFTWARE, focus.preferredMode)
+        assertFalse(focus.autoFocus)
     }
 
     @Test
-    fun `software is offered last and never chosen implicitly`() {
+    fun `a restored operator choice overrides the SAF default`() {
+        val focus = FocusController()
+        focus.restorePreferredMode(FocusMode.CONTINUOUS)
+        focus.bind(listOf("off", "continuous_video"), 5f)
+
+        assertEquals(FocusMode.CONTINUOUS, focus.mode)
+        assertEquals(FocusMode.CONTINUOUS, focus.preferredMode)
+    }
+
+    @Test
+    fun `software is offered last and only when a range exists`() {
         val focus = FocusController()
         focus.bind(listOf("continuous_video", "off"), 4.5f)
 
@@ -29,7 +39,7 @@ class FocusControllerTest {
             listOf(FocusMode.CONTINUOUS, FocusMode.MANUAL, FocusMode.SOFTWARE),
             focus.availableModes,
         )
-        assertEquals(FocusMode.CONTINUOUS, focus.mode)
+        assertEquals(FocusMode.SOFTWARE, focus.mode)
     }
 
     @Test
@@ -50,14 +60,14 @@ class FocusControllerTest {
     fun `preferred mode follows the operator across lenses`() {
         val focus = FocusController()
         focus.bind(listOf("off", "continuous_video"), 5f)
-        assertTrue(focus.selectMode(FocusMode.SOFTWARE, 0L))
+        assertTrue(focus.selectMode(FocusMode.CONTINUOUS, 0L))
 
         focus.bind(listOf("off"), 0f)
         assertEquals(FocusMode.MANUAL, focus.mode)
-        assertEquals(FocusMode.SOFTWARE, focus.preferredMode)
+        assertEquals(FocusMode.CONTINUOUS, focus.preferredMode)
 
         focus.bind(listOf("off", "continuous_video"), 5f)
-        assertEquals(FocusMode.SOFTWARE, focus.mode)
+        assertEquals(FocusMode.CONTINUOUS, focus.mode)
     }
 
     @Test
@@ -77,15 +87,15 @@ class FocusControllerTest {
     }
 
     @Test
-    fun `a scenario applies through software mode`() {
+    fun `restored SAF tuning does not change the active mode`() {
         val focus = FocusController()
         focus.bind(listOf("off", "continuous_video"), 5f)
+        assertTrue(focus.selectMode(FocusMode.CONTINUOUS, 0L))
 
-        assertTrue(focus.selectScenario(FocusScenario.CINEMATIC.wireValue, 0L))
-        assertEquals(FocusMode.SOFTWARE, focus.mode)
-        assertEquals(FocusMode.SOFTWARE, focus.preferredMode)
-        assertEquals(FocusScenario.CINEMATIC, focus.scenario)
-        assertEquals(0.20f, focus.shiftSensitivity, 0.001f)
+        focus.restoreFocusSettings(sensitivity = 0.2f, speed = 0.15f)
+
+        assertEquals(FocusMode.CONTINUOUS, focus.mode)
+        assertEquals(0.2f, focus.shiftSensitivity, 0.001f)
         assertEquals(0.15f, focus.transitionSpeed, 0.001f)
     }
 
@@ -93,6 +103,7 @@ class FocusControllerTest {
     fun `tapped focus routes by mode and only single triggers`() {
         val focus = FocusController()
         focus.bind(listOf("off", "auto", "continuous_video"), 5f)
+        assertTrue(focus.selectMode(FocusMode.CONTINUOUS, 0L))
 
         assertEquals(FocusController.PointFocus.HARDWARE, focus.onPointFocus(0L))
         assertFalse(focus.consumeTrigger())
@@ -117,6 +128,5 @@ class FocusControllerTest {
 
         assertFalse(focus.selectMode(FocusMode.CONTINUOUS, 0L))
         assertEquals(FocusMode.MANUAL, focus.mode)
-        assertFalse(focus.selectScenario(FocusScenario.WEDDING.wireValue, 0L))
     }
 }

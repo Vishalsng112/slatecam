@@ -263,7 +263,6 @@ class CameraState {
     required this.shutterNs,
     required this.shutterMinNs,
     required this.shutterMaxNs,
-    required this.shutterStepNs,
     required this.focusDiopters,
     required this.focusMin,
     required this.focusMax,
@@ -278,8 +277,6 @@ class CameraState {
     required this.autoFocusSupported,
     required this.focusMode,
     required this.focusModes,
-    required this.focusScenario,
-    required this.focusScenarios,
     required this.focusShiftSensitivity,
     required this.focusTransitionSpeed,
     required this.previewWidth,
@@ -394,10 +391,6 @@ class CameraState {
   int shutterNs;
   int shutterMinNs;
   int shutterMaxNs;
-
-  /// Flicker-safe exposure step for the active anti-banding mode, or null when
-  /// anti-banding is off and the shutter is continuous.
-  int? shutterStepNs;
   double focusDiopters;
   double focusMin;
   double focusMax;
@@ -417,9 +410,6 @@ class CameraState {
   String focusMode;
   /// Focus modes reported by the active camera, excluding unsupported values.
   List<String> focusModes;
-  /// interview | vlogging | wedding | cinematic
-  String focusScenario;
-  List<String> focusScenarios;
   /// Software focus subject-shift sensitivity, 0..1.
   double focusShiftSensitivity;
   /// Software focus transition speed, 0..1.
@@ -723,9 +713,6 @@ abstract class SlateCamHostApi {
   void deleteShootProfile(String id);
 
   void setFocusMode(String mode);
-
-  /// Applies a scenario preset and switches to the software focus engine.
-  void setFocusScenario(String scenario);
 
   void setFocusShiftSensitivity(double value);
 

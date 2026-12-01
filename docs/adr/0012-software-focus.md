@@ -1,10 +1,11 @@
 # ADR 0012 — Software focus engine and shooting scenarios
 
-- **Status:** Accepted
+- **Status:** Superseded in part
+- **Superseded in part by:** ADR 0043 (SAF-C default), ADR 0044 (scenarios removed, continuous sweep)
 - **Date:** 2026-11-24
 - **Phase:** 5 (advanced capture)
 - **Depends on:** ADR 0010 (focus modes), ADR 0011 (metering)
-- **Updated by:** ADR 0031 (CAF default, single focus interface)
+- **Updated by:** ADR 0031 (single focus interface), ADR 0043 (SAF default)
 
 ## Context
 

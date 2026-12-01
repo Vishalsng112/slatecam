@@ -1,6 +1,7 @@
 # ADR 0019 — Flicker-safe manual exposure grid
 
-- **Status:** Accepted
+- **Status:** Superseded in part
+- **Superseded in part by:** ADR 0042 (shutter grid removed; floor kept)
 - **Date:** 2026-11-24
 - **Phase:** 5 (exposure)
 - **Depends on:** ADR 0011 (metering)

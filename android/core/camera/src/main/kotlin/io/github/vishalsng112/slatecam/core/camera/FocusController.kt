@@ -47,15 +47,14 @@ class FocusController(private val onRampNeeded: () -> Unit = {}) {
     var preferredMode: String = FocusMode.CONTINUOUS
         private set
 
+    private var preferredChosen = false
+
     var autoFocusSupported: Boolean = false
         private set
 
     val autoFocus: Boolean get() = FocusMode.isAutomatic(mode)
 
     val isContinuous: Boolean get() = FocusMode.isContinuous(mode)
-
-    var scenario: FocusScenario = FocusScenario.WEDDING
-        private set
 
     var shiftSensitivity: Float = 0.5f
         private set
@@ -104,10 +103,12 @@ class FocusController(private val onRampNeeded: () -> Unit = {}) {
         autoFocusSupported = FocusMode.CONTINUOUS in availableModes ||
             FocusMode.SINGLE in availableModes
         resetLensPosition()
-        mode = if (preferredMode in availableModes) {
+        mode = if (preferredChosen && preferredMode in availableModes) {
             preferredMode
         } else {
-            FocusMode.defaultFor(availableModes)
+            FocusMode.defaultFor(availableModes).also {
+                if (!preferredChosen) preferredMode = it
+            }
         }
         if (mode == FocusMode.SOFTWARE) {
             shiftSpeed = transitionToSpeed(transitionSpeed)
@@ -117,7 +118,10 @@ class FocusController(private val onRampNeeded: () -> Unit = {}) {
 
     fun restorePreferredMode(value: String) {
         val normalized = FocusMode.fromWire(value)
-        if (normalized != null) preferredMode = normalized
+        if (normalized != null) {
+            preferredMode = normalized
+            preferredChosen = true
+        }
     }
 
     fun resetLensPosition() {
@@ -139,6 +143,7 @@ class FocusController(private val onRampNeeded: () -> Unit = {}) {
         val normalized = FocusMode.fromWire(value) ?: return false
         if (normalized !in availableModes) return false
         preferredMode = normalized
+        preferredChosen = true
         mode = normalized
         isSearching = false
         triggerPending = false
@@ -172,6 +177,8 @@ class FocusController(private val onRampNeeded: () -> Unit = {}) {
         if (mode != FocusMode.MANUAL) {
             selectMode(FocusMode.MANUAL, nowMs)
         }
+        preferredMode = FocusMode.MANUAL
+        preferredChosen = true
         targetDiopters = value.coerceIn(0f, maxDiopters)
         isRamping = true
         triggerPending = false
@@ -179,15 +186,11 @@ class FocusController(private val onRampNeeded: () -> Unit = {}) {
         return true
     }
 
-    /** Applies a software-focus scenario and switches to SOFTWARE. */
-    fun selectScenario(value: String, nowMs: Long): Boolean {
-        val selected = FocusScenario.fromWire(value)
-        scenario = selected
-        shiftSensitivity = selected.shiftSensitivity
-        transitionSpeed = selected.transitionSpeed
+    /** Applies the persisted SAF tuning without changing the mode. */
+    fun restoreFocusSettings(sensitivity: Float, speed: Float) {
+        shiftSensitivity = sensitivity.coerceIn(0f, 1f)
+        transitionSpeed = speed.coerceIn(0f, 1f)
         shiftSpeed = transitionToSpeed(transitionSpeed)
-        if (FocusMode.SOFTWARE !in availableModes) return false
-        return selectMode(FocusMode.SOFTWARE, nowMs)
     }
 
     fun setShiftSensitivity(value: Float) {
@@ -196,13 +199,6 @@ class FocusController(private val onRampNeeded: () -> Unit = {}) {
 
     fun setTransitionSpeed(value: Float) {
         transitionSpeed = value.coerceIn(0f, 1f)
-        shiftSpeed = transitionToSpeed(transitionSpeed)
-    }
-
-    fun restoreScenario(value: String, sensitivity: Float, speed: Float) {
-        scenario = FocusScenario.fromWire(value)
-        shiftSensitivity = sensitivity.coerceIn(0f, 1f)
-        transitionSpeed = speed.coerceIn(0f, 1f)
         shiftSpeed = transitionToSpeed(transitionSpeed)
     }
 
@@ -238,15 +234,20 @@ class FocusController(private val onRampNeeded: () -> Unit = {}) {
     fun onSharpness(score: Float, nowMs: Long): Boolean {
         if (mode != FocusMode.SOFTWARE) return false
         if (nowMs < settleUntilMs) return false
-        if (abs(targetDiopters - diopters) > SOFTWARE_SETTLED_DIOPTERS) return false
-        val reportedClose =
-            abs(targetDiopters - reportedDiopters) <= SOFTWARE_REPORTED_DIOPTERS
-        if (!reportedClose && nowMs < settleUntilMs + SOFTWARE_REPORT_TIMEOUT_MS) {
-            return false
+        val searching = isSearching
+        if (!searching) {
+            if (abs(targetDiopters - diopters) > SOFTWARE_SETTLED_DIOPTERS) return false
+            val reportedClose =
+                abs(targetDiopters - reportedDiopters) <= SOFTWARE_REPORTED_DIOPTERS
+            if (!reportedClose && nowMs < settleUntilMs + SOFTWARE_REPORT_TIMEOUT_MS) {
+                return false
+            }
         }
         val update = softwareFocus.update(
             score = score,
-            currentDiopters = diopters,
+            // A sweep is sampled while the lens is moving; use the position the
+            // HAL reported for that frame so the peak is attributed correctly.
+            currentDiopters = if (searching) reportedDiopters else diopters,
             settled = true,
             nowMs = nowMs,
             maxDiopters = maxDiopters,
@@ -261,18 +262,26 @@ class FocusController(private val onRampNeeded: () -> Unit = {}) {
         return true
     }
 
-    /** Advances the manual/SAF ramp. Returns true while it is still moving. */
+    /**
+     * Advances the manual/SAF ramp. Returns true while it is still moving.
+     *
+     * The step is an exponential ease-out under a velocity cap: a long rack
+     * moves at the transition speed and decelerates into the target instead of
+     * arriving on a staircase of equal steps.
+     */
     fun advanceRamp(seconds: Float, nowMs: Long): Boolean {
         if (!isRamping) return false
         val delta = targetDiopters - diopters
         val maxStep = shiftSpeed * seconds
-        if (abs(delta) <= maxStep) {
+        val eased = delta * (1f - kotlin.math.exp(-seconds / RAMP_EASE_SECONDS))
+        val step = eased.coerceIn(-maxStep, maxStep)
+        if (abs(step) >= abs(delta) - 0.0001f) {
             diopters = targetDiopters
             isRamping = false
             settleUntilMs = nowMs + RAMP_SETTLE_MS
             return false
         }
-        diopters += if (delta > 0f) maxStep else -maxStep
+        diopters += step
         return true
     }
 
@@ -310,12 +319,9 @@ class FocusController(private val onRampNeeded: () -> Unit = {}) {
                     arrayOf(MeteringRectangle(afRegion, AF_REGION_WEIGHT)),
                 )
             }
-            // START is only ever sent by the one-shot capture path, never in
-            // the repeating request.
-            request.set(
-                CaptureRequest.CONTROL_AF_TRIGGER,
-                android.hardware.camera2.CameraMetadata.CONTROL_AF_TRIGGER_IDLE,
-            )
+            // START is only ever sent by the one-shot capture path. Leaving
+            // TRIGGER out of the repeating request keeps the HAL from
+            // restarting its AF scan when the request is re-applied.
         } else {
             request.set(CaptureRequest.CONTROL_AF_MODE, android.hardware.camera2.CameraCharacteristics.CONTROL_AF_MODE_OFF)
             request.set(CaptureRequest.LENS_FOCUS_DISTANCE, diopters)
@@ -332,5 +338,6 @@ class FocusController(private val onRampNeeded: () -> Unit = {}) {
         const val SOFTWARE_REPORT_TIMEOUT_MS = 350L
         const val SOFTWARE_SETTLED_DIOPTERS = 0.02f
         const val SOFTWARE_REPORTED_DIOPTERS = 0.08f
+        const val RAMP_EASE_SECONDS = 0.12f
     }
 }

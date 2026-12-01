@@ -44,7 +44,7 @@ Every source file, its module and its top-level declarations. Generated from the
 | `RecordingModeCatalog.kt` | `RecordingResolution`, `RecordingAspect`, `RecordingBitDepth`, `BitrateControl`, `RecordingBitrate`, `RecordingMode`, `RecordingModeCatalog` |
 | `ShadingCorrection.kt` | `ShadingCorrection` |
 | `SmoothZoom.kt` | `SmoothZoom` |
-| `SoftwareFocus.kt` | `FocusScenario`, `SoftwareFocusSettings`, `SoftwareFocusEngine` |
+| `SoftwareFocus.kt` | `SoftwareFocusSettings`, `SoftwareFocusEngine` |
 | `TakeOrientation.kt` | `TakeOrientation` |
 
 ## `:core:codec`
@@ -63,6 +63,7 @@ Every source file, its module and its top-level declarations. Generated from the
 
 | File | Top-level |
 |---|---|
+| `ExposureSmoothing.kt` | `ExposureSmoothing` |
 | `FlickerGrid.kt` | `FlickerGrid` |
 | `GyroAligner.kt` | `GyroSample`, `GyroAligner` |
 | `HevcSps.kt` | `HevcSps` |
@@ -144,11 +145,14 @@ Every source file, its module and its top-level declarations. Generated from the
 | `ui_keys.dart` | `UiKeys` |
 | `ui_tokens.dart` | `UiTokens` |
 | `widgets.dart` | `GlassSurface`, `GlassPill`, `GlassIconButton`, `DeckCard`, `ShootLensCircle`, `SwipeUpDetector`, `_SwipeUpDetectorState`, `LabeledSlider` … |
-| `zoom_plugin.dart` | `ZoomPlugin`, `_ZoomTrack`, `_ZoomTrackState`, `ZoomStopRail`, `_ZoomStopRailState`, `_ZoomReadout`, `_ZoomStopCircle` |
+| `zoom_plugin.dart` | `ZoomPlugin`, `_ZoomTrack`, `_ZoomTrackState`, `ZoomStopRail`, `_ZoomStopRailState`, `_ZoomReadout`, `_VlogLensStop`, `_VlogZoomRail` … |
 
 ## `other`
 
 | File | Top-level |
 |---|---|
 | `slatecam.dart` | `LensOption`, `RecordingMode`, `ShootProfile`, `LensSetLens`, `ProfileSettings`, `PictureProfileInfo`, `MediaClip`, `MediaStorageInfo` … |
+| `control_deck_test.dart` | `_FakeHost` |
+| `gesture_isolation_test.dart` |  |
+| `camera_state_fixture.dart` |  |
 | `widget_test.dart` |  |

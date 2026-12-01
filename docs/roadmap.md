@@ -15,7 +15,7 @@ detailed remaining work lives in [`backlog.md`](backlog.md).
 | 2 | Camera core + preview | Done |
 | 3 | Recording | Done on Pad 3 and POCO X6 Pro; audio input selection, pre-roll metering and gain ship (ADR 0028) |
 | 4 | GPU + profiles | Done; scene-linear shader, picture profiles, FP16 encoder intermediate and dither shipped |
-| 5 | Advanced capture | Mostly done: shutter angle, gyro, focus shift, concurrent verification, metering patterns, AE response speed, software focus with scenarios and manual white balance. Phase-detect/hybrid AF has no Camera2 control |
+| 5 | Advanced capture | Mostly done: shutter angle, gyro, focus shift, concurrent verification, metering patterns, AE response speed, software focus and manual white balance. Phase-detect/hybrid AF has no Camera2 control |
 | **5.5** | **Shoot profiles / Lens set** | **Complete: exposure-only lens trim; each lens keeps independent AWB (ADR 0037)** |
 | 6 | AI (optional) | Contract only |
 | 7 | Device database | Done |
@@ -37,7 +37,7 @@ originally captured on the OnePlus Pad 3 is retained in
 | 2 | Camera2 session, Pigeon bridge, texture preview, manual ISO/shutter/focus/WB, P/S/M |
 | 3 | 8-bit and 10-bit HLG HEVC with audio, MediaStore, recording modes, thermal guard |
 | 4 | picture profiles, LUTs, shader histogram/zebra/false colour/waveform/peaking/guides |
-| 5 | RAW burst, shutter angle, gyro metadata/alignment, focus shift, metering/AE response, software contrast AF with scenarios |
+| 5 | RAW burst, shutter angle, gyro metadata/alignment, focus shift, metering/AE response, software contrast AF |
 | 5.5 | Per-camera capability modes, Lens set common mode, switch while recording, per-camera exposure trim |
 | 6 | LiteRT subject tracking and focus assist; optional local assistant |
 | 7 | Opt-in reports, device table, quirks, calibration data |

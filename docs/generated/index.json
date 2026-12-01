@@ -43,6 +43,7 @@
       "android/core/codec/src/main/kotlin/io/github/vishalsng112/slatecam/core/codec/VideoEncoderCapabilities.kt"
     ],
     ":core:common": [
+      "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/ExposureSmoothing.kt",
       "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/FlickerGrid.kt",
       "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/GyroAligner.kt",
       "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/HevcSps.kt",
@@ -410,7 +411,6 @@
         "setFocusDiopters",
         "setFocusMode",
         "setFocusPoint",
-        "setFocusScenario",
         "setFocusShiftSensitivity",
         "setFocusTransitionSpeed",
         "setHotPixelMode",
@@ -693,6 +693,7 @@
         "cameraLabels",
         "captureCallback",
         "checkApplied",
+        "clampShutter",
         "close",
         "closeBlocking",
         "closeInternal",
@@ -733,8 +734,6 @@
         "focusModes",
         "focusRampScheduled",
         "focusRampTick",
-        "focusScenario",
-        "focusScenarios",
         "focusShiftSensitivity",
         "focusShiftSpeed",
         "focusTransitionSpeed",
@@ -785,6 +784,7 @@
         "oisModeName",
         "oisModes",
         "oisSupported",
+        "onExposureFrame",
         "open",
         "pickFpsRange",
         "preferredCameraId",
@@ -822,7 +822,6 @@
         "setFocusDiopters",
         "setFocusMode",
         "setFocusPoint",
-        "setFocusScenario",
         "setFocusShiftSensitivity",
         "setFocusTransitionSpeed",
         "setFrameRate",
@@ -849,8 +848,6 @@
         "shutterMaxNs",
         "shutterMinNs",
         "shutterNs",
-        "shutterStepNs",
-        "snapShutter",
         "stabilizationInitialized",
         "stabilizationMode",
         "stabilizationModes",
@@ -937,15 +934,14 @@
         "onCaptureResult",
         "onPointFocus",
         "onSharpness",
+        "preferredChosen",
         "preferredMode",
         "reportedDiopters",
         "resetLensPosition",
+        "restoreFocusSettings",
         "restorePreferredMode",
-        "restoreScenario",
-        "scenario",
         "selectManual",
         "selectMode",
-        "selectScenario",
         "setShiftSensitivity",
         "setTransitionSpeed",
         "settleUntilMs",
@@ -1158,7 +1154,6 @@
     "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/SoftwareFocus.kt": {
       "module": ":core:camera",
       "symbols": [
-        "FocusScenario",
         "SoftwareFocusEngine",
         "SoftwareFocusSettings"
       ],
@@ -1168,27 +1163,29 @@
         "belowSinceMs",
         "bestDiopters",
         "bestScore",
+        "declineSamples",
         "direction",
+        "flatSamples",
         "hasSmoothedScore",
-        "label",
         "lastScore",
         "lastUpdateMs",
         "lockBest",
+        "lockVerifyAtMs",
+        "lockVerifyPending",
         "locked",
         "lockedAtMs",
         "lockedDiopters",
         "lockedScore",
+        "rangeEnd",
         "reset",
         "searching",
         "sensitivity",
         "shiftSensitivity",
         "smoothedScore",
         "speed",
-        "stepFraction",
         "targetDiopters",
         "transitionSpeed",
-        "update",
-        "wireValue"
+        "update"
       ]
     },
     "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/TakeOrientation.kt": {
@@ -1397,6 +1394,23 @@
         "reasonFor"
       ]
     },
+    "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/ExposureSmoothing.kt": {
+      "module": ":core:common",
+      "symbols": [
+        "ExposureSmoothing"
+      ],
+      "members": [
+        "advance",
+        "gain",
+        "initialized",
+        "maxGainEv",
+        "reset",
+        "setTargetEv",
+        "smoothedEv",
+        "targetEv",
+        "timeConstantSeconds"
+      ]
+    },
     "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/FlickerGrid.kt": {
       "module": ":core:common",
       "symbols": [
@@ -1407,8 +1421,6 @@
         "NS_PER_SECOND",
         "SIXTY_HZ_REGIONS",
         "SIXTY_HZ_STEP_NS",
-        "ceilToMultiple",
-        "snap",
         "stepNs"
       ]
     },
@@ -1684,6 +1696,7 @@
         "encoderTimestamps",
         "ensureAnalysisTarget",
         "ensureIntermediate",
+        "exposureSmoothing",
         "firstFrameLogged",
         "focusScore",
         "frameCounter",
@@ -1695,6 +1708,7 @@
         "intermediateHeight",
         "intermediateTexture",
         "intermediateWidth",
+        "lastExposureSmoothingNs",
         "lastFrameTimestampNs",
         "lumaFrame",
         "lutEnabled",
@@ -1726,6 +1740,7 @@
         "setCaptureSize",
         "setDisplayRotation",
         "setEncoderRotation",
+        "setExposureFrame",
         "setFalseColor",
         "setFocusRoi",
         "setGlRotation",
@@ -1758,6 +1773,7 @@
         "uColorMatrix",
         "uColorOps",
         "uColorPhase",
+        "uExposureSmoother",
         "uFalseColor",
         "uGammaContrast",
         "uGammaPower",
@@ -2472,13 +2488,18 @@
       "symbols": [
         "ZoomPlugin",
         "ZoomStopRail",
+        "_VlogLensStop",
+        "_VlogZoomRail",
+        "_VlogZoomRailState",
         "_ZoomReadout",
         "_ZoomStopCircle",
         "_ZoomStopRailState",
         "_ZoomTrack",
         "_ZoomTrackState"
       ],
-      "members": []
+      "members": [
+        "chosen"
+      ]
     }
   },
   "concerns": [
@@ -2711,16 +2732,24 @@
           "symbols": [
             "ShutterAngle"
           ]
+        },
+        {
+          "file": "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/ExposureSmoothing.kt",
+          "symbols": [
+            "ExposureSmoothing"
+          ]
         }
       ],
       "adrs": [
         "0034",
-        "0019"
+        "0019",
+        "0042",
+        "0045"
       ]
     },
     {
       "id": "flicker-safe-exposure",
-      "title": "Flicker-safe exposure grid",
+      "title": "Mains flicker periods and ghost floor",
       "modules": [
         ":core:common"
       ],
@@ -2733,7 +2762,8 @@
         }
       ],
       "adrs": [
-        "0019"
+        "0019",
+        "0042"
       ]
     },
     {
@@ -2759,15 +2789,16 @@
           "file": "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/SoftwareFocus.kt",
           "symbols": [
             "SoftwareFocusEngine",
-            "SoftwareFocusSettings",
-            "FocusScenario"
+            "SoftwareFocusSettings"
           ]
         }
       ],
       "adrs": [
         "0010",
         "0012",
-        "0031"
+        "0031",
+        "0043",
+        "0044"
       ]
     },
     {
@@ -3272,7 +3303,7 @@
     },
     {
       "id": "recording-modes",
-      "title": "Recording modes, bitrate and bit depth",
+      "title": "Recording modes, frame rates, bitrate and bit depth",
       "modules": [
         ":core:camera"
       ],
@@ -3288,7 +3319,8 @@
       ],
       "adrs": [
         "0033",
-        "0036"
+        "0036",
+        "0046"
       ]
     },
     {
@@ -4059,7 +4091,7 @@
     {
       "number": "0012",
       "title": "Software focus engine and shooting scenarios",
-      "status": "Accepted",
+      "status": "Superseded in part",
       "date": "2026-11-24",
       "path": "docs/adr/0012-software-focus.md"
     },
@@ -4108,7 +4140,7 @@
     {
       "number": "0019",
       "title": "Flicker-safe manual exposure grid",
-      "status": "Accepted",
+      "status": "Superseded in part",
       "date": "2026-11-24",
       "path": "docs/adr/0019-flicker-safe-exposure.md"
     },
@@ -4185,7 +4217,7 @@
     {
       "number": "0031",
       "title": "One focus interface and a CAF default",
-      "status": "Accepted",
+      "status": "Superseded in part",
       "date": "2026-11-26",
       "path": "docs/adr/0031-unified-focus-interface.md"
     },
@@ -4258,6 +4290,41 @@
       "status": "Accepted",
       "date": "2026-11-30",
       "path": "docs/adr/0041-mcpro-studio-layout.md"
+    },
+    {
+      "number": "0042",
+      "title": "Continuous manual shutter under a flicker-derived ghost floor",
+      "status": "Accepted",
+      "date": "2026-12-01",
+      "path": "docs/adr/0042-continuous-manual-shutter.md"
+    },
+    {
+      "number": "0043",
+      "title": "SAF default and a noise-tolerant focus search",
+      "status": "Accepted",
+      "date": "2026-12-01",
+      "path": "docs/adr/0043-saf-default.md"
+    },
+    {
+      "number": "0044",
+      "title": "Remove focus scenarios and sweep SAF continuously",
+      "status": "Accepted",
+      "date": "2026-12-01",
+      "path": "docs/adr/0044-smooth-saf-sweep.md"
+    },
+    {
+      "number": "0045",
+      "title": "Temporal exposure smoothing",
+      "status": "Accepted",
+      "date": "2026-12-01",
+      "path": "docs/adr/0045-temporal-exposure-smoothing.md"
+    },
+    {
+      "number": "0046",
+      "title": "Frame-rate lineup and gating",
+      "status": "Accepted",
+      "date": "2026-12-01",
+      "path": "docs/adr/0046-frame-rate-lineup.md"
     }
   ],
   "pigeon": {
@@ -4435,12 +4502,6 @@
         "name": "setFocusMode",
         "args": "String mode",
         "doc": ""
-      },
-      {
-        "returns": "void",
-        "name": "setFocusScenario",
-        "args": "String scenario",
-        "doc": "Applies a scenario preset and switches to the software focus engine."
       },
       {
         "returns": "void",

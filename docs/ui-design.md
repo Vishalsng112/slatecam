@@ -44,13 +44,13 @@ module owns the data.
 | Group | Purpose | Primary location |
 |---|---|---|
 | Status | What the camera is doing right now | Top-left format and readout cluster |
-| Record & lens | Record, gallery, camera flip, lens, shoot mode | Bottom capture bar; Vlog & profiles in the Controls deck |
+| Record & lens | Record, gallery, camera flip, lens, shoot mode | Bottom capture bar; Lenses & profiles in the Controls deck |
 | Exposure | P/S/M, ISO, shutter time/angle, auto exposure | Readouts open Controls sheet; card in sheet |
-| Focus | CAF / AF / MF / SAF, scenario, stabilization | Controls sheet card |
+| Focus | CAF / AF / MF / SAF-C, sensitivity, transition, stabilization | Controls sheet card |
 | Colour | Profile, LUT, white balance, calibration | Controls sheet card |
 | Monitoring | Guides, zebra, false colour, peaking, histogram, waveform | Controls sheet card + overlay cards |
 | Capture | Edge, noise reduction, antibanding, output format | Controls sheet card |
-| Device | Device database, quirks, calibration state, reports | Controls sheet card (last) |
+| Diagnostics | Device database, quirks, calibration state, reports | Controls sheet card (last) |
 | Future AI | Subject tracking, focus assist, local assistant | Reserved |
 | Media library | Clip library, playback, share/delete, free space | Clips screen |
 | Settings | Theme, help, diagnostics, privacy | Reserved |
@@ -90,12 +90,16 @@ the canvas; the preview is letterboxed and never cropped.
    border is never clipped by the screen edge. The border is drawn inside the
    same aspect box as the texture, so preview and take frame cannot drift apart.
    Tap-to-focus, pinch zoom and swipe-up-to-open-controls still apply.
+   In **Single** mode a bottom-centre `LENS` strip shows every eligible
+   lens as a focal circle; tapping one switches the active camera. The strip
+   is hidden in Vlog, where the Vlog & profiles card owns the set, and its
+   circles are disabled while recording.
 3. **Left exposure column** — floats at the **top-left inside the viewfinder
    frame** with no big panel behind it (scaled down when a monitor is on and the
    frame is short). `AE/P/S/M` chips, ISO step pill, shutter step pill, WB
    cycle pill, focus cycle pill, and an `AUTO` (AE) bar. Tapping the
    ISO/shutter/WB/focus pills opens the Controls deck. Shoot mode, Vlog lens
-   membership and shoot profiles live in the deck's **Vlog & profiles** card.
+   membership and shoot profiles live in the deck's **Lenses & profiles** card.
    The `−`/`+` circles send the native step.
 4. **Right edge of the viewfinder frame** — zoom, vertically centred inside
    the image. Circular quick stops
@@ -103,6 +107,9 @@ the canvas; the preview is letterboxed and never cropped.
    vertical slider, matching the slider's bottom-to-top travel; the current zoom
    is shown in an outlined pill aligned above the slider. The slider uses log
    travel so 1×–2× gets the same room as 2×–4×, and the nearest stop fills amber.
+   In Vlog the rail uses the selected **back** lenses as one absolute scale
+   (widest selected lens up to the set's digital capacity); lens stops switch
+   the physical back lens and the front lens is not integrated.
 5. **Bottom bar** — flat black strip. Left: Controls (tune), Clips, then the
    camera switcher. Centre: the recording configuration pill
    (`1080p · 30p · SINGLE` or `1080p · 30p · VLOG 2`).
@@ -112,8 +119,9 @@ the canvas; the preview is letterboxed and never cropped.
    panel. Semi-transparent neutral surface (the viewfinder stays visible) with
    opaque amber section headers and translucent card bodies. The top/bottom
    capture bars are hidden while it is open so no chrome shows through. It holds
-   the **Vlog & profiles** card first, then recording-mode, exposure, audio,
-   focus, colour, monitoring, processing, last-clip and device cards.
+   the **Lenses & profiles** card first, then video format, exposure, focus,
+   audio, look, white balance, monitoring, image processing and diagnostics
+   cards.
 7. **Monitor cards** — histogram and waveform sit in the bottom-left corner of
    the actual viewfinder frame while enabled. In short landscape they are
    compact and side by side so the exposure column keeps usable size.
@@ -235,7 +243,7 @@ aliasing on phones in landscape.
   warning inline. Editing the set is blocked while recording, with an explicit
   hint.
 - **Manage in Controls** closes the card and opens the Controls deck, where the
-  Vlog & profiles card is now the first card and owns save/rename/delete.
+  Lenses & profiles card is now the first card and owns save/rename/delete.
 - The bottom format pill always carries the mode (`1080p · 30p · SINGLE` or
   `1080p · 30p · VLOG 2`), so the feature is visible with the card closed. The
   card is a toggle, not permanent chrome; the mode status is always on.
@@ -249,10 +257,10 @@ aliasing on phones in landscape.
   now** is remembered so the dialog does not return on every launch.
 - The scan stores the newest report locally without opt-in. The opt-in switch
   only keeps archived report history for export.
-- The **Device** card in the Controls deck shows **Scan device** directly while
+- The **Diagnostics** card in the Controls deck shows **Scan device** directly while
   no lenses are known, so the setup remains reachable after Skip.
 - Completion shows a toast with the discovered lens count; errors stay visible
-  in the Device card and as a dismissible snackbar.
+  in the Diagnostics card and as a dismissible snackbar.
 
 ## 5. Element inventory
 
@@ -275,7 +283,7 @@ aliasing on phones in landscape.
 | Thermal status | native thermal listener only stops recording; not in state | Future |
 | Battery level | not exposed | Future |
 | Free storage | not exposed | Future |
-| Audio meters | Audio card: post-gain, post-limiter peak/RMS, peak hold, clip latch | Current |
+| Audio meters | Audio input card: post-gain, post-limiter peak/RMS, peak hold, clip latch | Current |
 | GPS/timecode | not implemented | Future |
 
 ### 5.2 Right control rail
@@ -283,29 +291,38 @@ aliasing on phones in landscape.
 | Element | Behaviour | Status |
 |---|---|---|
 | Controls (`tune`) | opens the Controls deck | Current |
-| Zoom / lens selector | vertical log-scale slider with quick-stop circles, a 6 lp track on a 12 lp groove and a 44–48 lp drag lane; the current zoom is a distinct outlined readout above the slider | **Current** (`ZoomStopRail`) |
+| Zoom / lens selector | vertical log-scale slider with quick-stop circles, a 6 lp track on a 12 lp groove and a 44–48 lp drag lane; the current zoom is a distinct outlined readout above the slider. In Vlog the scale integrates the selected back lenses (0.6× … max) and switches them at lens stops; front lenses stay separate | **Current** (`ZoomStopRail` / `_VlogZoomRail`) |
 | Gallery | opens the MediaStore clip library | Current |
 | Record / stop | `startRecording` / `stopRecording` | Current |
 | Camera flip | switches to the opposite facing | Current |
 | Readout stack | `MODE`, `ISO`, `SHUTTER`, `WB`, `LENS`; taps open Controls | Current |
 | Lens chips | `selectLens` / `setLensInSet` inside the Controls deck | Current |
-| Single / Vlog | `setLensSetMode` chips in the Controls deck's Vlog & profiles card | Current |
+| Single / Vlog | `setLensSetMode` chips in the Controls deck's Lenses & profiles card | Current |
 | Shoot profiles | `applyShootProfile` inside the Controls deck | Current |
 | Mode selection | recording-mode card in the Controls deck | Current |
 | Photo shutter | not in native API | Future |
 | Headphone monitoring | capture meters ship; no playback monitor path | Future |
 
-### 5.3 Recording mode card
+### 5.3 Video format card
 
 | Row | Values | Native call |
 |---|---|---|
 | Resolution | Enabled families from the device (4K, 1440, 1080, 720, vendor sizes) | `selectRecordingMode` |
-| Aspect | 16:9, 4:3 circles | `selectRecordingMode` |
-| Frame rate | Enabled rates at this size (24/25/30 plus 48/50/60/120/240 where proven) | `selectRecordingMode` |
+| Aspect ratio | 16:9, 4:3 circles | `selectRecordingMode` |
+| Frame rate | Enabled rates at this size: 24/25/30, 48/50/60 slow motion, 100/120/200/240 high speed where proven | `selectRecordingMode` |
 | Bit depth | 10-bit, 8-bit (when the combination exists) | `selectRecordingMode` |
 | Codec | H.265 (HEVC), H.264 (AVC); 10-bit is H.265 only | `selectRecordingMode` |
-| Transfer | SDR, HLG; HLG is 10-bit H.265 only | `selectRecordingMode` |
+| Dynamic range | SDR, HLG; HLG is 10-bit H.265 only | `selectRecordingMode` |
 | Bitrate | VBR (system) or CBR 20/40/60/80/100 Mbps | `setRecordingBitrate` |
+
+Rows with only one possible value are hidden; the active format is always in
+the deck header. Frame rates are grouped as standard (`24/25/30`), slow motion
+(`48/50/60`) and high speed (`100/120/200/240`), with a divider between groups.
+Every canonical rate is shown; a rate the active resolution/aspect cannot
+record is disabled and red with a “not supported at this resolution” tooltip.
+A resolution or depth change that removes the active rate falls back to
+`30 → 25 → 24`, never to a high-speed mode. High-speed chips carry an 8-bit /
+resolution note.
 
 A resolution is a family, not a fixed size. 4K 16:9 is 3840×2160; 4K 4:3 picks
 the first enabled size from 3840×2880, 4096×3072 and 2880×2160. The native
@@ -334,7 +351,7 @@ the encoder's default rate control because setting an explicit mode forces an
 8-bit Main stream on tested MediaTek encoders.
 
 The Vlog set lists lenses as focal-length circles (`16mm`, `25mm`, `26mm`).
-The same circles appear in the Vlog & profiles card in the Controls deck and in
+The same circles appear in the Lenses & profiles card in the Controls deck and in
 the viewfinder Vlog profiles card.
 In **Single lens** mode, tapping a circle switches the active lens (including a
 probe-openable hidden lens); the active circle is amber. In **Vlog** mode,
@@ -350,11 +367,18 @@ set mode the card switches the active lens instead of editing membership.
 | Pinch with two fingers | Zoom between the camera's `zoomMin` and `zoomMax` |
 | Swipe up on the image | Opens the Controls sheet |
 | Swipe up on the capture bar | Opens the Controls sheet |
-| Swipe down on the sheet or the exposed viewfinder above it | Closes the Controls sheet |
+| Swipe down on the exposed viewfinder above the sheet | Closes the Controls sheet |
+| Swipe down on the sheet handle or header | Closes the Controls sheet |
+| Swipe down on a card body | Scrolls the card list; never closes the sheet |
 
 The gesture area is the active image (the AspectRatio box), not the black bars,
-HUD or console. In hardware AF modes the tap sets `CONTROL_AF_REGIONS` and sends a
-one-shot AF trigger; in **SAF** it moves the software focus ROI and restarts the
+HUD or console. Interactive overlays (zoom rail, exposure column, lens strip,
+Vlog card) sit above the image gesture surface and claim their own drags, so a
+vertical zoom-rail drag never opens the sheet and a new overlay automatically
+shields the image gesture beneath it. Drag-to-close is limited to the handle,
+header and exposed viewfinder; sliders and the card scroller keep every vertical
+drag. In hardware AF modes the tap sets `CONTROL_AF_REGIONS` and sends a
+one-shot AF trigger; in **SAF-C** it moves the software focus ROI and restarts the
 search. In **MF** the tap is ignored because there is no depth information for a
 manual diopter value.
 
@@ -367,6 +391,7 @@ manual diopter value.
 | Shutter time slider | `setShutterNs` (S/M) | Current |
 | Shutter angle presets | `setShutterAngle` | Current |
 | Shutter floor indicator | core `ExposureLimits` (1/50 s or 1/60 s, flicker-derived) | Current |
+| Shutter range | sensor minimum up to the ghost floor, logarithmic slider | Current |
 | Exposure compensation / EV wheel | not in the Pigeon contract | Future |
 | Zebra threshold for exposure | `setZebra` only takes on/off | Future |
 
@@ -375,10 +400,15 @@ fixed multi/centre-weighted pattern and a fixed response speed; AE is stock HAL
 auto exposure; S drives ISO against the fixed shutter; M leaves exposure manual.
 In AE, the controller holds exposure after convergence and releases it only on a
 sustained scene change, so small movements do not pump ISO and shutter.
-The shutter never goes below the active flicker floor: 1/50 s (20 ms) in 50 Hz,
+The shutter never goes slower than the ghost floor: 1/50 s (20 ms) in 50 Hz,
 1/60 s (16.67 ms) in 60 Hz. The capture frame rate can tighten it further but
-never loosen it. If HAL AE asks for a slower exposure, the controller takes over
-at the floor and the ISO loop holds the image. The exposure-mode pill is no longer in the bottom
+never loosen it. Faster speeds remain available across the rest of the sensor
+range; the slider is logarithmic so each stop gets equal travel and the
+viewfinder steppers move by one third of a stop. If HAL AE asks for a slower
+exposure, the controller takes over at the floor and the ISO loop holds the
+image. AE, P and S exposure transitions are temporally smoothed in the preview
+and encoder; the analysis pass remains raw for metering and focus. The smoother
+is bounded to ±1 EV with a 250 ms time constant. The exposure-mode pill is no longer in the bottom
 dock; the mode chips live in the Exposure card.
 
 In AE and P the HAL owns ISO and shutter. The controller republishes the
@@ -387,37 +417,37 @@ the viewfinder ISO/shutter pills and the deck's Exposure card follow AE
 convergence, including a torch-induced exposure change. The viewfinder exposure
 column rebuilds from the telemetry notifier, not only from full-state pushes.
 
-### 5.5 Focus and stabilisation card
+### 5.5 Focus and stabilization card
 
 The card sits after Exposure in the primary column.
 
 | Element | Native call | Status |
 |---|---|---|
-| Focus mode (`CAF`, `AF`, `MF`, `SAF`) | `setFocusMode` | Current |
+| Focus mode (`CAF`, `AF`, `MF`, `SAF-C`) | `setFocusMode` | Current |
 | Manual focus slider (only when `MF`) | `setFocusDiopters` | Current |
-| Shooting scenario (`Interview`, `Vlogging`, `Wedding`, `Cinematic`) | `setFocusScenario` | Current |
-| Shift sensitivity (0–100%) | `setFocusShiftSensitivity` | Current |
-| Transition speed (0–100%) | `setFocusTransitionSpeed` | Current |
-| Stabilisation chips (`Off`, `OIS`, `EIS`; `Gyro` when installed) | `setStabilizationMode` | Current |
-| Focus distance readout | `focusDiopters` / `focusMax` | Current (in MF/SAF) |
+| AF sensitivity (0–100%) | `setFocusShiftSensitivity` | Current |
+| AF speed (0–100%) | `setFocusTransitionSpeed` | Current |
+| Stabilization chips (`Off`, `OIS`, `EIS`; `Gyro` when installed) | `setStabilizationMode` | Current |
+| Focus distance readout | `focusDiopters` / `focusMax` | Current (in MF/SAF-C) |
 
-Focus modes are per sensor. Stabilisation is one choice: `stabilizationModes`
+Focus modes are per sensor. Stabilization is one choice: `stabilizationModes`
 contains `off` plus `ois`/`eis` only when Camera2 advertises them. `gyro` is a
 reserved mode and appears only when a software gyro engine is installed; the
 engine, not the UI, owns its support verdict and warp. A lens that only offers
 `off` shows `MF` alone; a fixed-focus lens without `off` shows only the HAL
 autofocus modes it supports. Continuous AF is the default when available.
 
-**SAF** is the software contrast autofocus. It is shown only when the lens
-reports a focus range (`LENS_INFO_MINIMUM_FOCUS_DISTANCE > 0`). CAF is the
-default on every lens that reports it; SAF is selected explicitly, either by
-tapping it or by choosing a shooting scenario. Selecting a scenario activates
-SAF and applies the scenario's two normalized values; the sliders can then be
-fine-tuned. A scenario chip is highlighted only while SAF is active, so a saved
-preset cannot look like the current hardware mode. The card shows a hint when a
-hardware focus mode is active, because shift sensitivity and transition speed
-only affect SAF. The scenario/settings and the focus choice persist across
-restarts. There is no face or eye tracking.
+**SAF-C** is the software continuous contrast autofocus. It is shown only when the lens
+reports a focus range (`LENS_INFO_MINIMUM_FOCUS_DISTANCE > 0`). On those lenses
+SAF-C is the default, so shift sensitivity and transition speed are effective
+immediately; CAF stays one tap away. AF sensitivity is how readily focus
+abandons the locked subject; transition speed is the rack rate. While SAF-C
+searches, the lens sweeps continuously and samples sharpness along the move,
+then eases back to the best position, so a subject-to-subject rack is a smooth
+pull rather than a staircase. AF sensitivity and AF speed are
+disabled while a hardware focus mode is active, because they only affect SAF-C.
+The settings and the focus choice persist across restarts. There is no face or
+eye tracking.
 | Tap to focus | needs metering region API | Future |
 | AF lock button | probe has lock flags, not wired | Future |
 | Hybrid CDAF | hill-climb focus engine | Future |
@@ -465,15 +495,12 @@ The same widgets serve both orientations; nothing is duplicated per layout.
   the destination orientation, and it uses the same bridge rotation path as a
   physical turn.
 
-### 5.6 Picture profile card
+### 5.6 Look card
 
 | Element | Native call | Status |
 |---|---|---|
 | Profile chips: Standard / SlateLook / Cine + user profiles, plus **New** | `setProfile`, `createPictureProfile` | Current |
 | Rename / delete the active user profile | `renamePictureProfile`, `deletePictureProfile` | Current |
-| White balance mode | `setWhiteBalanceMode` | Current |
-| Manual white balance (2000–10000 K, tint ±100), sliders snap to the chosen preset; dragging enters manual | `setManualWhiteBalance` | Current |
-| Input calibration status | device database / InputProfile | Current (display only) |
 | Creative LUT selection / reload | `setCreativeLut`, `reloadLuts` | Future (native path exists, UI hidden) |
 | LUT SAF picker | requires plugin/native picker | Future |
 | Detail controls (V/H, crispening, highlight) | spatial detail pass | Future |
@@ -483,7 +510,7 @@ The same widgets serve both orientations; nothing is duplicated per layout.
 | Automatic lens match | `LensMatch` from converged 3A metadata on switch; no user action | Current |
 | ColorChecker capture workflow | maintainer-only `ColorCalibration` tooling; never exposed in the app (ADR 0037) | Dropped as a user feature |
 
-### 5.6.1 Picture profile card
+### 5.6.1 Look card
 
 | Element | Native call | Status |
 |---|---|---|
@@ -497,8 +524,6 @@ The same widgets serve both orientations; nothing is duplicated per layout.
 | Saturation, colour phase, colour depth R/G/B/C/M/Y | `setProfileSettings` | Current |
 | Per-parameter reset icon → default for that control | `resetProfileParameter` | Current |
 | Reset all parameters | `resetProfile` | Current |
-| White balance modes | `setWhiteBalanceMode` | Current |
-| Manual white balance (2000–10000 K, tint ±100), sliders snap to the chosen preset; dragging enters manual | `setManualWhiteBalance` | Current |
 
 Standard is the sensor pass-through: identity gamma/matrix/knee and no creative
 LUT. SlateLook is a flat look with lifted shadows, a long highlight shoulder and
@@ -517,7 +542,17 @@ Gamma presets are look curves in the delivery domain, not container transfers.
 S-Log/HLG/S-Gamut gamut modes are not offered until a recordable-log delivery
 exists. Detail controls are deferred.
 
-### 5.6.2 Viewfinder resolution (in the preview)
+### 5.6.2 White balance card
+
+| Element | Native call | Status |
+|---|---|---|
+| White balance modes (Auto, Daylight, Cloudy, …) | `setWhiteBalanceMode` | Current |
+| Manual white balance (2000–10000 K, tint ±100), sliders snap to the chosen preset; dragging enters manual | `setManualWhiteBalance` | Current |
+
+White balance is a separate card so the Look card only owns the creative
+profile; the device's input calibration is reported in Diagnostics.
+
+### 5.6.3 Viewfinder resolution (in the preview)
 
 | Element | Native call | Status |
 |---|---|---|
@@ -571,21 +606,21 @@ letterboxed.
 | HLG gate status | current bit depth + probe reason | Current |
 | Vlog | Single lens vs shared-mode set (at least two) | **Current** |
 | Single-lens switcher | lens circles switch the active lens, including probe-openable hidden lenses | **Current** |
-| Recording mode | per-camera size/fps/bit-depth incl. 4K/1080p/720p, 16:9/4:3 and 4K 4:3 families, probe-gated | **Current** |
+| Video format | per-camera size/fps/bit-depth incl. 4K/1080p/720p, 16:9/4:3 and 4K 4:3 families, probe-gated | **Current** |
 | Resolution / frame-rate selector | replaced by the recording-mode catalog | **Current** |
 | Codec / bitrate selector | fixed HEVC; VBR (system) or fixed CBR targets | **Current** |
-| Audio source and level | Audio card: input, source, gain, limiter, stereo meter | **Current** (ADR 0028) |
-| Stabilisation / OIS / EIS | one mode selector in Focus & stabilisation card; Gyro reserved | **Current** |
+| Audio source and level | Audio input card: source, gain, limiter, stereo meter | **Current** (ADR 0028) |
+| Stabilisation / OIS / EIS | one mode selector in the Focus & stabilization card; Gyro reserved | **Current** |
 | RAW / DNG burst | Camera2 still capture not implemented | Future |
 | Photo mode | not implemented | Future |
 
-### 5.9 Device card
+### 5.9 Diagnostics card
 
 | Element | Native source | Status |
 |---|---|---|
 | Device key + camera | `deviceKey`, `cameraId` | Current |
 | Database version | `deviceDatabaseVersion` | Current |
-| Calibration status/source | `deviceCalibrationActive`, `deviceCalibrationSource` | Current |
+| Color calibration status/source | `deviceCalibrationActive`, `deviceCalibrationSource` | Current |
 | Applied quirks | `deviceQuirks` | Current |
 | Report status (`ready · 2d ago` / `not scanned`) | `deviceReportReady`, `deviceReportAtMs` | Current |
 | First-run scan prompt (Scan / Skip, remembered) | `runDeviceReport`, `dismissDeviceReportPrompt` | Current |
@@ -603,7 +638,7 @@ The scan runs locally with the camera briefly closed and always stores the
 newest `probe.json`; the **Keep report history** switch only controls archived
 copies and is not required to scan. Export copies the latest report to a
 temporary share directory and opens the system share sheet. Skipping leaves the
-**Device** card with a direct **Scan device** action and the 10-bit lens gating
+**Diagnostics** card with a direct **Scan device** action and the 10-bit lens gating
 reason.
 
 ### 5.10 Future AI tab
@@ -650,6 +685,7 @@ they are the preferred selector for widget tests and AI traversal.
 | `capture.exposure-rail` | Studio-left exposure column |
 | `capture.quick.flash` | Torch toggle (disabled when the camera has no flash) |
 | `capture.vlog` / `capture.vlog.card` | Vlog & profiles tool / viewfinder card |
+| `capture.single-lenses` | Single-mode bottom lens strip |
 | `capture.format` / `capture.readouts` | Format + shoot-mode pill / readout stack |
 | `capture.rec` | Recording timer pill |
 | `capture.take-cue` | Centre take cue (`REC` / `Saving clip` / `Saved`) |
@@ -665,11 +701,10 @@ they are the preferred selector for widget tests and AI traversal.
 | `deck` / `deck.handle` / `deck.close` | Sheet surface / grip / close |
 | `deck.record` | Record inside the sheet |
 | `deck.scroll` | Sheet card scroller |
-| `deck.card.<id>` | Card (`recording`, `lens-set`, `exposure`, `audio`, `picture-profile`, `monitoring`, `focus`, `processing`, `device`, `last-clip`) |
+| `deck.card.<id>` | Card (`recording`, `lens-set`, `exposure`, `audio`, `look`, `white-balance`, `monitoring`, `focus`, `processing`, `device`, `recording-error`) |
 | `deck.chip.<group>.<value>` | Choice chip inside a card |
 | `deck.lens.<cameraId>` | Header lens circle |
-| `deck.mode.previous` / `.next` | Mode stepper |
-| `deck.report.run` / `.export` / `.reload` | Device report scan, export and DB reload |
+| `deck.report.run` / `.export` / `.reload` | Device report scan, export and database reload |
 
 Every button also carries a `Semantics(button: true, label: …)` label; selected
 chips expose `selected: true`.
@@ -683,7 +718,7 @@ chips expose `selected: true`.
   closes it. In landscape the deck is a right-side panel: tap the exposed
   viewfinder or flick the panel right to close it. The record button never
   moves.
-- The Vlog & profiles card in the Controls deck owns Single/Vlog, lens
+- The Lenses & profiles card in the Controls deck owns Single/Vlog, lens
   membership and shoot profiles. In Single mode a lens tap switches the active
   camera; in Vlog mode it includes or excludes the lens.
 - The sheet stays live while recording; its header record button and the bottom
@@ -731,16 +766,15 @@ section. There are no Material-blue or pastel card washes.
 
 | Section | Stripe |
 |---|---|
-| Recording mode | `#E08B24` |
-| Vlog & profiles | `#C9A227` |
+| Video format | `#E08B24` |
+| Lenses & profiles | `#C9A227` |
 | Exposure | `#E08B24` |
 | Audio | `#7FA88A` |
-| Picture profile | `#C9A227` |
-| Focus & stabilisation | `#E08B24` |
+| Look | `#C9A227` |
+| Focus & stabilization | `#E08B24` |
 | Monitoring | `#D9B25F` |
-| Processing | `#C98A4B` |
-| Device | `#9C9C9C` |
-| Last clip | `#C9A227` |
+| Image processing | `#C98A4B` |
+| Diagnostics | `#9C9C9C` |
 
 - Radii: 2 lp everywhere except numeric pills, which are full-round.
 - Spacing: 3/4/8/12/16/24.

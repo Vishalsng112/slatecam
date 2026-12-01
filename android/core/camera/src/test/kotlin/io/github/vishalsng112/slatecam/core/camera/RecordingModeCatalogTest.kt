@@ -137,6 +137,26 @@ class RecordingModeCatalogTest {
     }
 
     @Test
+    fun `PAL high-speed rates are offered only when advertised`() {
+        val modes = RecordingModeCatalog.modesFor(
+            caps(
+                "0",
+                sizes = listOf(1920 to 1080),
+                exact = setOf(25, 50, 100, 200),
+                maxFrameRates = mapOf((1920 to 1080) to 240),
+            ),
+            verifiedAll,
+        )
+
+        val hd100 = modes.first { it.id == "1920x1080@100/8-sdr-hevc" }
+        val hd200 = modes.first { it.id == "1920x1080@200/8-sdr-hevc" }
+        assertTrue(hd100.enabled)
+        assertTrue(hd200.enabled)
+        // High-speed stays 8-bit; it is not a 10-bit cinema rate.
+        assertTrue(modes.none { it.fps >= 100 && it.bitDepth.bits == 10 })
+    }
+
+    @Test
     fun `8-bit offers both codecs and 10-bit offers SDR and HLG`() {
         val modes = RecordingModeCatalog.modesFor(
             caps("0", listOf(1920 to 1080)),

@@ -117,10 +117,11 @@ Kotlin sides together, in the same commit.
 
 ## Testing expectations
 
-`scripts/verify --full` runs the documentation checks, `flutter analyze`, the
-module graph and the unit tests. The `Docs` workflow runs the same documentation
-checks on every pull request, so a broken link, an unclassified document or a
-stale generated file fails before review.
+`scripts/verify --full` runs the documentation checks, `flutter analyze`,
+`flutter test`, the module graph and the unit tests. The **Verify** workflow runs
+`scripts/verify --full --strict` on every pull request, then builds the release
+APK and App Bundle, so the gate you run locally is the gate CI runs. The `Docs`
+workflow also runs the documentation checks on their own.
 
 If a change touches code that a state document describes, that document must be
 updated in the same pull request: `scripts/docs_impact.py --base origin/main`

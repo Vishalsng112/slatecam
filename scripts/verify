@@ -48,6 +48,8 @@ fi
 if [[ "$full" -eq 1 ]]; then
   echo "== flutter analyze"
   flutter analyze
+  echo "== flutter tests"
+  flutter test
   echo "== unit tests and module graph"
   ( cd android && ./gradlew checkModuleGraph \
       :core:common:testDebugUnitTest :core:probe:testDebugUnitTest \

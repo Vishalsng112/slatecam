@@ -79,15 +79,15 @@ class ExposureController(
  * - 50 Hz → 20 ms (1/50 s)
  * - 60 Hz → 16.67 ms (1/60 s)
  *
- * That keeps the shutter on the flicker grid and avoids the low-frame-rate
- * ghosting this camera must avoid. The active capture frame rate can tighten
- * the floor further, but never loosen it.
+ * That avoids the low-frame-rate ghosting this camera must avoid. Faster
+ * shutters stay available across the sensor's whole range. The active capture
+ * frame rate can tighten the floor further, but never loosen it.
  */
 object ExposureLimits {
     const val MIN_FPS_50_HZ = 50
     const val MIN_FPS_60_HZ = 60
 
-    /** Flicker-safe ceiling for the active anti-banding mode. */
+    /** Flicker-derived ghost floor for the active anti-banding mode. */
     fun maxExposureNs(
         antibanding: String,
         region: String? = Locale.getDefault().country,

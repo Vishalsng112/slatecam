@@ -198,7 +198,7 @@ object RecordingModeCatalog {
      * Rates the encoder path can use. A higher rate is only offered where the
      * per-size stream map proves it; 120/240 remain 8-bit high-speed streams.
      */
-    private val eightBitFrameRates = listOf(24, 25, 30, 48, 50, 60, 120, 240)
+    private val eightBitFrameRates = listOf(24, 25, 30, 48, 50, 60, 100, 120, 200, 240)
 
     /**
      * The probe verifies 10-bit per size, not per frame rate, so 10-bit stays

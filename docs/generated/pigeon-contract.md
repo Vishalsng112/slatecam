@@ -36,7 +36,6 @@ Every method crosses the Flutter/Kotlin boundary. The source of truth is `pigeon
 | `renameShootProfile` | `void` | `String id, String name` | Renames a shoot profile. |
 | `deleteShootProfile` | `void` | `String id` | Deletes a shoot profile. |
 | `setFocusMode` | `void` | `String mode` | — |
-| `setFocusScenario` | `void` | `String scenario` | Applies a scenario preset and switches to the software focus engine. |
 | `setFocusShiftSensitivity` | `void` | `double value` | — |
 | `setFocusTransitionSpeed` | `void` | `double value` | — |
 | `startRecording` | `void` | — | — |

@@ -1,39 +1,5 @@
 package io.github.vishalsng112.slatecam.core.camera
 
-/**
- * Shooting-oriented defaults for the software focus engine.
- *
- * These are normalized (0..1) so the UI can show the same sliders for every
- * scenario. Selecting a scenario applies both values; the operator can then
- * fine-tune either one.
- */
-enum class FocusScenario(
-    val wireValue: String,
-    val label: String,
-    val shiftSensitivity: Float,
-    val transitionSpeed: Float,
-) {
-    /** Seated subject: sticky, slow, no hunting. */
-    INTERVIEW("interview", "Interview", 0.25f, 0.35f),
-
-    /** Moving presenter: quick to follow, quick to rack. */
-    VLOGGING("vlogging", "Vlogging", 0.80f, 0.75f),
-
-    /** Balanced default for unpredictable events. */
-    WEDDING("wedding", "Wedding", 0.50f, 0.50f),
-
-    /** Sticky subject and a deliberately slow, smooth rack. */
-    CINEMATIC("cinematic", "Cinematic", 0.20f, 0.15f),
-    ;
-
-    companion object {
-        val wireValues: List<String> = entries.map { it.wireValue }
-
-        fun fromWire(value: String): FocusScenario =
-            entries.firstOrNull { it.wireValue.equals(value, ignoreCase = true) } ?: WEDDING
-    }
-}
-
 /** Normalized live settings for the software focus engine. */
 data class SoftwareFocusSettings(
     val shiftSensitivity: Float,
@@ -46,16 +12,21 @@ data class SoftwareFocusSettings(
 /**
  * Contrast-detect autofocus over the lens focus-distance range.
  *
- * The camera is in AF OFF and the controller ramps [android.hardware.camera2.CaptureRequest.LENS_FOCUS_DISTANCE]
- * in diopters. The engine consumes a sharpness score measured on the GPU luma
- * frame and performs a bounded hill-climb:
+ * The camera is in AF OFF and the controller ramps
+ * [android.hardware.camera2.CaptureRequest.LENS_FOCUS_DISTANCE] in diopters.
+ * The engine consumes a sharpness score measured on the GPU luma frame:
  *
  * - while locked it watches for a scene change; shift sensitivity sets both the
  *   score drop that counts and how long it must persist;
- * - while searching it steps toward the sharpness peak, reverses when the score
- *   falls, halves the step and finally locks at the best position;
- * - transition speed affects the step size, while the controller turns it into
- *   diopters per second for the actual lens ramp.
+ * - while searching it drives the lens continuously toward one end of the
+ *   range, tracks the sharpest sample along the sweep, and eases back to that
+ *   position when the score falls;
+ * - transition speed is the lens ramp rate in the controller.
+ *
+ * The search is deliberately a continuous sweep, not a sequence of settled
+ * steps: a step search shows as a staircase because the lens stops at every
+ * target while a score is measured. Sampling during the sweep keeps the rack
+ * smooth and still finds the contrast peak.
  *
  * Pure Kotlin and time-driven so the search can be tested with a synthetic
  * focus curve.
@@ -76,12 +47,15 @@ class SoftwareFocusEngine {
     private var bestDiopters = 0f
     private var lastScore = 0f
     private var direction = 1
-    private var stepFraction = DEFAULT_STEP_FRACTION
     private var belowSinceMs = -1L
     private var smoothedScore = 0f
     private var hasSmoothedScore = false
     private var lockedAtMs = -1L
     private var lastUpdateMs = 0L
+    private var lockVerifyPending = false
+    private var lockVerifyAtMs = -1L
+    private var declineSamples = 0
+    private var flatSamples = 0
 
     /** Start a fresh acquisition at the current lens position. */
     fun reset(diopters: Float) {
@@ -94,12 +68,15 @@ class SoftwareFocusEngine {
         bestDiopters = targetDiopters
         lastScore = 0f
         direction = 1
-        stepFraction = DEFAULT_STEP_FRACTION
         belowSinceMs = -1L
         smoothedScore = 0f
         hasSmoothedScore = false
         lockedAtMs = -1L
         lastUpdateMs = 0L
+        lockVerifyPending = false
+        lockVerifyAtMs = -1L
+        declineSamples = 0
+        flatSamples = 0
     }
 
     fun update(
@@ -130,7 +107,7 @@ class SoftwareFocusEngine {
 
         if (rawScore < CONTRAST_FLOOR) {
             // A flat/no-texture scene cannot be focused by contrast. Hold or
-            // lock at the best position instead of hunting through noise.
+            // stop at the best position instead of hunting through noise.
             return if (locked) {
                 Update(targetDiopters, searching = false, locked = true)
             } else {
@@ -140,13 +117,31 @@ class SoftwareFocusEngine {
 
         if (locked) {
             if (lockedScore <= 0f) {
-                beginSearch(measured, currentDiopters, maxDiopters, settings)
+                beginSearch(measured, currentDiopters, maxDiopters)
                 return Update(targetDiopters, searching = true, locked = false)
             }
 
             // Do not immediately re-search after a lock; let the lens and the
             // score settle. This is what stops visible hunting at the peak.
             if (lockedAtMs >= 0L && nowMs - lockedAtMs < LOCK_COOLDOWN_MS) {
+                return Update(targetDiopters, searching = false, locked = true)
+            }
+
+            // The lock score came from a sample seen during the sweep. Once the
+            // lens has settled at the chosen position, re-baseline from the
+            // score actually measured there so a lagging peak cannot make the
+            // engine re-search the moment the cooldown ends.
+            if (lockVerifyPending) {
+                if (lockVerifyAtMs < 0L) lockVerifyAtMs = nowMs
+                if (nowMs - lockVerifyAtMs < LOCK_VERIFY_MS) {
+                    return Update(targetDiopters, searching = false, locked = true)
+                }
+                lockedScore = measured
+                lockedDiopters = currentDiopters
+                targetDiopters = currentDiopters
+                lockVerifyPending = false
+                lockVerifyAtMs = -1L
+                belowSinceMs = -1L
                 return Update(targetDiopters, searching = false, locked = true)
             }
 
@@ -170,38 +165,49 @@ class SoftwareFocusEngine {
             if (nowMs - belowSinceMs < holdMs) {
                 return Update(targetDiopters, searching = false, locked = true)
             }
-            beginSearch(measured, currentDiopters, maxDiopters, settings)
+            beginSearch(measured, currentDiopters, maxDiopters)
             return Update(targetDiopters, searching = true, locked = false)
         }
 
-        // Searching. The lens has settled at the previous target, so this score
-        // describes that position.
+        // Searching. The lens is sweeping continuously, so this score describes
+        // a position along the current move rather than a settled target.
         if (measured > bestScore) {
             bestScore = measured
             bestDiopters = currentDiopters
         }
 
-        val improved = measured >= lastScore * SCORE_NOISE
-        if (improved) {
+        // Reaching the end of the range in the current direction means there is
+        // no further travel to explore; settle on the best sample seen.
+        if ((direction > 0 && currentDiopters >= maxDiopters - END_EPSILON) ||
+            (direction < 0 && currentDiopters <= END_EPSILON)
+        ) {
+            return lockBest()
+        }
+
+        if (measured >= lastScore * SCORE_NOISE) {
+            declineSamples = 0
+            flatSamples = 0
             lastScore = measured
-            val next = (currentDiopters + direction * stepFraction * maxDiopters)
-                .coerceIn(0f, maxDiopters)
-            if (next == currentDiopters || stepFraction < MIN_STEP_FRACTION) {
-                return lockBest()
-            }
-            targetDiopters = next
+            // Keep the target at the range end so the lens never stops between
+            // samples; the controller ramps at the transition speed.
+            targetDiopters = rangeEnd(maxDiopters)
             return Update(targetDiopters, searching = true, locked = false)
         }
 
-        // Score fell: reverse around the best position and search finer.
-        direction = -direction
-        stepFraction /= 2f
-        lastScore = bestScore
-        if (stepFraction < MIN_STEP_FRACTION) return lockBest()
-        val next = (bestDiopters + direction * stepFraction * maxDiopters)
-            .coerceIn(0f, maxDiopters)
-        if (next == bestDiopters) return lockBest()
-        targetDiopters = next
+        if (measured < lastScore * (1f - SEARCH_FALL)) {
+            declineSamples++
+            flatSamples = 0
+            if (declineSamples >= DECLINE_SAMPLES) return lockBest()
+            targetDiopters = rangeEnd(maxDiopters)
+            return Update(targetDiopters, searching = true, locked = false)
+        }
+
+        // A score that is merely flat is noise, not a fall. A plateau means the
+        // sweep has reached the broad peak; stop at the best sample.
+        declineSamples = 0
+        flatSamples++
+        if (flatSamples >= FLAT_SAMPLES) return lockBest()
+        targetDiopters = rangeEnd(maxDiopters)
         return Update(targetDiopters, searching = true, locked = false)
     }
 
@@ -209,7 +215,6 @@ class SoftwareFocusEngine {
         score: Float,
         currentDiopters: Float,
         maxDiopters: Float,
-        settings: SoftwareFocusSettings,
     ) {
         locked = false
         searching = true
@@ -217,13 +222,18 @@ class SoftwareFocusEngine {
         bestDiopters = currentDiopters
         lastScore = score
         belowSinceMs = -1L
-        stepFraction = BASE_STEP_FRACTION + STEP_SPEED_RANGE * settings.speed
-        // Start toward the middle of the range; the first comparison decides
-        // whether the peak is nearer or farther.
+        declineSamples = 0
+        flatSamples = 0
+        lockVerifyPending = false
+        lockVerifyAtMs = -1L
+        // Sweep toward the far side of the range; the score trend decides where
+        // the peak is and the controller eases back once it is found.
         direction = if (currentDiopters < maxDiopters / 2f) 1 else -1
-        targetDiopters = (currentDiopters + direction * stepFraction * maxDiopters)
-            .coerceIn(0f, maxDiopters)
+        targetDiopters = rangeEnd(maxDiopters)
     }
+
+    private fun rangeEnd(maxDiopters: Float): Float =
+        if (direction > 0) maxDiopters else 0f
 
     private fun lockBest(): Update {
         locked = true
@@ -233,6 +243,10 @@ class SoftwareFocusEngine {
         lockedDiopters = targetDiopters
         lockedScore = bestScore
         belowSinceMs = -1L
+        declineSamples = 0
+        flatSamples = 0
+        lockVerifyPending = true
+        lockVerifyAtMs = -1L
         return Update(targetDiopters, searching = false, locked = true)
     }
 
@@ -243,10 +257,11 @@ class SoftwareFocusEngine {
         const val HOLD_MIN_MS = 700L
         const val HOLD_MAX_MS = 3_000L
         const val LOCK_COOLDOWN_MS = 800L
-        const val BASE_STEP_FRACTION = 0.04f
-        const val STEP_SPEED_RANGE = 0.06f
-        const val MIN_STEP_FRACTION = 0.008f
-        const val DEFAULT_STEP_FRACTION = 0.06f
+        const val LOCK_VERIFY_MS = 500L
         const val SCORE_NOISE = 1.005f
+        const val SEARCH_FALL = 0.015f
+        const val DECLINE_SAMPLES = 2
+        const val FLAT_SAMPLES = 3
+        const val END_EPSILON = 0.01f
     }
 }

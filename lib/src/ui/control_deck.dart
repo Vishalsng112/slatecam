@@ -10,6 +10,7 @@ import 'ui_tokens.dart';
 import 'widgets.dart';
 
 const _angleOptions = [45.0, 90.0, 180.0, 270.0, 360.0];
+const _frameRateOptions = [24, 25, 30, 48, 50, 60, 100, 120, 200, 240];
 
 const _gammaOptions = <String, String>{
   'standard': 'Standard',
@@ -111,13 +112,6 @@ class _ControlDeckState extends State<ControlDeck> {
   double? _peakingStrengthDraft;
   double? _audioGainDraft;
 
-  int? _closePointer;
-  Offset? _closeStart;
-  double _closeDx = 0;
-  double _closeDy = 0;
-  bool _closeMulti = false;
-  bool _closeEligible = false;
-
   CameraState get state => widget.state;
 
   @override
@@ -177,198 +171,122 @@ class _ControlDeckState extends State<ControlDeck> {
 
   @override
   Widget build(BuildContext context) {
-    return Listener(
-      behavior: HitTestBehavior.translucent,
-      onPointerDown: _onClosePointerDown,
-      onPointerMove: _onClosePointerMove,
-      onPointerUp: _onClosePointerEnd,
-      onPointerCancel: _onClosePointerEnd,
-      child: GestureDetector(
-        // The sheet is deliberately transparent. Make the whole surface absorb
-        // pointers so a swipe on an empty card area scrolls the sheet instead of
-        // reaching the viewfinder behind it.
-        behavior: HitTestBehavior.opaque,
-        onTap: () {},
-        // A downward swipe on the sheet chrome (handle, header, footer or empty
-        // card area) closes the sheet, matching the viewfinder's swipe-up open.
-        onVerticalDragEnd: (details) {
-          if ((details.primaryVelocity ?? 0) > 180) widget.onClose();
-        },
-        // The landscape side panel closes with a rightward flick.
-        onHorizontalDragEnd: widget.sidePanel
-            ? (details) {
-                if ((details.primaryVelocity ?? 0) > 180) widget.onClose();
-              }
-            : null,
-        child: Semantics(
-          container: true,
-          label: 'Camera controls',
-          child: GlassSurface(
-            key: UiKeys.sheet,
-            borderRadius: widget.sidePanel
-                ? const BorderRadius.horizontal(
-                    left: Radius.circular(UiTokens.barRadius),
-                  )
-                : const BorderRadius.vertical(
-                    top: Radius.circular(UiTokens.barRadius),
-                  ),
-            // Translucent enough to keep judging the viewfinder while the
-            // amber headers and light controls stay readable.
-            tint: UiTokens.surface.withValues(alpha: 0.55),
-            blurred: false,
-            child: Column(
-              children: [
-                if (!widget.sidePanel) _sheetHandle(),
-                _fixedHeader(context),
-                const Divider(height: 1, color: UiTokens.border),
-                Expanded(
-                  child: NotificationListener<ScrollNotification>(
-                    onNotification: (notification) {
-                      // Pulling down at the top of the card list is the same
-                      // gesture as dragging the handle: close the sheet.
-                      if (notification is OverscrollNotification &&
-                          notification.overscroll < -24 &&
-                          notification.metrics.pixels <=
-                              notification.metrics.minScrollExtent) {
-                        widget.onClose();
-                      }
-                      return false;
-                    },
-                    child: SingleChildScrollView(
-                      key: UiKeys.sheetScroll,
-                      controller: _scrollController,
-                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 20),
-                      child: LayoutBuilder(
-                        builder: (context, constraints) {
-                          final primary = <Widget>[
-                            _shootSetCard(context),
-                            _modeCard(context),
-                            ValueListenableBuilder<CameraTelemetry?>(
-                              valueListenable: widget.telemetry,
-                              builder: (context, _, _) =>
-                                  _exposureCard(context),
+    return GestureDetector(
+      // The sheet is deliberately transparent. Make the whole surface absorb
+      // taps so an empty card area does not reach the viewfinder behind it.
+      // Drag-to-close lives on the handle and header only; the card body
+      // belongs to its scroll view and sliders.
+      behavior: HitTestBehavior.opaque,
+      onTap: () {},
+      child: Semantics(
+        container: true,
+        label: 'Camera controls',
+        child: GlassSurface(
+          key: UiKeys.sheet,
+          borderRadius: widget.sidePanel
+              ? const BorderRadius.horizontal(
+                  left: Radius.circular(UiTokens.barRadius),
+                )
+              : const BorderRadius.vertical(
+                  top: Radius.circular(UiTokens.barRadius),
+                ),
+          // Translucent enough to keep judging the viewfinder while the
+          // amber headers and light controls stay readable.
+          tint: UiTokens.surface.withValues(alpha: 0.55),
+          blurred: false,
+          child: Column(
+            children: [
+              if (!widget.sidePanel) _sheetHandle(),
+              _closeDrag(child: _fixedHeader(context)),
+              const Divider(height: 1, color: UiTokens.border),
+              Expanded(
+                child: SingleChildScrollView(
+                  key: UiKeys.sheetScroll,
+                  controller: _scrollController,
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 20),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final primary = <Widget>[
+                        if (state.recordingError != null)
+                          _recordingErrorCard(context),
+                        _shootSetCard(context),
+                        _modeCard(context),
+                        ValueListenableBuilder<CameraTelemetry?>(
+                          valueListenable: widget.telemetry,
+                          builder: (context, _, _) => _exposureCard(context),
+                        ),
+                        _focusCard(context),
+                      ];
+                      final secondary = <Widget>[
+                        _audioCard(context),
+                        _lookCard(context),
+                        _whiteBalanceCard(context),
+                      ];
+                      final tertiary = <Widget>[
+                        _monitorCard(context),
+                        _processingCard(context),
+                      ];
+                      Widget columns;
+                      if (constraints.maxWidth < 520) {
+                        columns = Column(
+                          children: [...primary, ...secondary, ...tertiary],
+                        );
+                      } else if (constraints.maxWidth >= 720) {
+                        final width = (constraints.maxWidth - 16) / 3;
+                        columns = Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SizedBox(
+                              width: width,
+                              child: Column(children: primary),
                             ),
-                            _audioCard(context),
-                            _focusCard(context),
-                          ];
-                          final secondary = <Widget>[
-                            _colourCard(context),
-                          ];
-                          final tertiary = <Widget>[
-                            _monitorCard(context),
-                            _processingCard(context),
-                            _clipCard(context),
-                          ];
-                          Widget columns;
-                          if (constraints.maxWidth < 520) {
-                            columns = Column(
-                              children: [...primary, ...secondary, ...tertiary],
-                            );
-                          } else if (constraints.maxWidth >= 720) {
-                            final width = (constraints.maxWidth - 16) / 3;
-                            columns = Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                SizedBox(
-                                  width: width,
-                                  child: Column(children: primary),
-                                ),
-                                const SizedBox(width: 8),
-                                SizedBox(
-                                  width: width,
-                                  child: Column(children: secondary),
-                                ),
-                                const SizedBox(width: 8),
-                                SizedBox(
-                                  width: width,
-                                  child: Column(children: tertiary),
-                                ),
-                              ],
-                            );
-                          } else {
-                            final width = (constraints.maxWidth - 8) / 2;
-                            columns = Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                SizedBox(
-                                  width: width,
-                                  child: Column(children: [...primary]),
-                                ),
-                                const SizedBox(width: 8),
-                                SizedBox(
-                                  width: width,
-                                  child: Column(
-                                    children: [
-                                      ...secondary,
-                                      _monitorCard(context),
-                                      _clipCard(context),
-                                      _processingCard(context),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            );
-                          }
-                          // Device is diagnostics, not a shooting control: always last.
-                          return Column(
-                            children: [columns, _deviceCard(context)],
-                          );
-                        },
-                      ),
-                    ),
+                            const SizedBox(width: 8),
+                            SizedBox(
+                              width: width,
+                              child: Column(children: secondary),
+                            ),
+                            const SizedBox(width: 8),
+                            SizedBox(
+                              width: width,
+                              child: Column(children: tertiary),
+                            ),
+                          ],
+                        );
+                      } else {
+                        final width = (constraints.maxWidth - 8) / 2;
+                        columns = Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SizedBox(
+                              width: width,
+                              child: Column(children: [...primary]),
+                            ),
+                            const SizedBox(width: 8),
+                            SizedBox(
+                              width: width,
+                              child: Column(
+                                children: [
+                                  ...secondary,
+                                  _monitorCard(context),
+                                  _processingCard(context),
+                                ],
+                              ),
+                            ),
+                          ],
+                        );
+                      }
+                      // Device is diagnostics, not a shooting control: always last.
+                      return Column(children: [columns, _deviceCard(context)]);
+                    },
                   ),
                 ),
-                SafeArea(top: false, child: _footer(context)),
-              ],
-            ),
+              ),
+              SafeArea(top: false, child: _footer(context)),
+            ],
           ),
         ),
       ),
     );
-  }
-
-  void _onClosePointerDown(PointerDownEvent event) {
-    if (_closePointer != null) {
-      _closeMulti = true;
-      return;
-    }
-    // Closing is allowed from the handle/header at any scroll offset, and from
-    // the card list only while it is at the top. A downward drag inside a
-    // scrolled list keeps scrolling instead of dismissing the sheet.
-    final atTop =
-        !_scrollController.hasClients || _scrollController.offset <= 0.5;
-    final inHeader = event.localPosition.dy < 130;
-    _closePointer = event.pointer;
-    _closeStart = event.position;
-    _closeDx = 0;
-    _closeDy = 0;
-    _closeMulti = false;
-    _closeEligible = atTop || inHeader;
-  }
-
-  void _onClosePointerMove(PointerMoveEvent event) {
-    if (event.pointer != _closePointer) return;
-    final start = _closeStart;
-    if (start == null) return;
-    _closeDx = event.position.dx - start.dx;
-    _closeDy = event.position.dy - start.dy;
-  }
-
-  void _onClosePointerEnd(PointerEvent event) {
-    if (event.pointer != _closePointer) return;
-    final dy = _closeDy;
-    final dx = _closeDx;
-    final eligible = _closeEligible;
-    final multi = _closeMulti;
-    _closePointer = null;
-    _closeStart = null;
-    _closeEligible = false;
-    _closeMulti = false;
-    _closeDx = 0;
-    _closeDy = 0;
-    if (!multi && eligible && dy > 60 && dy.abs() > dx.abs() * 1.2) {
-      widget.onClose();
-    }
   }
 
   Widget _sheetHandle() {
@@ -391,6 +309,23 @@ class _ControlDeckState extends State<ControlDeck> {
           ),
         ),
       ),
+    );
+  }
+
+  /// Drag-to-close is limited to the sheet handle and header so the card body
+  /// keeps every vertical drag for its scroll view and sliders.
+  Widget _closeDrag({required Widget child}) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onVerticalDragEnd: (details) {
+        if ((details.primaryVelocity ?? 0) > 180) widget.onClose();
+      },
+      onHorizontalDragEnd: widget.sidePanel
+          ? (details) {
+              if ((details.primaryVelocity ?? 0) > 180) widget.onClose();
+            }
+          : null,
+      child: child,
     );
   }
 
@@ -448,25 +383,18 @@ class _ControlDeckState extends State<ControlDeck> {
             ],
           ),
           const SizedBox(height: 4),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '${state.lensSetMode == 'set' ? 'VLOG' : 'SINGLE'} · '
-                  '$_displayWidth×$_displayHeight · '
-                  '${state.frameRate}p · '
-                  '${state.tenBit ? '10b HLG' : '8b SDR'}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 10,
-                    letterSpacing: 0.3,
-                    color: UiTokens.muted,
-                  ),
-                ),
-              ),
-              _modeStepper(),
-            ],
+          Text(
+            '${state.lensSetMode == 'set' ? 'VLOG' : 'SINGLE'} · '
+            '$_displayWidth×$_displayHeight · '
+            '${state.frameRate} fps · '
+            '${state.tenBit ? '10-bit HLG' : '8-bit SDR'}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 10,
+              letterSpacing: 0.3,
+              color: UiTokens.muted,
+            ),
           ),
         ],
       ),
@@ -642,74 +570,12 @@ class _ControlDeckState extends State<ControlDeck> {
     return '$letter$id';
   }
 
-  Widget _modeStepper() {
-    final modes = _enabledModes;
-    final index = modes.indexWhere((mode) => mode.id == state.recordingMode);
-    final mode = index >= 0 ? modes[index] : null;
-    return Container(
-      height: 28,
-      decoration: BoxDecoration(
-        color: UiTokens.surfaceRaised,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: UiTokens.border),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          KeyedSubtree(
-            key: UiKeys.modePrevious,
-            child: _stepButton(
-              Icons.chevron_left,
-              'Previous mode',
-              () => _cycleMode(-1),
-            ),
-          ),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 150),
-            child: Semantics(
-              label:
-                  'recording mode: ${mode != null ? _modeShort(mode) : state.recordingMode}',
-              child: Text(
-                mode != null ? _modeShort(mode) : state.recordingMode,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ),
-          KeyedSubtree(
-            key: UiKeys.modeNext,
-            child: _stepButton(
-              Icons.chevron_right,
-              'Next mode',
-              () => _cycleMode(1),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _stepButton(IconData icon, String tooltip, VoidCallback onTap) {
-    return IconButton(
-      tooltip: tooltip,
-      onPressed: onTap,
-      visualDensity: VisualDensity.compact,
-      padding: EdgeInsets.zero,
-      constraints: const BoxConstraints.tightFor(width: 26, height: 26),
-      icon: Icon(icon, size: 16),
-    );
-  }
-
   Widget _modeCard(BuildContext context) {
     final current = _currentMode;
     if (current == null) {
       return DeckCard(
         key: UiKeys.card('recording'),
-        title: 'Recording mode',
+        title: 'Video format',
         tint: UiTokens.cardRecording,
         child: Text(
           'No recording modes reported.',
@@ -735,6 +601,11 @@ class _ControlDeckState extends State<ControlDeck> {
             .toSet()
             .toList()
           ..sort((a, b) => _resolutionRank(a).compareTo(_resolutionRank(b)));
+
+    final aspects = state.recordingModes
+        .where((mode) => mode.enabled)
+        .map((mode) => mode.aspect)
+        .toSet();
 
     final supportedRates =
         state.recordingModes
@@ -793,58 +664,70 @@ class _ControlDeckState extends State<ControlDeck> {
 
     return DeckCard(
       key: UiKeys.card('recording'),
-      title: 'Recording mode',
+      title: 'Video format',
       tint: UiTokens.cardRecording,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _modeRow('Resolution', [
-            for (final family in resolutions)
-              modeChip(
-                label: family,
-                tooltip: '$family family, exact size follows the aspect',
-                selected: family == resolution,
-                onTap: () => _selectResolution(family),
-              ),
-          ]),
-          const SizedBox(height: 4),
-          _modeRow('Aspect', [
-            modeChip(
-              label: _portrait ? '9:16' : '16:9',
-              tooltip: _portrait ? 'Vertical 9:16 video' : 'Widescreen 16:9',
-              selected: wide,
-              onTap: () => _selectAspect(true),
-            ),
-            modeChip(
-              label: '4:3',
-              tooltip: 'Open-gate 4:3',
-              selected: !wide,
-              onTap: () => _selectAspect(false),
-            ),
-          ]),
-          const SizedBox(height: 4),
-          _modeRow('Frame rate', [
-            for (final fps in rates)
-              modeChip(
-                label: '$fps',
-                tooltip: '$fps fps',
-                selected: fps == current.fps,
-                onTap: () => _selectFps(fps),
-              ),
-          ]),
-          const SizedBox(height: 4),
-          _modeRow('Bit depth', [
-            for (final bits in [10, 8])
-              if (depths.contains(bits))
+          if (resolutions.length > 1)
+            _modeRow('Resolution', [
+              for (final family in resolutions)
                 modeChip(
-                  label: '$bits-bit',
-                  tooltip: bits == 10
-                      ? '10-bit HEVC, probe-verified'
-                      : '8-bit SDR',
-                  selected: current.bitDepth == bits,
-                  onTap: () => _selectBit(bits),
+                  label: family,
+                  tooltip: '$family family, exact size follows the aspect',
+                  selected: family == resolution,
+                  onTap: () => _selectResolution(family),
                 ),
-          ]),
+            ]),
+          if (aspects.length > 1) ...[
+            const SizedBox(height: 4),
+            _modeRow('Aspect ratio', [
+              modeChip(
+                label: _portrait ? '9:16' : '16:9',
+                tooltip: _portrait ? 'Vertical 9:16 video' : 'Widescreen 16:9',
+                selected: wide,
+                onTap: () => _selectAspect(true),
+              ),
+              modeChip(
+                label: '4:3',
+                tooltip: 'Open gate 4:3',
+                selected: !wide,
+                onTap: () => _selectAspect(false),
+              ),
+            ]),
+          ],
+          if (rates.length > 1) ...[
+            const SizedBox(height: 4),
+            _frameRateRow(
+              current.fps,
+              {..._frameRateOptions, ...rates}.toList()..sort(),
+              supported: rates.toSet(),
+            ),
+          ],
+          if (current.fps >= 100)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                'High-speed · 8-bit · ${current.width}×${current.height}',
+                style: Theme.of(context).textTheme.labelSmall
+                    ?.copyWith(color: UiTokens.muted),
+              ),
+            ),
+          if (depths.length > 1) ...[
+            const SizedBox(height: 4),
+            _modeRow('Bit depth', [
+              for (final bits in [10, 8])
+                if (depths.contains(bits))
+                  modeChip(
+                    label: '$bits-bit',
+                    tooltip: bits == 10
+                        ? '10-bit HEVC, probe-verified'
+                        : '8-bit SDR',
+                    selected: current.bitDepth == bits,
+                    onTap: () => _selectBit(bits),
+                  ),
+            ]),
+          ],
           if (codecs.length > 1) ...[
             const SizedBox(height: 4),
             _modeRow('Codec', [
@@ -862,7 +745,7 @@ class _ControlDeckState extends State<ControlDeck> {
           ],
           if (transfers.length > 1) ...[
             const SizedBox(height: 4),
-            _modeRow('Transfer', [
+            _modeRow('Dynamic range', [
               for (final transfer in ['sdr', 'hlg'])
                 if (transfers.contains(transfer))
                   modeChip(
@@ -875,26 +758,29 @@ class _ControlDeckState extends State<ControlDeck> {
                   ),
             ]),
           ],
-          const SizedBox(height: 4),
-          _modeRow('Bitrate', [
-            modeChip(
-              label: 'VBR',
-              tooltip:
-                  'System variable bitrate · '
-                  '${_formatBitrate(current.bitrate)}',
-              selected: state.bitrateMode == 'vbr',
-              onTap: () => widget.host.setRecordingBitrate('vbr', 0),
-            ),
-            for (final bps in state.bitratePresets)
+          if (state.bitratePresets.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            _modeRow('Bitrate', [
               modeChip(
-                label: '${bps ~/ 1000000}M',
-                tooltip: 'Constant bitrate · ${_formatBitrate(bps)}',
-                selected:
-                    state.bitrateMode == 'cbr' && state.bitrateTarget == bps,
-                onTap: () => widget.host.setRecordingBitrate('cbr', bps),
+                label: 'VBR',
+                tooltip:
+                    'System variable bitrate · '
+                    '${_formatBitrate(current.bitrate)}',
+                selected: state.bitrateMode == 'vbr',
+                onTap: () => widget.host.setRecordingBitrate('vbr', 0),
               ),
-            _modeValue(_formatBitrate(state.bitrateTarget)),
-          ]),
+              for (final bps in state.bitratePresets)
+                modeChip(
+                  label: '${bps ~/ 1000000}M',
+                  tooltip: 'Constant bitrate · ${_formatBitrate(bps)}',
+                  selected:
+                      state.bitrateMode == 'cbr' && state.bitrateTarget == bps,
+                  onTap: () => widget.host.setRecordingBitrate('cbr', bps),
+                ),
+              if (state.bitrateMode == 'vbr')
+                _modeValue(_formatBitrate(state.bitrateTarget)),
+            ]),
+          ],
         ],
       ),
     );
@@ -934,6 +820,51 @@ class _ControlDeckState extends State<ControlDeck> {
       constraints: const BoxConstraints.tightFor(width: 30, height: 30),
       onPressed: onPressed,
       icon: Icon(icon, size: 16),
+    );
+  }
+
+  /// Frame rate chips grouped by shooting role so a long list stays readable.
+  Widget _frameRateRow(
+    int current,
+    List<int> rates, {
+    required Set<int> supported,
+  }) {
+    final chips = <Widget>[];
+    void addGroup(Iterable<int> values) {
+      final group = values.toList();
+      if (group.isEmpty) return;
+      if (chips.isNotEmpty) chips.add(_rateDivider());
+      for (final fps in group) {
+        chips.add(
+          modeChip(
+            label: '$fps',
+            tooltip: !supported.contains(fps)
+                ? '$fps fps is not supported at this resolution'
+                : fps >= 100
+                ? '$fps fps high-speed · 8-bit'
+                : fps >= 48
+                ? '$fps fps slow motion'
+                : '$fps fps',
+            selected: fps == current,
+            unsupported: !supported.contains(fps),
+            onTap: () => _selectFps(fps),
+          ),
+        );
+      }
+    }
+
+    addGroup(rates.where((fps) => fps <= 30));
+    addGroup(rates.where((fps) => fps >= 48 && fps <= 60));
+    addGroup(rates.where((fps) => fps >= 100));
+    return _modeRow('Frame rate', chips);
+  }
+
+  Widget _rateDivider() {
+    return Container(
+      width: 1,
+      height: 20,
+      margin: const EdgeInsets.symmetric(horizontal: 2),
+      color: UiTokens.border,
     );
   }
 
@@ -1002,12 +933,23 @@ class _ControlDeckState extends State<ControlDeck> {
     RecordingMode? current,
   ) {
     if (current == null) return candidates.first;
+    final hasCurrentFps = candidates.any((mode) => mode.fps == current.fps);
     var best = candidates.first;
     var bestScore = -1;
     for (final mode in candidates) {
       var score = 0;
       if (mode.aspect == current.aspect) score += 100;
       if (mode.fps == current.fps) score += 20;
+      if (!hasCurrentFps) {
+        // A resolution/depth change must not silently land on a high-speed
+        // mode. Follow the documented 30 -> 25 -> 24 fallback.
+        score += switch (mode.fps) {
+          30 => 40,
+          25 => 35,
+          24 => 30,
+          _ => 0,
+        };
+      }
       if (mode.bitDepth == current.bitDepth) score += 5;
       if (mode.codec == current.codec) score += 3;
       if (mode.transfer == current.transfer) score += 1;
@@ -1078,6 +1020,16 @@ class _ControlDeckState extends State<ControlDeck> {
       .toLowerCase()
       .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
       .replaceAll(RegExp(r'^-|-$'), '');
+
+  String _titleCase(String value) =>
+      value.isEmpty ? value : '${value[0].toUpperCase()}${value.substring(1)}';
+
+  String _chipLabel(String value) {
+    if (value.endsWith('hz') && value.length > 2) {
+      return '${value.substring(0, value.length - 2)} Hz';
+    }
+    return _titleCase(humanizeWireValue(value));
+  }
 
   String _codecLabel(String codec) => codec == 'avc' ? 'H.264' : 'H.265';
 
@@ -1174,27 +1126,12 @@ class _ControlDeckState extends State<ControlDeck> {
     _ => 5,
   };
 
-  String _sizeLabel(RecordingMode mode) {
-    if (mode.aspect == '16:9') {
-      return switch (mode.resolution) {
-        '8K' => '8K',
-        '4K' => '4K',
-        _ => '${mode.resolution}p',
-      };
-    }
-    return switch (mode.resolution) {
-      '8K' => '8K ${mode.aspect}',
-      '4K' => '4K ${mode.aspect}',
-      _ => '${mode.resolution}p ${mode.aspect}',
-    };
-  }
-
   Widget _shootSetCard(BuildContext context) {
     final active = activeShootProfile(state);
     final editable = !state.isRecording;
     return DeckCard(
       key: UiKeys.card('lens-set'),
-      title: 'Vlog & profiles',
+      title: 'Lenses & profiles',
       tint: UiTokens.cardShoot,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1205,10 +1142,8 @@ class _ControlDeckState extends State<ControlDeck> {
             children: [
               Expanded(
                 child: Text(
-                  'Active: ${active.name}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall,
+                  'PROFILE',
+                  style: Theme.of(context).textTheme.labelSmall,
                 ),
               ),
               _profileIcon(
@@ -1224,7 +1159,9 @@ class _ControlDeckState extends State<ControlDeck> {
               _profileIcon(
                 Icons.delete_outline,
                 'Delete active profile',
-                editable && state.shootProfiles.length > 1 && active.id.isNotEmpty
+                editable &&
+                        state.shootProfiles.length > 1 &&
+                        active.id.isNotEmpty
                     ? _deleteShootProfile
                     : null,
               ),
@@ -1236,7 +1173,7 @@ class _ControlDeckState extends State<ControlDeck> {
   }
 
   String _exposureModeLabel(String mode) => switch (mode) {
-    'AE' => 'AE',
+    'AE' => 'Auto',
     'P' => 'P',
     'S' => 'S',
     'M' => 'M',
@@ -1244,10 +1181,10 @@ class _ControlDeckState extends State<ControlDeck> {
   };
 
   String _exposureModeTooltip(String mode) => switch (mode) {
-    'AE' => 'HAL auto exposure',
-    'P' => 'Program auto: HAL AE with software exposure bias',
+    'AE' => 'Automatic exposure (full auto)',
+    'P' => 'Program auto: automatic exposure with EV bias',
     'S' => 'Shutter priority: fixed shutter, automatic ISO',
-    'M' => 'Manual ISO and shutter',
+    'M' => 'Manual ISO and shutter speed',
     _ => mode,
   };
 
@@ -1263,11 +1200,6 @@ class _ControlDeckState extends State<ControlDeck> {
     final bandLabel = state.antibanding == 'auto'
         ? 'auto'
         : state.antibanding.replaceAll('hz', ' Hz');
-    final shutterGridHint = !manualShutter || state.shutterStepNs == null
-        ? null
-        : 'Flicker-safe $bandLabel · '
-              '${formatShutterSummary(state.shutterStepNs!)} steps · '
-              '${state.shutterAngle.round()}°';
 
     return DeckCard(
       key: UiKeys.card('exposure'),
@@ -1297,34 +1229,28 @@ class _ControlDeckState extends State<ControlDeck> {
             onChangeEnd: (value) => widget.host.setIso(value.round()),
           ),
           LabeledSlider(
-            label: 'Shutter',
+            label: 'Shutter speed',
             valueLabel: shutterValueLabel,
             value: _shutter,
             min: shutterRange.min,
             max: shutterRange.max,
             divisions: shutterRange.divisions,
+            logarithmic: true,
             enabled: manualShutter,
             onChanged: (value) => setState(() => _shutterDraft = value),
             onChangeEnd: (value) => widget.host.setShutterNs(value.round()),
           ),
-          if (shutterGridHint != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Text(
-                shutterGridHint,
-                style: Theme.of(context).textTheme.labelSmall
-                    ?.copyWith(color: UiTokens.muted),
-              ),
-            ),
           Padding(
             padding: const EdgeInsets.only(bottom: 6),
             child: Text(
-              'Shutter floor ${formatShutterSummary(state.shutterMaxNs)} '
-              'to avoid ghosting.',
+              'Shutter limit ${formatShutterSummary(state.shutterMaxNs)} · '
+              'Anti-banding $bandLabel',
               style: Theme.of(context).textTheme.labelSmall
                   ?.copyWith(color: UiTokens.muted),
             ),
           ),
+          Text('SHUTTER ANGLE', style: Theme.of(context).textTheme.labelSmall),
+          const SizedBox(height: 4),
           Wrap(
             spacing: 6,
             runSpacing: 6,
@@ -1362,14 +1288,14 @@ class _ControlDeckState extends State<ControlDeck> {
     final locked = state.isRecording;
     return DeckCard(
       key: UiKeys.card('audio'),
-      title: 'Audio',
+      title: 'Audio input',
       tint: UiTokens.cardAudio,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Text('INPUT', style: Theme.of(context).textTheme.labelSmall),
+              Text('SOURCE', style: Theme.of(context).textTheme.labelSmall),
               const Spacer(),
               IconButton(
                 tooltip: 'Rescan audio inputs',
@@ -1406,7 +1332,7 @@ class _ControlDeckState extends State<ControlDeck> {
           ),
           if (locked)
             Text(
-              'Input is locked while recording; gain stays live.',
+              'Input is locked while recording; gain remains adjustable.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
           if (!state.audioPermissionGranted) ...[
@@ -1434,9 +1360,9 @@ class _ControlDeckState extends State<ControlDeck> {
           ] else
             Text(
               state.isRecording
-                  ? 'Recording audio · meter is post-gain'
+                  ? 'Recording · meter shows post-gain level'
                   : state.audioAvailable
-                  ? 'Monitoring · pre-roll levels'
+                  ? 'Input level'
                   : 'Audio input inactive',
               style: TextStyle(
                 fontSize: 11,
@@ -1450,7 +1376,7 @@ class _ControlDeckState extends State<ControlDeck> {
                 _AudioMeter(level: level, active: state.audioAvailable),
           ),
           LabeledSlider(
-            label: 'Input gain',
+            label: 'Gain',
             valueLabel:
                 '${_audioGain >= 0 ? '+' : ''}${_audioGain.toStringAsFixed(1)} dB',
             value: _audioGain.clamp(-12.0, 24.0),
@@ -1467,20 +1393,12 @@ class _ControlDeckState extends State<ControlDeck> {
             state.audioLimiter ? 'on' : 'off',
             (value) => widget.host.setAudioLimiter(value == 'on'),
           ),
-          const SizedBox(height: 4),
-          Text(
-            'Gain and limiter are applied before the meter and the AAC encoder.',
-            style: Theme.of(context).textTheme.labelSmall,
-          ),
         ],
       ),
     );
   }
 
-  Widget _colourCard(BuildContext context) {
-    final calibration = state.deviceCalibrationActive
-        ? (state.deviceCalibrationSource ?? 'measured matrix')
-        : 'identity · no measured data';
+  Widget _lookCard(BuildContext context) {
     final settings = state.profileSettings;
     final profileIndex = state.pictureProfiles.indexWhere(
       (profile) => profile.id == state.profile,
@@ -1490,13 +1408,13 @@ class _ControlDeckState extends State<ControlDeck> {
         : null;
     final editable = activeProfile != null && !activeProfile.builtIn;
     return DeckCard(
-      key: UiKeys.card('picture-profile'),
-      title: 'Picture profile',
+      key: UiKeys.card('look'),
+      title: 'Look',
       tint: UiTokens.cardPicture,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('PROFILE', style: Theme.of(context).textTheme.labelSmall),
+          Text('LOOK PRESET', style: Theme.of(context).textTheme.labelSmall),
           const SizedBox(height: 4),
           Wrap(
             spacing: 6,
@@ -1779,9 +1697,19 @@ class _ControlDeckState extends State<ControlDeck> {
               ),
             ),
           ],
-          const Divider(height: 10, color: UiTokens.border),
-          Text('WHITE BALANCE', style: Theme.of(context).textTheme.labelSmall),
-          const SizedBox(height: 4),
+        ],
+      ),
+    );
+  }
+
+  Widget _whiteBalanceCard(BuildContext context) {
+    return DeckCard(
+      key: UiKeys.card('white-balance'),
+      title: 'White balance',
+      tint: UiTokens.cardPicture,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
           Wrap(
             spacing: 6,
             runSpacing: 6,
@@ -1791,7 +1719,7 @@ class _ControlDeckState extends State<ControlDeck> {
                   visualDensity: VisualDensity.compact,
                   materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   label: Text(
-                    humanizeWireValue(mode),
+                    _titleCase(humanizeWireValue(mode)),
                     style: const TextStyle(fontSize: 10),
                   ),
                   selected: mode == state.whiteBalanceMode,
@@ -1841,12 +1769,6 @@ class _ControlDeckState extends State<ControlDeck> {
               ),
             ),
           ],
-          const Divider(height: 10, color: UiTokens.border),
-          Text(
-            'Input calibration',
-            style: Theme.of(context).textTheme.bodyMedium,
-          ),
-          Text(calibration, style: Theme.of(context).textTheme.bodySmall),
         ],
       ),
     );
@@ -2020,13 +1942,13 @@ class _ControlDeckState extends State<ControlDeck> {
                 widget.host.setZebra,
               ),
               _toggleChip(
-                'False',
+                'False color',
                 Icons.palette_outlined,
                 state.falseColor,
                 widget.host.setFalseColor,
               ),
               _toggleChip(
-                'Peaking',
+                'Focus peaking',
                 Icons.center_focus_strong,
                 state.peaking,
                 (value) => widget.host.setPeaking(
@@ -2036,13 +1958,13 @@ class _ControlDeckState extends State<ControlDeck> {
                 ),
               ),
               _toggleChip(
-                'Hist',
+                'Histogram',
                 Icons.bar_chart,
                 widget.showHistogram,
                 widget.onHistogramChanged,
               ),
               _toggleChip(
-                'Wave',
+                'Waveform',
                 Icons.show_chart,
                 widget.showWaveform,
                 widget.onWaveformChanged,
@@ -2108,9 +2030,10 @@ class _ControlDeckState extends State<ControlDeck> {
     final modes = state.focusModes;
     final focusMax = state.focusMax <= 0 ? 1.0 : state.focusMax;
     final focusValue = _focusDiopters.clamp(0.0, focusMax);
+    final safActive = state.focusMode == 'software';
     return DeckCard(
       key: UiKeys.card('focus'),
-      title: 'Focus & stabilisation',
+      title: 'Focus & stabilization',
       tint: UiTokens.cardFocus,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2150,49 +2073,33 @@ class _ControlDeckState extends State<ControlDeck> {
           ],
           if (state.focusModes.contains('software')) ...[
             const SizedBox(height: 2),
-            Text(
-              'SHOOTING SCENARIO',
-              style: Theme.of(context).textTheme.labelSmall,
-            ),
+            Text('SAF-C TUNING', style: Theme.of(context).textTheme.labelSmall),
             const SizedBox(height: 4),
-            Wrap(
-              spacing: 4,
-              runSpacing: 4,
-              children: [
-                for (final scenario in state.focusScenarios)
-                  modeChip(
-                    label: _scenarioLabel(scenario),
-                    tooltip: _scenarioTooltip(scenario),
-                    selected:
-                        state.focusMode == 'software' &&
-                        state.focusScenario == scenario,
-                    onTap: () => widget.host.setFocusScenario(scenario),
-                  ),
-              ],
-            ),
             LabeledSlider(
-              label: 'Shift sensitivity',
+              label: 'AF sensitivity',
               valueLabel: '${(_focusSensitivity * 100).round()}%',
               value: _focusSensitivity,
               min: 0,
               max: 1,
+              enabled: safActive,
               onChanged: (value) =>
                   setState(() => _focusSensitivityDraft = value),
               onChangeEnd: widget.host.setFocusShiftSensitivity,
             ),
             LabeledSlider(
-              label: 'Transition speed',
+              label: 'AF speed',
               valueLabel: '${(_focusTransition * 100).round()}%',
               value: _focusTransition,
               min: 0,
               max: 1,
+              enabled: safActive,
               onChanged: (value) =>
                   setState(() => _focusTransitionDraft = value),
               onChangeEnd: widget.host.setFocusTransitionSpeed,
             ),
-            if (state.focusMode != 'software')
+            if (!safActive)
               Text(
-                'Choose a scenario or SAF to run the software focus engine.',
+                'AF sensitivity and AF speed apply to SAF-C only.',
                 style: Theme.of(context).textTheme.bodySmall
                     ?.copyWith(color: UiTokens.muted),
               ),
@@ -2200,7 +2107,7 @@ class _ControlDeckState extends State<ControlDeck> {
           if (state.stabilizationModes.length > 1) ...[
             const Divider(height: 14, color: UiTokens.border),
             Text(
-              'STABILISATION',
+              'STABILIZATION',
               style: Theme.of(context).textTheme.labelSmall,
             ),
             const SizedBox(height: 4),
@@ -2255,27 +2162,11 @@ class _ControlDeckState extends State<ControlDeck> {
     );
   }
 
-  String _scenarioLabel(String scenario) => switch (scenario) {
-    'interview' => 'Interview',
-    'vlogging' => 'Vlogging',
-    'wedding' => 'Wedding',
-    'cinematic' => 'Cinematic',
-    _ => humanizeWireValue(scenario),
-  };
-
-  String _scenarioTooltip(String scenario) => switch (scenario) {
-    'interview' => 'Sticky focus, slow transitions, long hold',
-    'vlogging' => 'Quick to follow a moving subject',
-    'wedding' => 'Balanced sensitivity and transition speed',
-    'cinematic' => 'Very sticky and deliberately slow racks',
-    _ => humanizeWireValue(scenario),
-  };
-
   String _focusModeLabel(String mode) => switch (mode) {
     'manual' => 'MF',
     'single' => 'AF',
     'continuous' => 'CAF',
-    'software' => 'SAF',
+    'software' => 'SAF-C',
     _ => humanizeWireValue(mode).toUpperCase(),
   };
 
@@ -2283,7 +2174,7 @@ class _ControlDeckState extends State<ControlDeck> {
     'manual' => 'Manual lens distance',
     'single' => 'One-shot autofocus; taps re-trigger it',
     'continuous' => 'Continuous autofocus for video',
-    'software' => 'Software contrast autofocus',
+    'software' => 'Software continuous contrast autofocus',
     _ => humanizeWireValue(mode),
   };
 
@@ -2304,7 +2195,7 @@ class _ControlDeckState extends State<ControlDeck> {
   Widget _processingCard(BuildContext context) {
     return DeckCard(
       key: UiKeys.card('processing'),
-      title: 'Processing',
+      title: 'Image processing',
       tint: UiTokens.cardProcessing,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2318,14 +2209,14 @@ class _ControlDeckState extends State<ControlDeck> {
           const SizedBox(height: 8),
           if (state.shadingSupported)
             _chipGroup(
-              'Vignette correction',
+              'Shading correction',
               const ['on', 'off'],
               state.shadingCorrection ? 'on' : 'off',
               (value) => widget.host.setShadingCorrection(value == 'on'),
             )
           else
             Text(
-              'VIGNETTE CORRECTION · not offered by this sensor',
+              'SHADING CORRECTION · not offered by this sensor',
               style: Theme.of(context).textTheme.labelSmall
                   ?.copyWith(color: UiTokens.muted),
             ),
@@ -2399,7 +2290,7 @@ class _ControlDeckState extends State<ControlDeck> {
                 visualDensity: VisualDensity.compact,
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 label: Text(
-                  humanizeWireValue(value),
+                  _chipLabel(value),
                   style: const TextStyle(
                     fontSize: 10,
                     shadows: UiTokens.textShadow,
@@ -2417,7 +2308,7 @@ class _ControlDeckState extends State<ControlDeck> {
   Widget _deviceCard(BuildContext context) {
     return DeckCard(
       key: UiKeys.card('device'),
-      title: 'Device',
+      title: 'Diagnostics',
       tint: UiTokens.cardDevice,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2425,9 +2316,9 @@ class _ControlDeckState extends State<ControlDeck> {
           _infoRow('Device key', state.deviceKey),
           _infoRow('Database', 'v${state.deviceDatabaseVersion}'),
           _infoRow(
-            'Calibration',
+            'Color calibration',
             state.deviceCalibrationActive
-                ? (state.deviceCalibrationSource ?? 'active')
+                ? (state.deviceCalibrationSource ?? 'measured matrix')
                 : 'identity · no measured data',
           ),
           _infoRow(
@@ -2450,16 +2341,19 @@ class _ControlDeckState extends State<ControlDeck> {
             ),
           ],
           const Divider(height: 16, color: UiTokens.border),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            title: const Text('Keep report history'),
-            subtitle: const Text(
-              'The scan always works locally. This keeps timestamped archive '
-              'copies; nothing is uploaded automatically.',
+          Material(
+            type: MaterialType.transparency,
+            child: SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              title: const Text('Keep report history'),
+              subtitle: const Text(
+                'The scan always works locally. This keeps timestamped archive '
+                'copies; nothing is uploaded automatically.',
+              ),
+              value: state.deviceReportOptIn,
+              onChanged: (value) => widget.host.setDeviceReportOptIn(value),
             ),
-            value: state.deviceReportOptIn,
-            onChanged: (value) => widget.host.setDeviceReportOptIn(value),
           ),
           Row(
             children: [
@@ -2519,7 +2413,7 @@ class _ControlDeckState extends State<ControlDeck> {
                 child: OutlinedButton(
                   key: UiKeys.reportReload,
                   onPressed: () => widget.host.reloadDeviceDatabase(),
-                  child: const Text('Reload DB'),
+                  child: const Text('Reload database'),
                 ),
               ),
               const SizedBox(width: 8),
@@ -2549,32 +2443,14 @@ class _ControlDeckState extends State<ControlDeck> {
         '${at.day.toString().padLeft(2, '0')}';
   }
 
-  Widget _clipCard(BuildContext context) {
+  Widget _recordingErrorCard(BuildContext context) {
     return DeckCard(
-      key: UiKeys.card('last-clip'),
-      title: 'Last clip',
-      tint: UiTokens.cardClip,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (state.clipPath == null)
-            Text(
-              'No clip in this session.',
-              style: Theme.of(context).textTheme.bodySmall,
-            )
-          else
-            SelectableText(
-              state.clipPath!,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          if (state.recordingError != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              state.recordingError!,
-              style: const TextStyle(color: UiTokens.danger),
-            ),
-          ],
-        ],
+      key: UiKeys.card('recording-error'),
+      title: 'Recording error',
+      tint: UiTokens.danger,
+      child: Text(
+        state.recordingError!,
+        style: const TextStyle(color: UiTokens.danger, fontSize: 12),
       ),
     );
   }
@@ -2584,7 +2460,7 @@ class _ControlDeckState extends State<ControlDeck> {
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
       child: Text(
-        'SLATECAM · state in Kotlin · DB v${state.deviceDatabaseVersion}',
+        'SLATECAM · DB v${state.deviceDatabaseVersion}',
         textAlign: TextAlign.center,
         style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 9),
       ),
@@ -2693,21 +2569,6 @@ class _ControlDeckState extends State<ControlDeck> {
     if (confirmed == true) widget.host.deleteShootProfile(current.id);
   }
 
-  List<RecordingMode> get _enabledModes {
-    final offered = state.recordingModes.where((mode) => mode.enabled).toList();
-    if (offered.isNotEmpty) return offered;
-    final enabled = state.recordingModes.where((mode) => mode.enabled).toList();
-    return enabled.isEmpty ? state.recordingModes : enabled;
-  }
-
-  void _cycleMode(int delta) {
-    final modes = _enabledModes;
-    if (modes.length < 2) return;
-    final index = modes.indexWhere((mode) => mode.id == state.recordingMode);
-    final next = modes[(index < 0 ? 0 : index + delta) % modes.length];
-    widget.host.selectRecordingMode(next.id);
-  }
-
   String _cameraLabel(String id) {
     final index = state.cameraIds.indexOf(id);
     if (index >= 0 && index < state.cameraLabels.length) {
@@ -2715,13 +2576,6 @@ class _ControlDeckState extends State<ControlDeck> {
     }
     return 'camera $id';
   }
-
-  String _modeShort(RecordingMode mode) =>
-      '${_sizeLabel(mode)} ${mode.fps}p '
-      '${mode.bitDepth == 10 ? '10b' : '8b'} '
-      '${_transferLabel(mode.transfer)} · '
-      '${_codecLabel(mode.codec)} · '
-      '${_formatBitrate(mode.bitrate)}';
 
   Widget _infoRow(String label, String value) {
     return Padding(
@@ -2765,38 +2619,14 @@ class _ControlDeckState extends State<ControlDeck> {
     return fitting.isEmpty ? [_angleOptions.first] : fitting;
   }
 
-  /// Aligns the slider to the flicker-safe exposure grid Kotlin applies, so the
-  /// handle lands on real values instead of a continuous range that would snap
-  /// on release.
-  ({double min, double max, int? divisions}) _shutterRange(CameraState state) {
-    final ceilingNs = _shutterCeiling(state).round();
-    // In AE/P the HAL owns exposure; the disabled slider keeps its continuous
-    // range and simply shows the readback.
-    final autoMode = state.exposureMode == 'AE' || state.exposureMode == 'P';
-    final step = autoMode ? null : state.shutterStepNs;
-    if (step == null || step <= 0) {
-      return (
+  /// Full sensor exposure range up to the ghost floor. Manual/S shutter is
+  /// continuous; the floor is the only slow limit.
+  ({double min, double max, int? divisions}) _shutterRange(CameraState state) =>
+      (
         min: state.shutterMinNs.toDouble(),
-        max: ceilingNs.toDouble(),
+        max: _shutterCeiling(state),
         divisions: null,
       );
-    }
-    final minNs = ((state.shutterMinNs + step - 1) ~/ step) * step;
-    final maxNs = (ceilingNs ~/ step) * step;
-    if (maxNs <= minNs) {
-      return (
-        min: state.shutterMinNs.toDouble(),
-        max: ceilingNs.toDouble(),
-        divisions: null,
-      );
-    }
-    final count = (maxNs - minNs) ~/ step;
-    return (
-      min: minNs.toDouble(),
-      max: maxNs.toDouble(),
-      divisions: count < 1 ? null : count,
-    );
-  }
 }
 
 /// Owns the text controller so it outlives the dialog's exit animation.

@@ -34,6 +34,7 @@ abstract final class UiKeys {
   static const zoom = Key('capture.zoom');
   static const vlogProfiles = Key('capture.vlog');
   static const vlogCard = Key('capture.vlog.card');
+  static const singleLensStrip = Key('capture.single-lenses');
   static const lenses = Key('capture.lenses');
   static const shootCard = Key('capture.shoot.card');
   static const shootCardToggle = Key('capture.shoot.card.toggle');
@@ -58,8 +59,6 @@ abstract final class UiKeys {
   static Key chip(String group, String value) =>
       ValueKey('deck.chip.$group.$value');
   static Key lensCircle(String id) => ValueKey('deck.lens.$id');
-  static const modePrevious = Key('deck.mode.previous');
-  static const modeNext = Key('deck.mode.next');
   static const reportRun = Key('deck.report.run');
   static const reportExport = Key('deck.report.export');
   static const reportReload = Key('deck.report.reload');

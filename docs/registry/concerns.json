@@ -79,7 +79,7 @@
     },
     {
       "id": "recording-modes",
-      "title": "Recording modes, bitrate and bit depth",
+      "title": "Recording modes, frame rates, bitrate and bit depth",
       "modules": [
         ":core:camera"
       ],
@@ -95,7 +95,8 @@
       ],
       "adrs": [
         "0033",
-        "0036"
+        "0036",
+        "0046"
       ]
     },
     {
@@ -294,11 +295,19 @@
           "symbols": [
             "ShutterAngle"
           ]
+        },
+        {
+          "file": "android/core/common/src/main/kotlin/io/github/vishalsng112/slatecam/core/common/ExposureSmoothing.kt",
+          "symbols": [
+            "ExposureSmoothing"
+          ]
         }
       ],
       "adrs": [
         "0034",
-        "0019"
+        "0019",
+        "0042",
+        "0045"
       ]
     },
     {
@@ -414,15 +423,16 @@
           "file": "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/SoftwareFocus.kt",
           "symbols": [
             "SoftwareFocusEngine",
-            "SoftwareFocusSettings",
-            "FocusScenario"
+            "SoftwareFocusSettings"
           ]
         }
       ],
       "adrs": [
         "0010",
         "0012",
-        "0031"
+        "0031",
+        "0043",
+        "0044"
       ]
     },
     {
@@ -466,7 +476,7 @@
     },
     {
       "id": "flicker-safe-exposure",
-      "title": "Flicker-safe exposure grid",
+      "title": "Mains flicker periods and ghost floor",
       "modules": [
         ":core:common"
       ],
@@ -479,7 +489,8 @@
         }
       ],
       "adrs": [
-        "0019"
+        "0019",
+        "0042"
       ]
     },
     {

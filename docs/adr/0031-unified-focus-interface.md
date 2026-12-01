@@ -1,6 +1,7 @@
 # ADR 0031 — One focus interface and a CAF default
 
-- **Status:** Accepted
+- **Status:** Superseded in part
+- **Superseded in part by:** ADR 0043 (SAF-C is the default)
 - **Date:** 2026-11-26
 - **Phase:** 5 (advanced capture)
 - **Supersedes in part:** ADR 0010 (focus default), ADR 0012 (SAF default)

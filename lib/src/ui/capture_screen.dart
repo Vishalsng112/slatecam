@@ -813,13 +813,9 @@ class _CaptureScreenState extends State<CaptureScreen>
           // otherwise show through the now-translucent surface.
           if (!_sheetOpen) _mcTopBar(state, compact: compact, dense: dense),
           Expanded(
-            child: Stack(
-              fit: StackFit.expand,
-              children: [_previewView(state)],
-            ),
+            child: Stack(fit: StackFit.expand, children: [_previewView(state)]),
           ),
-          if (!_sheetOpen)
-            _mcBottomBar(state, compact: compact, dense: dense),
+          if (!_sheetOpen) _mcBottomBar(state, compact: compact, dense: dense),
         ],
       ),
     );
@@ -870,13 +866,11 @@ class _CaptureScreenState extends State<CaptureScreen>
                   size: tool,
                   selected: state.torchAvailable && state.torchMode != 'off',
                   onTap: state.torchAvailable
-                      ? () => _host.setTorchMode(
-                          switch (state.torchMode) {
-                            'off' => 'on',
-                            'on' => 'auto',
-                            _ => 'off',
-                          },
-                        )
+                      ? () => _host.setTorchMode(switch (state.torchMode) {
+                          'off' => 'on',
+                          'on' => 'auto',
+                          _ => 'off',
+                        })
                       : null,
                 ),
                 const SizedBox(width: 4),
@@ -951,15 +945,17 @@ class _CaptureScreenState extends State<CaptureScreen>
     final mode = state.exposureMode;
     final isoManual = mode == 'M';
     final shutterManual = mode == 'S' || mode == 'M';
-    final shutterStep =
-        state.shutterStepNs ??
-        (1e9 / (state.frameRate > 0 ? state.frameRate : 30)).round();
+    int shutterStop(double stops) => (state.shutterNs * math.pow(2, stops))
+        .round()
+        .clamp(state.shutterMinNs, state.shutterMaxNs);
     final wbModes = state.whiteBalanceModes;
     final wbIndex = wbModes.indexOf(state.whiteBalanceMode);
     final focusModes = state.focusModes;
     final focusIndex = focusModes.indexOf(state.focusMode);
     final width = compact ? 148.0 : 196.0;
-    final isoValue = state.exposureMode == 'S' ? 'auto ${state.iso}' : '${state.iso}';
+    final isoValue = state.exposureMode == 'S'
+        ? 'auto ${state.iso}'
+        : '${state.iso}';
     final shutterValue = shutterManual
         ? formatShutterFraction(state.shutterNs)
         : 'auto';
@@ -1010,18 +1006,10 @@ class _CaptureScreenState extends State<CaptureScreen>
             label: 'SHUTTER',
             value: shutterValue,
             onMinus: shutterManual
-                ? () => _host.setShutterNs(
-                    (state.shutterNs - shutterStep)
-                        .clamp(state.shutterMinNs, state.shutterMaxNs)
-                        .toInt(),
-                  )
+                ? () => _host.setShutterNs(shutterStop(-1 / 3))
                 : null,
             onPlus: shutterManual
-                ? () => _host.setShutterNs(
-                    (state.shutterNs + shutterStep)
-                        .clamp(state.shutterMinNs, state.shutterMaxNs)
-                        .toInt(),
-                  )
+                ? () => _host.setShutterNs(shutterStop(1 / 3))
                 : null,
             onTap: _openControls,
           ),
@@ -1051,8 +1039,8 @@ class _CaptureScreenState extends State<CaptureScreen>
             value: _focusModeLabel(state.focusMode),
             onPrevious: focusModes.length > 1
                 ? () => _host.setFocusMode(
-                    focusModes[
-                        (focusIndex - 1 + focusModes.length) % focusModes.length],
+                    focusModes[(focusIndex - 1 + focusModes.length) %
+                        focusModes.length],
                   )
                 : null,
             onNext: focusModes.length > 1
@@ -1102,11 +1090,8 @@ class _CaptureScreenState extends State<CaptureScreen>
             key: UiKeys.zoom,
             child: ValueListenableBuilder<CameraTelemetry?>(
               valueListenable: _telemetry,
-              builder: (context, _, _) => ZoomStopRail(
-                state: state,
-                host: _host,
-                compact: compact,
-              ),
+              builder: (context, _, _) =>
+                  ZoomStopRail(state: state, host: _host, compact: compact),
             ),
           ),
         ],
@@ -1208,11 +1193,59 @@ class _CaptureScreenState extends State<CaptureScreen>
             ],
           ),
           // Recording configuration, centred on the bottom edge.
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: _formatChip(state),
-          ),
+          FittedBox(fit: BoxFit.scaleDown, child: _formatChip(state)),
         ],
+      ),
+    );
+  }
+
+  /// Single-mode lens switcher at the bottom centre of the frame.
+  ///
+  /// Vlog hides it because that mode shows the set in the Vlog & profiles card
+  /// and uses the integrated back-lens zoom rail.
+  Widget _singleLensStrip(CameraState state, {required bool compact}) {
+    final lenses = state.lensSetLenses;
+    if (lenses.isEmpty) return const SizedBox.shrink();
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {},
+      child: Container(
+        key: UiKeys.singleLensStrip,
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.sizeOf(context).width - 24,
+        ),
+        padding: EdgeInsets.symmetric(horizontal: compact ? 6 : 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.62),
+          borderRadius: BorderRadius.circular(UiTokens.radius),
+          border: Border.all(color: UiTokens.glassBorder),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'LENS',
+              style: TextStyle(
+                color: UiTokens.muted,
+                fontSize: 8,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: ShootLensRow(
+                lenses: lenses,
+                single: true,
+                activeCameraId: state.cameraId,
+                activePhysicalCameraId: state.activePhysicalCameraId,
+                editable: !state.isRecording,
+                compact: compact,
+                onTap: (lens) => _host.selectLens(lens.id),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1223,9 +1256,7 @@ class _CaptureScreenState extends State<CaptureScreen>
     required double maxHeight,
   }) {
     final active = activeShootProfile(state);
-    final selected = state.lensSetLenses
-        .where((lens) => lens.selected)
-        .length;
+    final selected = state.lensSetLenses.where((lens) => lens.selected).length;
     final vlog = state.lensSetMode == 'set';
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -1502,7 +1533,6 @@ class _CaptureScreenState extends State<CaptureScreen>
     );
   }
 
-
   Widget _mcLabel(String text) {
     return Text(
       text,
@@ -1579,46 +1609,46 @@ class _CaptureScreenState extends State<CaptureScreen>
     return KeyedSubtree(
       key: key,
       child: Row(
-      children: [
-        _mcStepButton(Icons.remove, onMinus),
-        Expanded(
-          child: Material(
-            color: UiTokens.chrome,
-            child: InkWell(
-              onTap: onTap,
-              child: Container(
-                height: 32,
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: Row(
-                  children: [
-                    Text(
-                      label,
-                      style: const TextStyle(
-                        fontSize: 8,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF5A5A5A),
+        children: [
+          _mcStepButton(Icons.remove, onMinus),
+          Expanded(
+            child: Material(
+              color: UiTokens.chrome,
+              child: InkWell(
+                onTap: onTap,
+                child: Container(
+                  height: 32,
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: Row(
+                    children: [
+                      Text(
+                        label,
+                        style: const TextStyle(
+                          fontSize: 8,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF5A5A5A),
+                        ),
                       ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      value,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        fontFeatures: UiTokens.tabular,
-                        color: onMinus == null && onPlus == null
-                            ? const Color(0xFF8A8A8A)
-                            : UiTokens.onChrome,
+                      const Spacer(),
+                      Text(
+                        value,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          fontFeatures: UiTokens.tabular,
+                          color: onMinus == null && onPlus == null
+                              ? const Color(0xFF8A8A8A)
+                              : UiTokens.onChrome,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-        _mcStepButton(Icons.add, onPlus),
-      ],
+          _mcStepButton(Icons.add, onPlus),
+        ],
       ),
     );
   }
@@ -1656,49 +1686,49 @@ class _CaptureScreenState extends State<CaptureScreen>
     return KeyedSubtree(
       key: key,
       child: Row(
-      children: [
-        _mcStepButton(Icons.chevron_left, onPrevious),
-        Expanded(
-          child: Material(
-            color: UiTokens.chrome,
-            child: InkWell(
-              onTap: onTap,
-              child: Container(
-                height: 30,
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: Row(
-                  children: [
-                    Text(
-                      label,
-                      style: const TextStyle(
-                        fontSize: 8,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF5A5A5A),
+        children: [
+          _mcStepButton(Icons.chevron_left, onPrevious),
+          Expanded(
+            child: Material(
+              color: UiTokens.chrome,
+              child: InkWell(
+                onTap: onTap,
+                child: Container(
+                  height: 30,
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: Row(
+                    children: [
+                      Text(
+                        label,
+                        style: const TextStyle(
+                          fontSize: 8,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF5A5A5A),
+                        ),
                       ),
-                    ),
-                    const Spacer(),
-                    Flexible(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerRight,
-                        child: Text(
-                          value,
-                          style: const TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
-                            color: UiTokens.onChrome,
+                      const Spacer(),
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerRight,
+                          child: Text(
+                            value,
+                            style: const TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              color: UiTokens.onChrome,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-        _mcStepButton(Icons.chevron_right, onNext),
-      ],
+          _mcStepButton(Icons.chevron_right, onNext),
+        ],
       ),
     );
   }
@@ -1707,7 +1737,7 @@ class _CaptureScreenState extends State<CaptureScreen>
     'continuous' => 'CAF',
     'auto' => 'AF',
     'manual' => 'MF',
-    'software' => 'SAF',
+    'software' => 'SAF-C',
     _ => humanizeWireValue(mode).toUpperCase(),
   };
 
@@ -1892,10 +1922,16 @@ class _CaptureScreenState extends State<CaptureScreen>
     required (double, double) Function(Offset) normalize,
     required Widget texture,
   }) {
-    // Raw pointer tracking is deliberate: the scale recognizer owns one- and
-    // two-finger drags for zoom, so a swipe-up shortcut cannot rely on winning
-    // the gesture arena. [SwipeUpDetector] sees every pointer regardless.
-    return SwipeUpDetector(
+    final dense = MediaQuery.sizeOf(context).height < 480;
+    final compact =
+        MediaQuery.sizeOf(context).width < 720 ||
+        MediaQuery.sizeOf(context).height < 560;
+
+    // Only the image surface owns tap-to-focus and swipe-up-to-open. Every
+    // interactive overlay is a later Stack child, so it receives its own
+    // pointer first and the preview gesture never sees zoom-rail drags, lens
+    // taps or future controls added above the image.
+    final preview = SwipeUpDetector(
       onSwipeUp: _openControls,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -1958,104 +1994,99 @@ class _CaptureScreenState extends State<CaptureScreen>
                 ),
               ),
             ),
-            if (!_sheetOpen)
-              Positioned(
-                left: 6,
-                top: 6,
-                width: MediaQuery.sizeOf(context).width < 720 ||
-                        MediaQuery.sizeOf(context).height < 560
-                    ? 148
-                    : 196,
-                // Leave the bottom band for the monitor cards when they are on.
-                height: (_showHistogram || _showWaveform)
-                    ? size.height * (size.height < 360 ? 0.72 : 0.54)
-                    : size.height - 12,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.topLeft,
-                  child: ValueListenableBuilder<CameraTelemetry?>(
-                    valueListenable: _telemetry,
-                    builder: (context, _, _) => _mcExposureColumn(
-                      state,
-                      compact:
-                          MediaQuery.sizeOf(context).width < 720 ||
-                          MediaQuery.sizeOf(context).height < 560,
-                    ),
-                  ),
-                ),
-              ),
-            if (!_sheetOpen)
-              Positioned(
-                right: 6,
-                top: 6,
-                bottom: 6,
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerRight,
-                    child: _mcZoomRail(
-                      state,
-                      compact:
-                          MediaQuery.sizeOf(context).width < 720 ||
-                          MediaQuery.sizeOf(context).height < 560,
-                    ),
-                  ),
-                ),
-              ),
-            if (_showVlogProfiles)
-              Positioned(
-                top: 6,
-                right: 104,
-                width: math.max(
-                  200.0,
-                  math.min(300.0, size.width - 116),
-                ),
-                child: _vlogProfilesCard(
-                  state,
-                  compact:
-                      MediaQuery.sizeOf(context).width < 720 ||
-                      MediaQuery.sizeOf(context).height < 560,
-                  maxHeight: size.height - 12,
-                ),
-              ),
-            if (!_sheetOpen && (_showHistogram || _showWaveform))
-              Positioned(
-                left: 8,
-                bottom: 8,
-                width: size.height < 360
-                    ? (size.width *
-                              ((_showHistogram && _showWaveform) ? 0.5 : 0.25))
-                          .clamp(110.0, 260.0)
-                    : (size.width * 0.36).clamp(120.0, 190.0),
-                child: IgnorePointer(
-                  child: ValueListenableBuilder<CameraTelemetry?>(
-                    valueListenable: _telemetry,
-                    builder: (context, _, _) => _monitorOverlay(
-                      state,
-                      compact: size.height < 360,
-                    ),
-                  ),
-                ),
-              ),
-            if (_focusReticle != null)
-              Positioned(
-                left: _focusReticle!.dx - 16,
-                top: _focusReticle!.dy - 16,
-                child: IgnorePointer(
-                  child: Container(
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: UiTokens.accent, width: 1.5),
-                    ),
-                  ),
-                ),
-              ),
           ],
         ),
       ),
+    );
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        preview,
+        if (!_sheetOpen)
+          Positioned(
+            left: 6,
+            top: 6,
+            width: compact ? 148 : 196,
+            // Leave the bottom band for the monitor cards when they are on.
+            height: (_showHistogram || _showWaveform)
+                ? size.height * (size.height < 360 ? 0.72 : 0.54)
+                : size.height - 12,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.topLeft,
+              child: ValueListenableBuilder<CameraTelemetry?>(
+                valueListenable: _telemetry,
+                builder: (context, _, _) =>
+                    _mcExposureColumn(state, compact: compact),
+              ),
+            ),
+          ),
+        if (!_sheetOpen)
+          Positioned(
+            right: 6,
+            top: dense ? 48 : 6,
+            bottom: dense ? 72 : 6,
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: _mcZoomRail(state, compact: compact),
+              ),
+            ),
+          ),
+        if (_showVlogProfiles)
+          Positioned(
+            top: dense ? 48 : 6,
+            right: 104,
+            width: math.max(200.0, math.min(300.0, size.width - 116)),
+            child: _vlogProfilesCard(
+              state,
+              compact: compact,
+              maxHeight: size.height - (dense ? 54 : 12),
+            ),
+          ),
+        if (!_sheetOpen && state.lensSetMode != 'set')
+          Positioned(
+            left: 8,
+            right: 8,
+            bottom: dense ? 72 : 8,
+            child: Center(child: _singleLensStrip(state, compact: compact)),
+          ),
+        if (!_sheetOpen && (_showHistogram || _showWaveform))
+          Positioned(
+            left: 8,
+            bottom: 8,
+            width: size.height < 360
+                ? (size.width *
+                          ((_showHistogram && _showWaveform) ? 0.5 : 0.25))
+                      .clamp(110.0, 260.0)
+                : (size.width * 0.36).clamp(120.0, 190.0),
+            child: IgnorePointer(
+              child: ValueListenableBuilder<CameraTelemetry?>(
+                valueListenable: _telemetry,
+                builder: (context, _, _) =>
+                    _monitorOverlay(state, compact: size.height < 360),
+              ),
+            ),
+          ),
+        if (_focusReticle != null)
+          Positioned(
+            left: _focusReticle!.dx - 16,
+            top: _focusReticle!.dy - 16,
+            child: IgnorePointer(
+              child: Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: UiTokens.accent, width: 1.5),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 

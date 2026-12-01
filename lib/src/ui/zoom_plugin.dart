@@ -393,6 +393,16 @@ class _ZoomStopRailState extends State<ZoomStopRail> {
 
   @override
   Widget build(BuildContext context) {
+    // Vlog uses the selected back-lens set as one absolute zoom scale so the
+    // rail includes wide through tele stops; front lenses are not integrated.
+    if (widget.state.lensSetMode == 'set' &&
+        _vlogLensStops(widget.state).isNotEmpty) {
+      return _VlogZoomRail(
+        state: widget.state,
+        host: widget.host,
+        compact: widget.compact,
+      );
+    }
     final stops = _stops;
     // The slider puts the minimum at the bottom and the maximum at the top, so
     // the preset circles use the same order (highest value highest on screen).
@@ -541,6 +551,325 @@ class _ZoomReadout extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// One selected back lens on Vlog's absolute zoom scale.
+class _VlogLensStop {
+  const _VlogLensStop({
+    required this.lens,
+    required this.base,
+    this.logicalId,
+    this.logicalStop,
+  });
+
+  final LensSetLens lens;
+  final double base;
+  final String? logicalId;
+  final double? logicalStop;
+}
+
+/// Absolute stops of the selected back lenses, lowest first.
+List<_VlogLensStop> _vlogLensStops(CameraState state) {
+  final selected = state.lensSetLenses.where(
+    (lens) => lens.selected && lens.facing == 'back',
+  );
+  final stops = <_VlogLensStop>[];
+  for (final lens in selected) {
+    for (final option in state.lenses) {
+      if (option.logical && option.physicalCameraId == lens.id) {
+        stops.add(
+          _VlogLensStop(
+            lens: lens,
+            base: option.zoomRatio,
+            logicalId: option.id,
+            logicalStop: option.stopRatio,
+          ),
+        );
+        break;
+      }
+      if (!option.logical && option.id == lens.id) {
+        stops.add(_VlogLensStop(lens: lens, base: option.zoomRatio));
+        break;
+      }
+    }
+  }
+  stops.sort((a, b) => a.base.compareTo(b.base));
+  final unique = <_VlogLensStop>[];
+  for (final stop in stops) {
+    if (unique.every((other) => (other.base - stop.base).abs() > 0.01)) {
+      unique.add(stop);
+    }
+  }
+  return unique;
+}
+
+/// Vlog's integrated back-lens zoom rail.
+///
+/// The rail is absolute (0.6×, 1×, 2×…), not relative to the active lens. A
+/// lens stop switches the physical lens and then applies the requested digital
+/// offset; a digital stop stays on the highest lens at or below the value.
+class _VlogZoomRail extends StatefulWidget {
+  const _VlogZoomRail({
+    required this.state,
+    required this.host,
+    this.compact = false,
+  });
+
+  final CameraState state;
+  final SlateCamHostApi host;
+  final bool compact;
+
+  @override
+  State<_VlogZoomRail> createState() => _VlogZoomRailState();
+}
+
+class _VlogZoomRailState extends State<_VlogZoomRail> {
+  double? _dragValue;
+  String? _pendingLens;
+  double? _pendingValue;
+  double _maxCache = 0;
+
+  CameraState get state => widget.state;
+
+  List<_VlogLensStop> get _stops => _vlogLensStops(state);
+
+  double get _min => _stops.isEmpty ? 1 : _stops.first.base;
+
+  double get _max {
+    if (_stops.isEmpty) return 1;
+    return math.max(
+      _maxCache,
+      math.max(_stops.last.base * state.zoomMax, _stops.last.base),
+    );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _rememberMax();
+  }
+
+  void _rememberMax() {
+    final stops = _vlogLensStops(state);
+    if (stops.isEmpty) return;
+    final candidate = stops.last.base * state.zoomMax;
+    if (candidate > _maxCache) _maxCache = candidate;
+  }
+
+  _VlogLensStop? _activeStop(List<_VlogLensStop> stops) {
+    if (stops.isEmpty) return null;
+    final id = state.activePhysicalCameraId ?? state.cameraId;
+    for (final stop in stops) {
+      if (stop.lens.id == id || stop.lens.id == state.cameraId) return stop;
+    }
+    for (final stop in stops) {
+      if (stop.logicalId != null && stop.logicalId == state.cameraId) {
+        return stop;
+      }
+    }
+    return stops.first;
+  }
+
+  String _label(double value) {
+    if (value >= 10 || value % 1 == 0) {
+      return '×${value.toStringAsFixed(0)}';
+    }
+    return '×${value.toStringAsFixed(1)}';
+  }
+
+  double _fraction(double value) {
+    if (_max <= _min) return 0;
+    return (math.log(value / _min) / math.log(_max / _min))
+        .clamp(0.0, 1.0)
+        .toDouble();
+  }
+
+  double _valueAt(double fraction) =>
+      _min * math.pow(_max / _min, fraction.clamp(0.0, 1.0));
+
+  double _activeValue(_VlogLensStop active) {
+    final logical = state.lenses.any(
+      (lens) => lens.logical && lens.id == state.cameraId,
+    );
+    if (logical) {
+      return math.max(state.zoomRatio, active.base).clamp(_min, _max);
+    }
+    return (state.zoomRatio * active.base).clamp(_min, _max);
+  }
+
+  _VlogLensStop _stopFor(double target) {
+    final stops = _stops;
+    var chosen = stops.first;
+    for (final stop in stops) {
+      if (stop.base <= target + 0.001) chosen = stop;
+    }
+    return chosen;
+  }
+
+  double _relative(_VlogLensStop stop, double target) {
+    final logical = state.lenses.any(
+      (lens) => lens.logical && lens.id == state.cameraId,
+    );
+    if (logical) return target;
+    return target / stop.base;
+  }
+
+  void _select(_VlogLensStop stop, double target) {
+    final active = _activeStop(_stops);
+    if (active?.lens.id == stop.lens.id) {
+      setState(() => _dragValue = target);
+      widget.host.setZoom(_relative(stop, target));
+      return;
+    }
+    _pendingLens = stop.lens.id;
+    _pendingValue = target;
+    setState(() => _dragValue = target);
+    widget.host.selectLens(stop.lens.id);
+  }
+
+  @override
+  void didUpdateWidget(covariant _VlogZoomRail oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _rememberMax();
+    final pending = _pendingValue;
+    final pendingLens = _pendingLens;
+    if (pending != null && pendingLens != null) {
+      final stops = _vlogLensStops(state);
+      final active = _activeStop(stops);
+      if (active?.lens.id == pendingLens) {
+        _pendingLens = null;
+        _pendingValue = null;
+        widget.host.setZoom(_relative(active!, pending));
+      }
+    }
+    final drag = _dragValue;
+    if (drag != null && _pendingValue == null) {
+      final active = _activeStop(_stops);
+      if (active != null &&
+          (_activeValue(active) - drag).abs() < 0.03) {
+        _dragValue = null;
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final stops = _stops;
+    if (stops.isEmpty) return const SizedBox.shrink();
+    final active = _activeStop(stops)!;
+    final quick = <double>[
+      for (final stop in stops) stop.base,
+      for (final value in const [1.5, 2.0, 4.0, 10.0])
+        if (value > _min && value < _max) value,
+      _max,
+    ];
+    quick.sort();
+    final ordered = <double>[];
+    for (final value in quick) {
+      if (ordered.every((other) => (other - value).abs() > 0.01)) {
+        ordered.add(value);
+      }
+    }
+    ordered.sort((a, b) => b.compareTo(a));
+    final value = (_dragValue ?? _activeValue(active)).clamp(_min, _max);
+    final circle = widget.compact ? 36.0 : 40.0;
+    final sliderWidth = widget.compact ? 44.0 : 48.0;
+    final sliderHeight = ordered.length * (circle + 3);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {},
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          _ZoomReadout(label: _label(value), width: sliderWidth),
+          const SizedBox(height: 6),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final stop in ordered) ...[
+                    _ZoomStopCircle(
+                      label: _label(stop),
+                      diameter: circle,
+                      selected: (stop - value).abs() < 0.06,
+                      onTap: () => _select(_stopFor(stop), stop),
+                    ),
+                    if (stop != ordered.last) const SizedBox(height: 3),
+                  ],
+                ],
+              ),
+              const SizedBox(width: 6),
+              SizedBox(
+                width: sliderWidth,
+                height: sliderHeight,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Positioned(
+                      left: (sliderWidth - 12) / 2,
+                      top: 0,
+                      bottom: 0,
+                      width: 12,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.38),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                      ),
+                    ),
+                    RotatedBox(
+                      quarterTurns: 3,
+                      child: SliderTheme(
+                        data: SliderTheme.of(context).copyWith(
+                          trackHeight: 6,
+                          thumbShape: const RoundSliderThumbShape(
+                            enabledThumbRadius: 9,
+                            elevation: 0,
+                            pressedElevation: 0,
+                          ),
+                          overlayShape: const RoundSliderOverlayShape(
+                            overlayRadius: 20,
+                          ),
+                          activeTrackColor: UiTokens.accent,
+                          inactiveTrackColor: Colors.white.withValues(
+                            alpha: 0.32,
+                          ),
+                          thumbColor: UiTokens.chrome,
+                          overlayColor: UiTokens.accent.withValues(alpha: 0.2),
+                          showValueIndicator: ShowValueIndicator.never,
+                        ),
+                        child: Slider(
+                          min: 0,
+                          max: 1,
+                          value: _fraction(value),
+                          onChanged: (fraction) {
+                            final target = _valueAt(fraction);
+                            final stop = _stopFor(target);
+                            setState(() => _dragValue = target);
+                            if (_activeStop(stops)?.lens.id == stop.lens.id) {
+                              widget.host.setZoom(_relative(stop, target));
+                            }
+                          },
+                          onChangeEnd: (fraction) {
+                            final target = _valueAt(fraction);
+                            _select(_stopFor(target), target);
+                          },
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

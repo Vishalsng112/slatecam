@@ -3,13 +3,13 @@ package io.github.vishalsng112.slatecam.core.common
 import java.util.Locale
 
 /**
- * Flicker-safe exposure times.
+ * Mains flicker periods.
  *
  * Camera2 only honours `CONTROL_AE_ANTIBANDING_MODE` while auto-exposure owns
- * the sensor. In manual/S mode the app fixes `SENSOR_EXPOSURE_TIME`, so it must
- * avoid banding itself: the light under 50 Hz mains pulses at 100 Hz, and an
- * exposure only integrates a constant amount of light when it covers whole
- * 10 ms flicker periods. 60 Hz mains pulses at 120 Hz, so the grid is 1/120 s.
+ * the sensor, so the app uses the mains frequency to pick the shutter floor:
+ * two flicker periods avoid the low-frame-rate ghosting the camera must avoid.
+ * The light under 50 Hz mains pulses at 100 Hz (10 ms), under 60 Hz at 120 Hz
+ * (1/120 s).
  *
  * `auto` cannot be read back after AE is disabled. The fallback is the device
  * region's mains frequency, defaulting to 50 Hz (most of the world) when the
@@ -38,8 +38,8 @@ object FlickerGrid {
     )
 
     /**
-     * Exposure grid for an anti-banding mode, or `null` when the mode has no
-     * safe grid (`off`) and the shutter should stay continuous.
+     * Mains period for an anti-banding mode, or `null` when the mode is `off`
+     * and the generic 50 Hz floor applies.
      */
     fun stepNs(antibanding: String, region: String? = Locale.getDefault().country): Long? =
         when (antibanding) {
@@ -52,25 +52,4 @@ object FlickerGrid {
             }
             else -> null
         }
-
-    /**
-     * Rounds [ns] to the nearest multiple of [stepNs] inside the sensor's
-     * `[minNs, maxNs]` range. The first valid multiple is the smallest one at
-     * or above `minNs`; a range shorter than one step is returned clamped but
-     * unquantised.
-     */
-    fun snap(ns: Long, stepNs: Long?, minNs: Long, maxNs: Long): Long {
-        val clamped = ns.coerceIn(minNs, maxNs)
-        if (stepNs == null || stepNs <= 0L) return clamped
-        val first = ceilToMultiple(minNs, stepNs)
-        val last = (maxNs / stepNs) * stepNs
-        if (first > last) return clamped
-        val rounded = ((clamped + stepNs / 2L) / stepNs) * stepNs
-        return rounded.coerceIn(first, last)
-    }
-
-    private fun ceilToMultiple(value: Long, step: Long): Long {
-        val remainder = value % step
-        return if (remainder == 0L) value else value + (step - remainder)
-    }
 }

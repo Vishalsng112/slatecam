@@ -57,7 +57,6 @@ class UiTokens {
   static const cardMonitor = Color(0xFFD9B25F);
   static const cardProcessing = Color(0xFFC98A4B);
   static const cardDevice = Color(0xFF9C9C9C);
-  static const cardClip = Color(0xFFC9A227);
 
   static const radius = 2.0;
   static const controlRadius = 2.0;

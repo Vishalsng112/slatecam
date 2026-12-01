@@ -41,7 +41,6 @@ import io.github.vishalsng112.slatecam.core.camera.CameraController
 import io.github.vishalsng112.slatecam.core.camera.CameraUiState
 import io.github.vishalsng112.slatecam.core.camera.BitrateControl
 import io.github.vishalsng112.slatecam.core.camera.FocusMode
-import io.github.vishalsng112.slatecam.core.camera.FocusScenario
 import io.github.vishalsng112.slatecam.core.camera.LensPipeline
 import io.github.vishalsng112.slatecam.core.camera.LensCandidate
 import io.github.vishalsng112.slatecam.core.camera.LensRoute
@@ -300,31 +299,32 @@ class SlateCamBridge private constructor(
             shootPrefs.getInt(KEY_WHITE_BALANCE_KELVIN, ManualWhiteBalance.DEFAULT_KELVIN),
             shootPrefs.getInt(KEY_WHITE_BALANCE_TINT, ManualWhiteBalance.DEFAULT_TINT),
         )
-        val savedScenario = FocusScenario.fromWire(
-            shootPrefs.getString(KEY_FOCUS_SCENARIO, FocusScenario.WEDDING.wireValue)
-                ?: FocusScenario.WEDDING.wireValue,
-        )
         controller.restoreFocusSettings(
-            savedScenario.wireValue,
-            shootPrefs.getFloat(
-                KEY_FOCUS_SENSITIVITY,
-                savedScenario.shiftSensitivity,
-            ),
-            shootPrefs.getFloat(
-                KEY_FOCUS_SPEED,
-                savedScenario.transitionSpeed,
-            ),
+            shootPrefs.getFloat(KEY_FOCUS_SENSITIVITY, 0.5f),
+            shootPrefs.getFloat(KEY_FOCUS_SPEED, 0.5f),
         )
-        controller.restoreFocusMode(
-            shootPrefs.getString(KEY_FOCUS_MODE, FocusMode.CONTINUOUS)
-                ?: FocusMode.CONTINUOUS,
-        )
+        val savedFocusMode = shootPrefs.getString(KEY_FOCUS_MODE, null)
+        val safDefaultApplied = shootPrefs.getBoolean(KEY_FOCUS_SAF_DEFAULT, false)
+        // The old build wrote its CAF default as if it were an operator choice.
+        // Ignore that stored value once, so the new SAF default takes effect;
+        // explicit AF/MF/SAF choices are kept.
+        if (savedFocusMode != null &&
+            (savedFocusMode != FocusMode.CONTINUOUS || safDefaultApplied)
+        ) {
+            controller.restoreFocusMode(savedFocusMode)
+        }
+        if (!safDefaultApplied) {
+            shootPrefs.edit().putBoolean(KEY_FOCUS_SAF_DEFAULT, true).apply()
+        }
         applyDeviceSnapshot(deviceSnapshot)
         refreshAudioOptions()
         runCatching {
             audioManager.registerAudioDeviceCallback(audioDeviceCallback, mainHandler)
         }
         controller.listener = mainListener
+        controller.onExposureFrame = { iso, shutterNs ->
+            renderer.setExposureFrame(iso, shutterNs)
+        }
         applyProfileById(profileId)
 
         renderer.setAnalysisEnabled(true)
@@ -480,17 +480,6 @@ class SlateCamBridge private constructor(
         if (analysisOverlayVisible == visible) return
         analysisOverlayVisible = visible
         pushTelemetry(analysis = visible)
-    }
-
-    override fun setFocusScenario(scenario: String) {
-        val selected = FocusScenario.fromWire(scenario)
-        shootPrefs.edit()
-            .putString(KEY_FOCUS_SCENARIO, selected.wireValue)
-            .putFloat(KEY_FOCUS_SENSITIVITY, selected.shiftSensitivity)
-            .putFloat(KEY_FOCUS_SPEED, selected.transitionSpeed)
-            .apply()
-        shootPrefs.edit().putString(KEY_FOCUS_MODE, FocusMode.SOFTWARE).apply()
-        controller.setFocusScenario(selected.wireValue)
     }
 
     override fun setFocusShiftSensitivity(value: Double) {
@@ -1352,7 +1341,6 @@ class SlateCamBridge private constructor(
         val configChanged = previous != null && (
             previous.whiteBalanceMode != state.whiteBalanceMode ||
                 previous.focusMode != state.focusMode ||
-                previous.focusScenario != state.focusScenario ||
                 previous.exposureMode != state.exposureMode ||
                 previous.edgeMode != state.edgeMode ||
                 previous.noiseReduction != state.noiseReduction ||
@@ -3235,7 +3223,6 @@ class SlateCamBridge private constructor(
         shutterNs = shutterNs,
         shutterMinNs = shutterMinNs,
         shutterMaxNs = shutterMaxNs,
-        shutterStepNs = shutterStepNs,
         focusDiopters = focusDiopters.toDouble(),
         focusMin = focusMin.toDouble(),
         focusMax = focusMax.toDouble(),
@@ -3250,8 +3237,6 @@ class SlateCamBridge private constructor(
         autoFocusSupported = autoFocusSupported,
         focusMode = focusMode,
         focusModes = focusModes,
-        focusScenario = focusScenario,
-        focusScenarios = focusScenarios,
         focusShiftSensitivity = focusShiftSensitivity.toDouble(),
         focusTransitionSpeed = focusTransitionSpeed.toDouble(),
         previewWidth = previewWidth.toLong(),
@@ -3360,10 +3345,10 @@ class SlateCamBridge private constructor(
         private const val KEY_WHITE_BALANCE = "white_balance_mode"
         private const val KEY_WHITE_BALANCE_KELVIN = "white_balance_kelvin"
         private const val KEY_WHITE_BALANCE_TINT = "white_balance_tint"
-        private const val KEY_FOCUS_SCENARIO = "focus_scenario"
         private const val KEY_FOCUS_SENSITIVITY = "focus_shift_sensitivity"
         private const val KEY_FOCUS_SPEED = "focus_transition_speed"
         private const val KEY_FOCUS_MODE = "focus_mode"
+        private const val KEY_FOCUS_SAF_DEFAULT = "focus_saf_default"
         private const val KEY_PREVIEW_QUALITY = "preview_quality"
         private const val KEY_BITRATE_MODE = "bitrate_mode"
         private const val KEY_BITRATE_CBR = "bitrate_cbr_bps"

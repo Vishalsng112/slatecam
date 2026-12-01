@@ -39,8 +39,9 @@ object FocusMode {
         }
     }
 
-    /** Continuous first, then single, then manual. SAF is never implicit. */
+    /** SAF is the default where the lens can run it; CAF stays one tap away. */
     fun defaultFor(available: List<String>): String = when {
+        SOFTWARE in available -> SOFTWARE
         CONTINUOUS in available -> CONTINUOUS
         SINGLE in available -> SINGLE
         MANUAL in available -> MANUAL

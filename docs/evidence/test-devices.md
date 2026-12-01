@@ -10,7 +10,200 @@ Real hardware is the source of truth. Emulators are only for CI smoke tests.
 This list is the Phase 1 test bench; every entry must run the prober before its
 capabilities are trusted.
 
+## Frame-rate UI — release build 12000, 2026-12-01
+
+Both bench phones connected; signed release APK installed on each.
+
+- POCO X6 Pro 5G: the Video format card showed the grouped frame-rate row
+  `24 25 30` only at the active 1080-family mode. It did not advertise 48/50/
+  60 or 100/120/200/240 for that stream, so no slow/high-speed group appeared.
+  The header reported the real `2304×1296` size.
+- OnePlus Pad 3: the same row showed `24 25 30` selected/enabled and
+  `48 50 60 | 100 120 200 240` disabled with red outlines and text at 1080p.
+  The red chips do not respond to taps and carry the “not supported at this
+  resolution” tooltip.
+- A widget test with synthetic 60/120 modes confirms the dividers, enabled
+  60/120 chips and disabled red 240 chip.
+- No FATAL exception, Flutter error or ANR appeared on either device.
+
+This pass confirms the full rate ladder is always visible and unsupported rates
+are clearly marked. It does not prove 60/120 capture on the POCO; the POCO
+stream map currently reports only 24/25/30 for the 1080-family size the app
+selects.
+
+## Exposure smoothing — release build 12000, 2026-12-01
+
+POCO X6 Pro 5G (`duchamp`), signed release APK `1.2.0 (12000)`, Android 16.
+
+- Manual mode with ISO fixed and shutter moved one step (`1/100 → 1/126`):
+  a 5 s screen recording of the viewfinder was decoded to per-frame mean luma
+  in a central crop. It stayed at `107.17`, fell to `104.68` on the first frame,
+  then eased to `99.0` over roughly one second with no rebound or bright
+  pre-flash.
+- The same per-frame `onExposureFrame` path feeds AE, P and S; only the
+  preview/encoder get the smoothing gain. The analysis frame stays raw for
+  metering and focus.
+- `ExposureSmoothing` has five JVM tests covering identity, positive/negative
+  steps, the ±1 EV bound and reset.
+- No FATAL exception, Flutter error or ANR appeared in logcat.
+
+## Release smoke — POCO X6 Pro 5G, 1.2.0 (12000) release APK, 2026-12-01
+
+POCO X6 Pro 5G (`xiaomi/duchamp`, 2311DRK48I, Android 16, SDK 36). Signed
+**release** APK (`versionName 1.2.0`, `versionCode 12000`, not debuggable),
+installed after uninstalling the debug build.
+
+- Fresh launch showed camera and microphone prompts; after allowing both, the
+  first-run **Prepare this device** prompt ran a full probe. It completed and
+  the camera returned with the `16mm / 25mm / 24mm` lens strip.
+- Portrait Controls deck showed the new card order and labels; the preview
+  header showed `1296×2304 · 30 fps · 8-bit SDR`.
+- Vertical zoom-rail drag moved `×1 → ×10` and did not open the Controls deck.
+- Exposure M selected and the shutter moved past the `1/50` floor to `1/100`.
+- Recording: a 4 s take produced `2304×1296`, 8-bit SDR, 7.00 MB,
+  `SlateCam_20261201_162644.mp4`; the gallery listed it and playback opened it.
+- Lens switch `4 → 2 → 1 → 0` worked; the `4 → 2` hand-off applied a
+  `+0.78 EV` exposure match. No camera error.
+- No `FATAL EXCEPTION`, Flutter error or ANR appeared in logcat.
+
+Open finding: selecting the **1080** resolution family recorded
+`2304×1296`, not `1920×1080`. The catalog classifies by height, so
+`2304×1296` belongs to the 1080 family and the header reports the real size.
+Decide whether the picker should prefer the nominal `1920×1080` when both
+variants are offered, or keep the larger native stream.
+
+Not covered on this device: long-run/thermal, storage-full, USB audio,
+rotation and the 10-minute 4K take.
+
+## Release smoke — 1.2.0 (12000) release APK, 2026-12-01
+
+OnePlus Pad 3 (OPD2415, `oneplus/op6190l1`, Android 17). Signed **release** APK
+(`versionName 1.2.0`, `versionCode 12000`, release certificate, not debuggable),
+installed after uninstalling the debug build so this was a fresh install.
+
+- Fresh launch showed the camera permission prompt; after allowing it the
+  viewfinder opened and `SlateCamFocus` locked SAF-C at `5.04 D`.
+- The Controls deck showed the new order: Lenses & profiles, Video format,
+  Exposure, Focus & stabilization, Audio input, Look, White balance,
+  Monitoring, Image processing, Diagnostics.
+- A vertical drag on the zoom rail changed zoom from `×1` to `×10` and did not
+  open the deck; an image swipe opened it.
+- Exposure M selected; six shutter minus presses moved `1/50` to `1/200`.
+- Recording: a 4 s take produced `1920×1080`, 8-bit SDR, 5.80 MB,
+  `SlateCam_20261201_161459.mp4`; an earlier 27 s take produced 41.1 MB. Both
+  appear in the gallery and the first played back with its audio track.
+- Home then relaunch returned to the open viewfinder with no camera error.
+- No `FATAL EXCEPTION`, Flutter error or ANR appeared in logcat.
+
+Not covered in this pass: POCO X6 Pro and Xiaomi Pad 6 were not connected, so
+the full bench matrix, long-run/thermal, storage-full, USB audio and rotation
+checks remain for the next pass.
+
+## Deck gestures versus zoom rail — debug build 12000 (post-1.2.0), 2026-12-01
+
+OnePlus Pad 3 (OPD2415, `oneplus/op6190l1`, Android 17), debug APK from the
+working tree (`versionName 1.2.0`, `versionCode 12000`).
+
+- A vertical drag on the zoom rail from `×1` to `×10` changed the zoom and did
+  **not** open the Controls deck.
+- A vertical swipe on the image area away from the rail opened the Controls
+  deck.
+- A vertical drag on a card slider scrolled the card list and left the deck
+  open; a downward swipe on the header closed it.
+- Drag-to-close is limited to the sheet handle, header and exposed viewfinder
+  above the sheet.
+
+## Controls deck layout — debug build 12000 (post-1.2.0), 2026-12-01
+
+OnePlus Pad 3 (OPD2415, `oneplus/op6190l1`, Android 17), debug APK built from
+the working tree (`versionName 1.2.0`, `versionCode 12000`).
+
+- Card order on the device: Lenses & profiles, Video format, Exposure, Focus &
+  stabilization, Audio input, Look, White balance, Monitoring, Image processing,
+  Diagnostics (once, last).
+- The deck header shows the format line only; the duplicate mode stepper is
+  gone. The footer reads `SLATECAM · DB v1`.
+- The old Picture profile card is split into Look and White balance; color
+  calibration now reports under Diagnostics.
+- Labels rendered as intended: `Video format`, `Aspect ratio`, `Dynamic range`,
+  `Shutter speed`, `Shutter angle`, `AF sensitivity`, `AF speed`, `Gain`,
+  `Shading correction`, `False color`, `Histogram`, `Waveform`, `Image
+  processing`, `Diagnostics`.
+- Mono-value rows were hidden where the device offered only one choice; the
+  active format stays in the header. No exception or crash appeared in logcat.
+
+## Continuous SAF-C sweep — debug build 12000 (post-1.2.0), 2026-12-01
+
+OnePlus Pad 3 (OPD2415, `oneplus/op6190l1`, Android 17), debug APK built from
+the working tree (`versionName 1.2.0`, `versionCode 12000`). ADR 0044 removes
+the scenario chips and replaces the stepped search with a continuous sweep.
+
+- The Focus & stabilisation card showed only `CAF`, `AF`, `MF`, `SAF-C`, shift
+  sensitivity and transition speed; the four scenario chips were gone.
+- A preview tap in SAF-C logged `target=10.0 search=true` at `0.39 D`, then
+  `target=0.44 search=false` at `1.01 D`: the lens swept continuously to the
+  range side, found the peak and eased back. Polling `lens.focusDistance` at
+  80 ms showed changing values during the move, then a stable `0.4414 D` lock.
+- Sustained `SlateCamFocus` samples held `diopters=0.4414 target=0.4414
+  search=false` for 20 s with no re-search.
+- No app exception or crash appeared in logcat.
+
+## SAF-C default and focus search — debug build 12000 (post-1.2.0), 2026-12-01
+
+OnePlus Pad 3 (OPD2415, `oneplus/op6190l1`, Android 17), debug APK built from
+the working tree (`versionName 1.2.0`, `versionCode 12000`). ADR 0043 makes SAF-C
+the default on lenses with a focus range.
+
+- Fresh launch after the update opened in **SAF-C** with both shift sensitivity
+  and transition speed enabled. The focus chips, viewfinder pill and
+  `SAF-C TUNING` heading all show the new label.
+- SAF-C held a stable lock at `4.67 D` / `1.09 D` in two runs: `SlateCamFocus`
+  logged `search=false` and the same diopter for 20 s with no re-search.
+- CAF on the same still scene reported `PASSIVE_SCAN` then `PASSIVE_FOCUSED`
+  from `dumpsys media.camera`; the app's SAF-C engine is what keeps the lens
+  settled.
+- The focus card's SAF-C-only sliders are wired to `enabled: safActive`; changing
+  them outside SAF-C is disabled instead of silently doing nothing.
+
+## Manual shutter range and ghost floor — debug build 12000 (post-1.2.0), 2026-12-01
+
+OnePlus Pad 3 (OPD2415, `oneplus/op6190l1`, Android 17), debug APK built from
+the working tree (`versionName 1.2.0`, `versionCode 12000`), 50 Hz anti-banding
+on `auto`. ADR 0042 removed the whole-period grid so the shutter is continuous
+up to the ghost floor.
+
+- M mode: the shutter step pill reached `1/100` after three third-stop presses,
+  `1/200` after six, and `1/6400` after twenty-one. Holding `+` clamped at
+  `1/50 · 20.00 ms`; the floor hint read `Ghost floor 1/50 · 20.00 ms ·
+  anti-banding auto`.
+- Exposure-card slider: half travel showed `1/1589 · 0.63 ms`, the far left
+  showed `1/48001 · 0.02 ms`, and `SlateCamExposure` logged
+  `shutter requested=20833 applied=20833` at that stop. The range no longer
+  collapses to 1/50 and 1/100.
+- Angle presets: `180°` at 30 fps applied `1/60 · 16.67 ms`; `270°` and `360°`
+  stayed hidden because they exceed the 1/50 floor.
+- S mode kept `1/60` with `ISO auto · 1391` and an enabled shutter slider.
+  Returning to AE restored the HAL `auto` shutter readout.
+- No app exception or crash appeared in logcat during the run.
+
+## Single lens strip and Vlog integrated zoom — debug build 12000 (post-1.2.0), 2026-12-01
+
+POCO X6 Pro 5G (`xiaomi/duchamp`), debug APK from the working tree
+(`versionName 1.2.0`, `versionCode 12000`). Short landscape overlays the top and
+bottom bars, so the strip, card and rail were checked after their bar insets.
+
+- Single mode: the bottom-centre `LENS` strip showed `16mm`, `25mm`, `24mm`;
+  tapping `16mm` switched camera `4 → 2` and highlighted `16mm`.
+- Vlog mode with `16mm` and `25mm` back lenses selected: the rail showed
+  `×0.6 … ×10` (the front `24mm` was excluded). Tapping `×0.6` switched
+  `4 → 2` (16 mm), set `Current zoom ×0.6` and kept `×10` on the rail; tapping
+  `×10` switched `2 → 0` (25 mm) and set `Current zoom ×10`.
+- The strip, Vlog card and rail are inset above the bottom bar and below the
+  top bar in the short-landscape overlay layout; the lens circles and rail
+  stops are tappable.
+
 ## Vlog profiles card — debug build 11002 (unreleased), 2026-12-01
+
 
 OnePlus Pad 3 (OPD2415, `oneplus/op6190l1`, Android 17), debug APK from the
 working tree (`versionName 1.1.2`, `versionCode 11002`).

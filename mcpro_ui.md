@@ -339,7 +339,7 @@ appearance.
 | mcpro element | SlateCam owner / action |
 |---|---|
 | Exposure column | `CaptureScreen`: `setExposureMode`, `setIso`, `setShutterNs`, `setWhiteBalanceMode`, `setFocusMode` |
-| ISO/shutter pill + steppers | `iso`, `shutterNs`, `isoMin/Max`, `shutterMin/Max`, `shutterStepNs` |
+| ISO/shutter pill + steppers | `iso`, `shutterNs`, `isoMin/Max`, `shutterMin/Max` |
 | `Auto` | `setExposureMode('AE')` |
 | Zoom arc stops | `zoomRatio`, `zoomMin`, `zoomMax`, `setZoom` |
 | `A/T/M/Max` column | SlateCam equivalent: `AE`, `P`, `S`, `M` exposure modes |

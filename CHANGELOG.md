@@ -7,6 +7,103 @@ phase order/status belongs in [`docs/roadmap.md`](docs/roadmap.md).
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Build numbers
 are the APK `versionCode` used during device tests.
 
+## [Unreleased]
+
+### Added — Single-mode lens strip
+- In Single mode all eligible lenses appear in a strip at the bottom centre of
+  the viewfinder; tapping a focal circle switches the active camera. The strip
+  is hidden in Vlog and the circles are disabled while recording.
+
+### Changed — Vlog integrated zoom
+- In Vlog the zoom rail uses the selected **back** lenses as one absolute scale:
+  the minimum is the widest selected lens (e.g. `0.6×`) and the maximum comes
+  from the set's digital capacity. The front lens is not integrated.
+- Lens stops on the rail switch the physical back lens; digital values stay on
+  the highest lens at or below the value. The rail shows the full set range
+  while the active lens changes.
+- Short-landscape chrome insets the rail and Vlog card above/below the overlaid
+  top and bottom bars; the lens strip clears the bottom bar so it is tappable.
+
+### Fixed — manual shutter only reached 1/50 or 1/100
+- The flicker-period quantisation collapsed the manual/S shutter range to the
+  two whole-period values under the 1/50 ghost floor. The shutter is now
+  continuous from the sensor minimum up to the floor; the Exposure card slider
+  is logarithmic and the viewfinder steppers move in third stops.
+- Removed `FlickerGrid.snap` and the Pigeon `shutterStepNs` field. `FlickerGrid`
+  still supplies the mains period for the ghost floor and the auto default.
+
+### Changed — SAF renamed SAF-C
+- The software focus mode is labelled **SAF-C** (software continuous contrast
+  autofocus) in the focus chips, viewfinder pill and docs. The wire value stays
+  `software`, so the Pigeon contract and saved preferences do not change.
+
+### Changed — frame-rate lineup
+- Canonical integer rates are 24, 25, 30, 48, 50, 60, 120 and 240, with
+  100/200 accepted only where the device advertises them. Fractional NTSC
+  rates stay out until timestamp/audio sync is verified. 10-bit remains
+  24/25/30; high-speed stays 8-bit and resolution-gated. The rate row is grouped
+  standard / slow motion / high speed, and a resolution or depth change falls
+  back `30 → 25 → 24` rather than to a high-speed mode.
+
+### Fixed — exposure transitions looked stepwise
+- AE, P and S still move through discrete sensor/ISO/EV steps, but the
+  preview and encoder now apply a short temporal exposure smoother that cancels
+  each step and eases into the new level. The analysis pass stays raw, so
+  metering and focus are unaffected. Bounded to ±1 EV with a 250 ms constant.
+
+### Fixed — swipe-to-open deck stole zoom-rail drags
+- The image gesture surface no longer wraps the interactive overlays. The zoom
+  rail (and exposure column, lens strip and Vlog card) sits above it, so a
+  vertical zoom drag changes zoom instead of opening the Controls deck. Any
+  future overlay added above the image is isolated the same way.
+- Drag-to-close is limited to the sheet handle, header and exposed viewfinder.
+  Card bodies and sliders keep their vertical drags; the overscroll-to-close
+  shortcut was removed.
+
+### Changed — Controls deck reorganized for shooting order
+- Deck cards now follow the work: Lenses & profiles, Video format, Exposure,
+  Focus & stabilization, Audio input, Look, White balance, Monitoring, Image
+  processing, Diagnostics.
+- Split the old Picture profile card into **Look** and **White balance**; the
+  device colour calibration moved to Diagnostics.
+- Renamed controls to standard terms: Video format, Aspect ratio, Dynamic range,
+  Shutter speed, Shutter angle, AF sensitivity, AF speed, Gain, Shading
+  correction, False color, Histogram, Waveform, Image processing.
+- Removed the duplicate format stepper from the header, the Last clip card, the
+  duplicate CBR bitrate readout, the duplicate active-profile line and the
+  developer footer text. VBR keeps its resulting bitrate readout. Recording
+  errors now show as a dedicated card.
+- Rows with only one possible value (resolution, aspect ratio, frame rate, bit
+  depth, bitrate) are hidden.
+- The Diagnostics history switch is wrapped in its own Material surface, fixing
+  a Flutter `ListTile` ink assertion in debug builds.
+
+### Changed — focus scenarios removed, SAF-C racks smoothly
+- Removed the Interview/Vlogging/Wedding/Cinematic scenario chips, the
+  `FocusScenario` type, `setFocusScenario`, the `focusScenario`/
+  `focusScenarios` state and their prefs. Shift sensitivity and transition
+  speed are the complete SAF-C tuning surface.
+- SAF-C now sweeps the lens continuously instead of stepping, settling and
+  sampling: it points at the current range end, samples sharpness while moving,
+  and eases back to the best position. Subject-to-subject focus pulls no longer
+  look like a staircase.
+- The ramp uses an exponential ease-out under the transition-speed velocity cap
+  instead of equal linear steps.
+
+### Fixed — CAF hunted and SAF-C controls looked live in every mode
+- Lenses with a focus range now open in SAF-C, so shift sensitivity and transition
+  speed actually control autofocus; CAF/AF stay one tap away. This reverses the
+  ADR 0031 CAF default because Camera2 exposes no CAF hysteresis to tune. A
+  stored CAF value from the old default is ignored once; explicit choices stay.
+- Shift sensitivity and transition speed are disabled outside SAF-C instead of
+  looking active while doing nothing.
+- The repeating request no longer writes `CONTROL_AF_TRIGGER_IDLE`, so applying
+  the request again cannot be mistaken for a new AF cancel/scan.
+- The SAF-C search treats a sub-1% score change as flat instead of reversing,
+  locks after two flat samples, and re-baselines the lock score after the lens
+  settles. A single noisy frame can no longer rack the lens back and forth.
+- Tap-to-focus keeps its AF region until the next tap.
+
 ## [1.2.0] - 2026-12-01
 
 ### Added

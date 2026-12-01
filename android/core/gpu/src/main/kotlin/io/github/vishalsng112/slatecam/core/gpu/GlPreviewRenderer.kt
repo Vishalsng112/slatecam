@@ -17,11 +17,13 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.Choreographer
 import android.view.Surface
+import io.github.vishalsng112.slatecam.core.common.ExposureSmoothing
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlin.math.log2
 
 /**
  * Phase 2 preview pipeline: camera OES texture -> simple shader -> the surface
@@ -74,6 +76,7 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
     private var uFalseColor = 0
     private var uInputMatrix = 0
     private var uInputExposure = 0
+    private var uExposureSmoother = 0
     private var uInputSaturation = 0
     private var uInputWb = 0
     private var uInputShadowLift = 0
@@ -204,6 +207,11 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
     @Volatile private var encoderRotation = 0
     @Volatile private var inputMatrix = floatArrayOf(1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f)
     @Volatile private var inputExposure = 1f
+    @Volatile private var exposureTargetEv = 0f
+    @Volatile private var exposureSamplePending = false
+    private val exposureSmoothing = ExposureSmoothing()
+    private var lastExposureSmoothingNs = 0L
+    @Volatile private var exposureSmoother = 1f
     @Volatile private var inputSaturation = 1f
     @Volatile private var inputWbR = 1f
     @Volatile private var inputWbB = 1f
@@ -220,6 +228,17 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
         // Higher sensitivity lowers the edge threshold.
         peakingThreshold = 0.30f - 0.28f * sensitivity.coerceIn(0f, 1f)
         peakingStrength = strength.coerceIn(0.1f, 1f)
+    }
+
+    /**
+     * Feeds the exposure actually used by the camera for the next frame.
+     * The preview and encoder get a short smoothing gain; analysis keeps the
+     * raw frame so metering and focus still see the true scene.
+     */
+    fun setExposureFrame(iso: Int, shutterNs: Long) {
+        if (iso <= 0 || shutterNs <= 0L) return
+        exposureTargetEv = log2(iso.toDouble() * shutterNs.toDouble()).toFloat()
+        exposureSamplePending = true
     }
 
     /**
@@ -484,6 +503,10 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
             try {
                 // A retry after a failed open must start from a clean slate.
                 if (started) teardown()
+                exposureSmoothing.reset()
+                lastExposureSmoothingNs = 0L
+                exposureSmoother = 1f
+                exposureSamplePending = false
                 this.captureWidth = captureWidth
                 this.captureHeight = captureHeight
                 this.previewWidth = previewWidth
@@ -810,6 +833,7 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
         uFalseColor = GLES20.glGetUniformLocation(program, "uFalseColor")
         uInputMatrix = GLES20.glGetUniformLocation(program, "uInputMatrix")
         uInputExposure = GLES20.glGetUniformLocation(program, "uInputExposure")
+        uExposureSmoother = GLES20.glGetUniformLocation(program, "uExposureSmoother")
         uInputSaturation = GLES20.glGetUniformLocation(program, "uInputSaturation")
         uInputWb = GLES20.glGetUniformLocation(program, "uInputWb")
         uInputShadowLift = GLES20.glGetUniformLocation(program, "uInputShadowLift")
@@ -977,6 +1001,21 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
         }
 
         val frameTimestampNs = timestampNs
+        val nowNs = SystemClock.elapsedRealtimeNanos()
+        if (exposureSamplePending) {
+            exposureSmoothing.setTargetEv(exposureTargetEv)
+            exposureSamplePending = false
+        }
+        val smoothingSeconds = if (lastExposureSmoothingNs == 0L) {
+            0f
+        } else {
+            ((nowNs - lastExposureSmoothingNs) / 1_000_000_000f)
+                .coerceIn(0f, 0.5f)
+        }
+        lastExposureSmoothingNs = nowNs
+        exposureSmoothing.advance(smoothingSeconds)
+        exposureSmoother = exposureSmoothing.gain()
+
         renderTo(
             outputEglSurface,
             frameTimestampNs,
@@ -1006,6 +1045,7 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
         isPreview: Boolean,
         overlay: Boolean,
         rotationDegrees: Int = glRotation,
+        applyExposureSmoothing: Boolean = true,
     ) {
         GLES20.glUseProgram(program)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
@@ -1043,6 +1083,10 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
         GLES20.glUniform1i(uFalseColor, if (overlay && falseColor) 1 else 0)
         GLES20.glUniformMatrix3fv(uInputMatrix, 1, false, inputMatrix, 0)
         GLES20.glUniform1f(uInputExposure, inputExposure)
+        GLES20.glUniform1f(
+            uExposureSmoother,
+            if (applyExposureSmoothing) exposureSmoother else 1f,
+        )
         GLES20.glUniform1f(uInputSaturation, inputSaturation)
         GLES20.glUniform2f(uInputWb, inputWbR * manualWbR, inputWbB * manualWbB)
         GLES20.glUniform1f(uInputShadowLift, inputShadowLift)
@@ -1073,7 +1117,11 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
         GLES20.glViewport(0, 0, ANALYSIS_WIDTH, ANALYSIS_HEIGHT)
         GLES20.glClearColor(0f, 0f, 0f, 1f)
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
-        drawQuad(isPreview = false, overlay = false)
+        drawQuad(
+            isPreview = false,
+            overlay = false,
+            applyExposureSmoothing = false,
+        )
 
         val byteCount = ANALYSIS_WIDTH * ANALYSIS_HEIGHT * 4
         val buffer = ByteBuffer.allocateDirect(byteCount).order(ByteOrder.nativeOrder())
@@ -1623,6 +1671,7 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
             uniform int uFalseColor;
             uniform mat3 uInputMatrix;
             uniform float uInputExposure;
+            uniform float uExposureSmoother;
             uniform float uInputSaturation;
             uniform vec2 uInputWb;
             uniform float uInputShadowLift;
@@ -1809,7 +1858,7 @@ class GlPreviewRenderer(private val onFrameRendered: () -> Unit) : AutoCloseable
                 c.r *= uInputWb.x;
                 c.b *= uInputWb.y;
                 c = uInputMatrix * c;
-                c *= uInputExposure;
+                c *= uInputExposure * uExposureSmoother;
                 c += vec3(uInputShadowLift);
                 float inputLuma = luma2020(c);
                 c = mix(vec3(inputLuma), c, uInputSaturation);

@@ -7,7 +7,11 @@ measured output. A tick without evidence is not a pass.
 ## 1. Build gates
 
 - [ ] `flutter analyze`
+- [ ] `flutter test`
 - [ ] `flutter build apk --debug`
+- [ ] `flutter build apk --release`
+- [ ] `flutter build appbundle --release`
+- [ ] Release APK installed and smoke-tested (not just debug)
 - [ ] `checkModuleGraph`
 - [ ] `:core:common:testDebugUnitTest`
 - [ ] `:core:probe:testDebugUnitTest`
@@ -82,7 +86,7 @@ Check per take:
 - [ ] tap-to-focus moves the region once and does not hunt
 - [ ] AF one-shot triggers once
 - [ ] MF slider reaches near and far limits
-- [ ] SAF scenario runs, settles and does not oscillate
+- [ ] SAF-C sweep runs smoothly, settles and does not oscillate
 
 ## 6. Audio
 

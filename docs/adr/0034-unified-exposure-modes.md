@@ -39,9 +39,9 @@ The request is one exposure interface with four settings:
 
 - Default launch is AE. The shutter slider is disabled in AE/P and the card
   prints the 1/48 s cap.
-- S and M snap the shutter to the flicker grid inside the cap; with 50 Hz
-  anti-banding the slowest reachable grid value is 1/50 s, which is faster
-  than the 1/48 s limit.
+- S and M clamp the shutter to the ghost floor inside the cap. The flicker
+  grid was removed in ADR 0042: the floor is the only slow limit and the full
+  sensor range is available.
 - Low light in AE/P may transition to software exposure without changing the
   selected mode; ISO then carries the exposure.
 - The EV bias remains a P-only control; AE is deliberately untouched.

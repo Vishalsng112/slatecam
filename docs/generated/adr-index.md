@@ -16,14 +16,14 @@ Status answers "is this still the goal?" without reading the body.
 | [0009](../adr/0009-lens-shading.md) | Lens-shading (vignette) correction | `Accepted` | 2026-11-24 |
 | [0010](../adr/0010-stabilisation-focus.md) | Stabilisation and focus modes | `Accepted` | 2026-11-24 |
 | [0011](../adr/0011-metering.md) | Exposure metering patterns and response speed | `Superseded in part` | 2026-11-24 |
-| [0012](../adr/0012-software-focus.md) | Software focus engine and shooting scenarios | `Accepted` | 2026-11-24 |
+| [0012](../adr/0012-software-focus.md) | Software focus engine and shooting scenarios | `Superseded in part` | 2026-11-24 |
 | [0013](../adr/0013-viewfinder-gestures.md) | Viewfinder gestures and tap-to-focus | `Accepted` | 2026-11-24 |
 | [0014](../adr/0014-color-science.md) | Live colour-science trim | `Superseded` | 2026-11-24 |
 | [0015](../adr/0015-preview-resolution.md) | Independent viewfinder resolution | `Accepted` | 2026-11-24 |
 | [0016](../adr/0016-colour-architecture.md) | Staged colour architecture: math, per-lens data, probe | `Accepted` | 2026-11-24 |
 | [0017](../adr/0017-fp16-intermediate.md) | FP16 encoder intermediate with dithered output | `Accepted` | 2026-11-24 |
 | [0018](../adr/0018-scene-linear-shader.md) | Scene-linear colour shader and output routing | `Accepted` | 2026-11-24 |
-| [0019](../adr/0019-flicker-safe-exposure.md) | Flicker-safe manual exposure grid | `Accepted` | 2026-11-24 |
+| [0019](../adr/0019-flicker-safe-exposure.md) | Flicker-safe manual exposure grid | `Superseded in part` | 2026-11-24 |
 | [0020](../adr/0020-picture-profiles.md) | Picture profiles and the creative look pipeline | `Accepted` | 2026-11-24 |
 | [0021](../adr/0021-manual-white-balance.md) | Manual white balance | `Accepted` | 2026-11-24 |
 | [0022](../adr/0022-viewfinder-presentation.md) | Viewfinder presentation and resolution control | `Accepted` | 2026-11-24 |
@@ -34,7 +34,7 @@ Status answers "is this still the goal?" without reading the body.
 | [0028](../adr/0028-audio-input-monitoring.md) | Audio input, monitoring and metering | `Accepted` | 2026-11-25 |
 | [0029](../adr/0029-logical-zoom-handoff.md) | Logical-camera zoom handoff | `Accepted` | 2026-11-25 |
 | [0030](../adr/0030-dual-session-switch.md) | Dual-session lens switching | `Accepted` | 2026-11-26 |
-| [0031](../adr/0031-unified-focus-interface.md) | One focus interface and a CAF default | `Accepted` | 2026-11-26 |
+| [0031](../adr/0031-unified-focus-interface.md) | One focus interface and a CAF default | `Superseded in part` | 2026-11-26 |
 | [0032](../adr/0032-orientation-and-portrait-recording.md) | Portrait UI and orientation-tagged recording | `Accepted` | 2026-11-26 |
 | [0033](../adr/0033-recording-mode-model.md) | One recording-mode model | `Accepted` | 2026-11-26 |
 | [0034](../adr/0034-unified-exposure-modes.md) | Unified exposure modes and a 48 fps shutter cap | `Accepted` | 2026-11-26 |
@@ -45,3 +45,8 @@ Status answers "is this still the goal?" without reading the body.
 | [0039](../adr/0039-camera-ui-redesign.md) | Camera UI redesign for 1.0 | `Accepted` | 2026-11-30 |
 | [0040](../adr/0040-unified-lens-pipeline.md) | Unified lens pipeline and take-scoped orientation | `Accepted` | 2026-11-30 |
 | [0041](../adr/0041-mcpro-studio-layout.md) | mcpro24fps-inspired studio layout | `Accepted` | 2026-11-30 |
+| [0042](../adr/0042-continuous-manual-shutter.md) | Continuous manual shutter under a flicker-derived ghost floor | `Accepted` | 2026-12-01 |
+| [0043](../adr/0043-saf-default.md) | SAF default and a noise-tolerant focus search | `Accepted` | 2026-12-01 |
+| [0044](../adr/0044-smooth-saf-sweep.md) | Remove focus scenarios and sweep SAF continuously | `Accepted` | 2026-12-01 |
+| [0045](../adr/0045-temporal-exposure-smoothing.md) | Temporal exposure smoothing | `Accepted` | 2026-12-01 |
+| [0046](../adr/0046-frame-rate-lineup.md) | Frame-rate lineup and gating | `Accepted` | 2026-12-01 |

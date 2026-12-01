@@ -22,6 +22,7 @@ recorded in [`adr/`](adr/) and summarised in [`codebase-map.md`](codebase-map.md
 | Frame-rate-aware 10-bit verification | planned | Current probe evidence is per size, so 24/25/30 share one verdict. Verify per (size, fps) before offering 10-bit at 60 |
 | Recommended ten-bit profile | planned | The controller requests HLG10 directly; read `REQUEST_RECOMMENDED_TEN_BIT_DYNAMIC_RANGE_PROFILE` and support HDR10 or an honest downgrade |
 | Encoder bitrate clamp | planned | CBR presets are not clamped to `VideoCapabilities.bitrateRange`; a capped encoder silently deviates from the selected target |
+| Resolution family exact-size preference | decision needed | On the POCO X6 Pro, the 1080 family offered and recorded 2304×1296 instead of 1920×1080. Prefer the nominal size or keep the larger native stream? |
 
 ## Phase 4 — remaining
 

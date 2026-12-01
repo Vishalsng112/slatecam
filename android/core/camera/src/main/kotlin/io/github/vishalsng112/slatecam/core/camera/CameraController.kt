@@ -42,11 +42,6 @@ data class CameraUiState(
     val shutterNs: Long,
     val shutterMinNs: Long,
     val shutterMaxNs: Long,
-    /**
-     * Flicker-safe exposure step in nanoseconds for the active anti-banding
-     * mode, or `null` when it is off and the shutter may move continuously.
-     */
-    val shutterStepNs: Long? = null,
     val focusDiopters: Float,
     val focusMin: Float,
     val focusMax: Float,
@@ -64,8 +59,6 @@ data class CameraUiState(
     val autoFocusSupported: Boolean = true,
     val focusMode: String = FocusMode.CONTINUOUS,
     val focusModes: List<String> = emptyList(),
-    val focusScenario: String = FocusScenario.WEDDING.wireValue,
-    val focusScenarios: List<String> = FocusScenario.wireValues,
     /** 0 = sticky, 1 = quick to refocus when the scene changes. */
     val focusShiftSensitivity: Float = 0.5f,
     /** 0 = slow cinematic rack, 1 = quick rack. */
@@ -143,6 +136,9 @@ class CameraController(private val context: Context) {
     }
 
     var listener: Listener? = null
+
+    /** Per-frame ISO/exposure for the renderer's temporal smoothing. */
+    var onExposureFrame: ((iso: Int, shutterNs: Long) -> Unit)? = null
 
     private val thread = HandlerThread("slatecam-camera").apply { start() }
     private val handler = Handler(thread.looper)
@@ -399,15 +395,8 @@ class CameraController(private val context: Context) {
         }
     }
 
-    /**
-     * Exposure grid for the active anti-banding mode. Manual exposure ignores
-     * Camera2's anti-banding control, so the app must keep whole flicker
-     * periods itself.
-     */
-    private fun shutterStepNs(): Long? = FlickerGrid.stepNs(antibanding)
-
-    private fun snapShutter(ns: Long): Long =
-        FlickerGrid.snap(ns, shutterStepNs(), shutterMinNs, shutterMaxNs)
+    /** Manual shutter is continuous; only the ghost floor and sensor limit it. */
+    private fun clampShutter(ns: Long): Long = ns.coerceIn(shutterMinNs, shutterMaxNs)
 
     /** Recompute the flicker/frame-rate shutter ceiling. */
     private fun refreshShutterCeiling() {
@@ -416,20 +405,15 @@ class CameraController(private val context: Context) {
             antibanding,
             targetFps,
         )
-        shutterNs = if (autoExposure) {
-            shutterNs.coerceIn(shutterMinNs, shutterMaxNs)
-        } else {
-            snapShutter(shutterNs).coerceAtMost(shutterMaxNs)
-        }
+        shutterNs = clampShutter(shutterNs)
     }
 
     fun setShutterNs(value: Long) {
         handler.post {
-            shutterNs = snapShutter(value)
+            shutterNs = clampShutter(value)
             android.util.Log.i(
                 "SlateCamExposure",
-                "shutter requested=$value applied=$shutterNs " +
-                    "antibanding=$antibanding stepNs=${shutterStepNs()}",
+                "shutter requested=$value applied=$shutterNs antibanding=$antibanding",
             )
             // S keeps the shutter fixed and lets the ISO loop do the work;
             // changing the shutter elsewhere is a manual exposure change.
@@ -446,7 +430,7 @@ class CameraController(private val context: Context) {
 
     fun setShutterAngle(degrees: Float) {
         handler.post {
-            shutterNs = snapShutter(ShutterAngle.exposureNs(degrees, frameRate))
+            shutterNs = clampShutter(ShutterAngle.exposureNs(degrees, frameRate))
             if (exposureMode != ExposureMode.SHUTTER_PRIORITY) {
                 exposureMode = ExposureMode.MANUAL
             }
@@ -547,9 +531,9 @@ class CameraController(private val context: Context) {
             aeHold.reset()
             aeLockApplied = false
             lastMeteringNs = 0L
-            // The HAL's last automatic exposure was not grid-aligned; snap it
-            // before S or M starts holding it.
-            if (!autoExposure) shutterNs = snapShutter(shutterNs)
+            // The HAL's last automatic exposure may be slower than the ghost
+            // floor; clamp it before S or M starts holding it.
+            if (!autoExposure) shutterNs = clampShutter(shutterNs)
             if (selected == ExposureMode.AE || selected == ExposureMode.PROGRAM) {
                 aeCompensationSteps = 0
                 aeCompensationAccumulator = 0f
@@ -985,20 +969,10 @@ class CameraController(private val context: Context) {
         focus.restorePreferredMode(mode)
     }
 
-    fun setFocusScenario(scenario: String) {
-        handler.post {
-            if (!focus.selectScenario(scenario, SystemClock.elapsedRealtime())) {
-                emit()
-                return@post
-            }
-            applyAndEmit()
-        }
-    }
-
     /** Restores persisted SAF values without switching the active mode. */
-    fun restoreFocusSettings(scenario: String, sensitivity: Float, speed: Float) {
+    fun restoreFocusSettings(sensitivity: Float, speed: Float) {
         handler.post {
-            focus.restoreScenario(scenario, sensitivity, speed)
+            focus.restoreFocusSettings(sensitivity, speed)
             emit()
         }
     }
@@ -1109,12 +1083,12 @@ class CameraController(private val context: Context) {
         handler.post {
             if (mode !in antibandingModes) return@post
             antibanding = mode
-            // Moving to another mains frequency must not leave a now-unsafe
-            // shutter in place. In AE/P the HAL owns exposure readback.
+            // A new floor must not leave a now-too-slow shutter in place. In
+            // AE/P the HAL owns exposure readback.
             refreshShutterCeiling()
             android.util.Log.i(
                 "SlateCamExposure",
-                "antibanding=$mode stepNs=${shutterStepNs()} shutterNs=$shutterNs",
+                "antibanding=$mode shutterNs=$shutterNs",
             )
             applyAndEmit()
         }
@@ -1348,9 +1322,8 @@ class CameraController(private val context: Context) {
             }
         }
 
-        // Anti-banding is known only after the mode list above, so the
-        // flicker-safe floor and snap happen here rather than with the range
-        // clamping.
+        // Anti-banding is known only after the mode list above, so the ghost
+        // floor clamp happens here rather than with the range clamping.
         refreshShutterCeiling()
 
         updateDisplayRotation(characteristics)
@@ -1803,7 +1776,6 @@ class CameraController(private val context: Context) {
             shutterNs = shutterNs,
             shutterMinNs = shutterMinNs,
             shutterMaxNs = shutterMaxNs,
-            shutterStepNs = shutterStepNs(),
             focusDiopters = focus.diopters,
             focusMin = 0f,
             focusMax = focus.maxDiopters,
@@ -1820,8 +1792,6 @@ class CameraController(private val context: Context) {
             autoFocusSupported = focus.autoFocusSupported,
             focusMode = focus.mode,
             focusModes = focus.availableModes,
-            focusScenario = focus.scenario.wireValue,
-            focusScenarios = FocusScenario.wireValues,
             focusShiftSensitivity = focus.shiftSensitivity,
             focusTransitionSpeed = focus.transitionSpeed,
             previewWidth = previewSize.width,
@@ -1897,6 +1867,12 @@ class CameraController(private val context: Context) {
             request: CaptureRequest,
             result: TotalCaptureResult,
         ) {
+            result.get(CaptureResult.SENSOR_SENSITIVITY)?.let { frameIso ->
+                result.get(CaptureResult.SENSOR_EXPOSURE_TIME)?.let { frameShutter ->
+                    onExposureFrame?.invoke(frameIso, frameShutter)
+                }
+            }
+
             result.get(CaptureResult.LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID)?.let {
                 if (it != activePhysicalCameraId) {
                     activePhysicalCameraId = it
@@ -1932,7 +1908,7 @@ class CameraController(private val context: Context) {
                 result.get(CaptureResult.SENSOR_EXPOSURE_TIME)?.let {
                     if (it > shutterMaxNs + 1_000_000L) {
                         autoExposure = false
-                        shutterNs = snapShutter(shutterMaxNs)
+                        shutterNs = clampShutter(shutterMaxNs)
                         applyAndEmit()
                     } else {
                         val next = it.coerceIn(shutterMinNs, shutterMaxNs)

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../pigeon/slatecam.g.dart';
@@ -188,7 +190,9 @@ class DeckCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: UiTokens.surface.withValues(alpha: 0.55),
           borderRadius: BorderRadius.circular(UiTokens.radius),
-          border: Border.all(color: UiTokens.panelActive.withValues(alpha: 0.7)),
+          border: Border.all(
+            color: UiTokens.panelActive.withValues(alpha: 0.7),
+          ),
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(UiTokens.radius),
@@ -279,7 +283,9 @@ class ShootLensCircle extends StatelessWidget {
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: selected ? UiTokens.selectedFill : UiTokens.chromeDark,
+                    color: selected
+                        ? UiTokens.selectedFill
+                        : UiTokens.chromeDark,
                     border: Border.all(
                       color: selected
                           ? UiTokens.selectedFill
@@ -408,6 +414,7 @@ class LabeledSlider extends StatelessWidget {
     this.onChangeEnd,
     this.onReset,
     this.enabled = true,
+    this.logarithmic = false,
   });
 
   final String label;
@@ -423,9 +430,19 @@ class LabeledSlider extends StatelessWidget {
   final VoidCallback? onReset;
   final bool enabled;
 
+  /// Maps the track logarithmically so positive ranges with a wide span (for
+  /// example 1/8000 s to 1/50 s) give each stop equal travel.
+  final bool logarithmic;
+
   @override
   Widget build(BuildContext context) {
     final clamped = value.clamp(min, max).toDouble();
+    final logSpan = logarithmic && min > 0 && max > min;
+    final sliderValue = logSpan
+        ? (math.log(clamped / min) / math.log(max / min)).clamp(0.0, 1.0)
+        : (max == min ? min : clamped);
+    double toValue(double slider) =>
+        logSpan ? min * math.pow(max / min, slider).toDouble() : slider;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -455,12 +472,16 @@ class LabeledSlider extends StatelessWidget {
           ],
         ),
         Slider(
-          min: min,
-          max: max == min ? min + 1 : max,
-          value: max == min ? min : clamped,
+          min: logSpan ? 0 : min,
+          max: logSpan ? 1 : (max == min ? min + 1 : max),
+          value: sliderValue,
           divisions: divisions,
-          onChanged: enabled ? onChanged : null,
-          onChangeEnd: enabled ? onChangeEnd : null,
+          onChanged: enabled
+              ? (slider) => onChanged?.call(toValue(slider))
+              : null,
+          onChangeEnd: enabled
+              ? (slider) => onChangeEnd?.call(toValue(slider))
+              : null,
         ),
       ],
     );
@@ -588,6 +609,7 @@ Widget modeChip({
   required String tooltip,
   required bool selected,
   required VoidCallback onTap,
+  bool unsupported = false,
 }) {
   return Tooltip(
     message: tooltip,
@@ -597,11 +619,21 @@ Widget modeChip({
       labelPadding: EdgeInsets.zero,
       label: Text(
         label,
-        style: const TextStyle(fontSize: 10, shadows: UiTokens.textShadow),
+        style: TextStyle(
+          fontSize: 10,
+          shadows: UiTokens.textShadow,
+          color: unsupported ? UiTokens.danger : null,
+        ),
       ),
-      selected: selected,
-      onSelected: (_) => onTap(),
+      selected: selected && !unsupported,
+      onSelected: unsupported ? null : (_) => onTap(),
       selectedColor: UiTokens.accent.withValues(alpha: 0.25),
+      backgroundColor: unsupported
+          ? UiTokens.danger.withValues(alpha: 0.08)
+          : null,
+      side: unsupported
+          ? BorderSide(color: UiTokens.danger.withValues(alpha: 0.75))
+          : null,
     ),
   );
 }
