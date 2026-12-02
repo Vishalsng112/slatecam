@@ -2519,6 +2519,39 @@ class _ControlDeckState extends State<ControlDeck> {
             )
           else
             _focusModeGroup(modes),
+          if (state.focusMode == 'continuous' &&
+              state.focusAreaModes.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text('FOCUS AREA', style: Theme.of(context).textTheme.labelSmall),
+            const SizedBox(height: 4),
+            Wrap(
+              spacing: 4,
+              runSpacing: 4,
+              children: [
+                for (final area in const ['wide', 'center', 'zone', 'spot'])
+                  modeChip(
+                    label: _focusAreaLabel(area),
+                    tooltip: state.focusAreaModes.contains(area)
+                        ? _focusAreaTooltip(area)
+                        : state.focusAreaReason,
+                    selected: state.focusAreaMode == area,
+                    unsupported: !state.focusAreaModes.contains(area),
+                    onTap: state.focusAreaModes.contains(area)
+                        ? () => widget.host.setFocusAreaMode(area)
+                        : () {},
+                  ),
+              ],
+            ),
+            if (!state.focusAreaAvailable && state.focusAreaReason.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  state.focusAreaReason,
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: UiTokens.muted),
+                ),
+              ),
+          ],
           if (modes.isNotEmpty)
             _modeRow('AF lock', [
               modeChip(
@@ -2722,6 +2755,22 @@ class _ControlDeckState extends State<ControlDeck> {
     'single' => 'One-shot autofocus; taps re-trigger it',
     'continuous' => 'Continuous autofocus for video',
     _ => humanizeWireValue(mode),
+  };
+
+  String _focusAreaLabel(String area) => switch (area) {
+    'wide' => 'Wide',
+    'center' => 'Center',
+    'zone' => 'Zone',
+    'spot' => 'Spot',
+    _ => area,
+  };
+
+  String _focusAreaTooltip(String area) => switch (area) {
+    'wide' => 'Continuous focus over the full frame',
+    'center' => 'Fixed centre focus area',
+    'zone' => 'Drag the medium focus area on the viewfinder',
+    'spot' => 'Drag the small focus area on the viewfinder',
+    _ => area,
   };
 
   String _stabilizationLabel(String mode) => switch (mode) {

@@ -57,6 +57,11 @@ data class CameraUiState(
     val focusModes: List<String> = emptyList(),
     val focusLocked: Boolean = false,
     val focusLockAvailable: Boolean = false,
+    val focusAreaMode: String = FocusAreaMode.WIDE.wire,
+    val focusAreaModes: List<String> = FocusAreaMode.wireValues,
+    val focusAreaAvailable: Boolean = false,
+    val focusAreaReason: String = "",
+    val afState: String = "inactive",
     val aeLocked: Boolean = false,
     val aeLockAvailable: Boolean = false,
     val previewWidth: Int,
@@ -691,7 +696,15 @@ class CameraController(private val context: Context) {
                 FocusController.PointFocus.IGNORE -> return@post
                 FocusController.PointFocus.HARDWARE -> {
                     if (maxAfRegions <= 0) return@post
-                    afRegion = activeRegionFor(bufferX, bufferY) ?: return@post
+                    if (focus.isContinuous) {
+                        if (!focus.setAreaPoint(bufferX, bufferY, maxAfRegions)) {
+                            return@post
+                        }
+                    } else {
+                        afRegion = activeRegionFor(bufferX, bufferY, LEGACY_AF_REGION_FRACTION)
+                            ?: return@post
+                    }
+                    refreshAfRegion()
                     applyAndEmit()
                     if (focus.consumeTrigger()) triggerAf()
                 }
@@ -700,7 +713,11 @@ class CameraController(private val context: Context) {
     }
 
 
-    private fun activeRegionFor(bufferX: Float, bufferY: Float): Rect? {
+    private fun activeRegionFor(
+        bufferX: Float,
+        bufferY: Float,
+        fraction: Float = LEGACY_AF_REGION_FRACTION,
+    ): Rect? {
         val array = activeArray ?: return null
         if (previewSize.width <= 0 || previewSize.height <= 0) return null
         val streamAspect = previewSize.width.toFloat() / previewSize.height
@@ -733,15 +750,39 @@ class CameraController(private val context: Context) {
         )
         val x = (crop.left + bufferX.coerceIn(0f, 1f) * crop.width()).roundToInt()
         val y = (crop.top + (1f - bufferY.coerceIn(0f, 1f)) * crop.height()).roundToInt()
-        val half = (kotlin.math.min(crop.width(), crop.height()) * AF_REGION_FRACTION / 2f)
+        val half = (kotlin.math.min(crop.width(), crop.height()) *
+            fraction.coerceIn(MIN_AF_REGION_FRACTION, 1f) / 2f)
             .roundToInt()
             .coerceAtLeast(4)
+        val centerX = x.coerceIn(crop.left + half, (crop.right - half).coerceAtLeast(crop.left + half))
+        val centerY = y.coerceIn(crop.top + half, (crop.bottom - half).coerceAtLeast(crop.top + half))
         return Rect(
-            (x - half).coerceIn(array.left, array.right),
-            (y - half).coerceIn(array.top, array.bottom),
-            (x + half).coerceIn(array.left, array.right),
-            (y + half).coerceIn(array.top, array.bottom),
+            centerX - half,
+            centerY - half,
+            centerX + half,
+            centerY + half,
         )
+    }
+
+    fun setFocusAreaMode(value: String) {
+        handler.post {
+            if (!focus.setAreaMode(value, maxAfRegions)) return@post
+            refreshAfRegion()
+            applyAndEmit()
+        }
+    }
+
+    private fun refreshAfRegion() {
+        if (!focus.isContinuous) return
+        if (maxAfRegions <= 0) {
+            afRegion = null
+            return
+        }
+        afRegion = when (focus.areaMode) {
+            FocusAreaMode.WIDE -> activeRegionFor(0.5f, 0.5f, 0.8f)
+            FocusAreaMode.CENTER -> activeRegionFor(0.5f, 0.5f, focus.areaMode.fraction)
+            else -> activeRegionFor(focus.areaX, focus.areaY, focus.areaMode.fraction)
+        }
     }
 
     private fun triggerAf() {
@@ -1131,6 +1172,7 @@ class CameraController(private val context: Context) {
         lensFacing = characteristics.get(CameraCharacteristics.LENS_FACING)
             ?: CameraCharacteristics.LENS_FACING_BACK
         maxAfRegions = characteristics.get(CameraCharacteristics.CONTROL_MAX_REGIONS_AF) ?: 0
+        focus.ensureAreaMode(maxAfRegions)
         afRegion = null
         zoomRamp.setBounds(zoomMin, zoomMax)
 
@@ -1239,11 +1281,17 @@ class CameraController(private val context: Context) {
 
     private fun updateDisplayRotation(characteristics: CameraCharacteristics) {
         rotationDegrees = displayRotationDegrees(characteristics)
-        glRotationDegrees = glRotationFor(characteristics)
+        val displayRotation = currentDisplayRotation()
+        val panelLandscape = panelLandscape()
+        val sensor =
+            characteristics.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0
+        glRotationDegrees = DisplayRotation.glRotation(
+            sensorOrientation = sensor,
+            displayRotation = displayRotation,
+            panelLandscape = panelLandscape,
+        )
         val displayTurns = (recordingHintFor(characteristics) / 90) % 4
-        val displayPortrait = currentDisplayRotation() == Surface.ROTATION_0 ||
-            currentDisplayRotation() == Surface.ROTATION_180
-        if (displayPortrait) {
+        if (DisplayRotation.isPortrait(displayRotation, panelLandscape)) {
             recordingOrientationHint = displayTurns * 90
             previewQuarterTurns = displayTurns
         } else {
@@ -1252,7 +1300,6 @@ class CameraController(private val context: Context) {
         }
         encoderRotationDegrees = glRotationDegrees
         if (takeOrientation != null) {
-            val sensor = characteristics.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0
             val locked = takeOrientation!!.forSensor(sensor)
             rotationDegrees = locked.rotationDegrees
             glRotationDegrees = locked.glRotationDegrees
@@ -1286,16 +1333,18 @@ class CameraController(private val context: Context) {
     }
 
 
-    private fun glRotationFor(characteristics: CameraCharacteristics): Int {
-        val sensor = characteristics.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0
-        return sensor % 360
-    }
-
     private fun currentDisplayRotation(): Int = runCatching {
         val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager
         @Suppress("DEPRECATION")
         windowManager.defaultDisplay.rotation
     }.getOrDefault(Surface.ROTATION_0)
+
+    private fun panelLandscape(): Boolean = runCatching {
+        val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager
+        @Suppress("DEPRECATION")
+        val mode = windowManager.defaultDisplay.mode
+        mode.physicalWidth > mode.physicalHeight
+    }.getOrDefault(false)
 
     private fun displayRotationDegrees(characteristics: CameraCharacteristics): Int {
         val sensor = characteristics.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0
@@ -1521,6 +1570,7 @@ class CameraController(private val context: Context) {
         val captureSession = session
         if (request != null && captureSession != null) {
             runCatching {
+                refreshAfRegion()
                 applyControls(request)
                 captureSession.setRepeatingRequest(request.build(), captureCallback, handler)
             }.onFailure { errorMessage = it.message }
@@ -1595,6 +1645,19 @@ class CameraController(private val context: Context) {
             focusModes = focus.availableModes,
             focusLocked = focus.lensLocked,
             focusLockAvailable = focus.lockAvailable,
+            focusAreaMode = focus.areaMode.wire,
+            focusAreaModes = if (maxAfRegions > 0) {
+                FocusAreaMode.wireValues
+            } else {
+                listOf(FocusAreaMode.WIDE.wire)
+            },
+            focusAreaAvailable = maxAfRegions > 0,
+            focusAreaReason = if (maxAfRegions > 0) {
+                ""
+            } else {
+                "This lens exposes no AF regions"
+            },
+            afState = focus.afState,
             aeLocked = aeHold.operatorLocked,
             aeLockAvailable = exposureMode == ExposureMode.AE ||
                 exposureMode == ExposureMode.PROGRAM,
@@ -1730,12 +1793,13 @@ class CameraController(private val context: Context) {
             }
             evaluateTorchAuto(SystemClock.elapsedRealtime())
 
+            val afState = result.get(CaptureResult.CONTROL_AF_STATE)
             result.get(CaptureResult.LENS_FOCUS_DISTANCE)?.let {
                 val wasRelocking = focus.isRelocking
                 focus.onCaptureResult(
                     it,
                     SystemClock.elapsedRealtime(),
-                    result.get(CaptureResult.CONTROL_AF_STATE),
+                    afState,
                 )
                 if (wasRelocking && !focus.isRelocking) {
                     android.util.Log.i(
@@ -1745,6 +1809,7 @@ class CameraController(private val context: Context) {
                     applyAndEmit()
                 }
             }
+            if (focus.onAfState(afState)) emit()
 
             result.get(CaptureResult.COLOR_CORRECTION_GAINS)?.let { gains ->
                 val red = gains.red
@@ -1958,7 +2023,9 @@ class CameraController(private val context: Context) {
     }
 
     companion object {
-        private const val AF_REGION_FRACTION = 0.20f
+        private const val LEGACY_AF_REGION_FRACTION = 0.20f
+
+        private const val MIN_AF_REGION_FRACTION = 0.08f
         private const val DEFAULT_METERING_SECONDS = 0.5f
         private const val P_DEAD_BAND_EV = 0.20f
         private const val P_UPDATE_SECONDS = 0.5f

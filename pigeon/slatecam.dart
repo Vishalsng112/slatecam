@@ -253,6 +253,11 @@ class CameraState {
     required this.focusModes,
     required this.focusLocked,
     required this.focusLockAvailable,
+    required this.focusAreaMode,
+    required this.focusAreaModes,
+    required this.focusAreaAvailable,
+    required this.focusAreaReason,
+    required this.afState,
     this.focusPullA,
     this.focusPullB,
     required this.focusPullRunning,
@@ -392,6 +397,11 @@ class CameraState {
   List<String> focusModes;
   bool focusLocked;
   bool focusLockAvailable;
+  String focusAreaMode;
+  List<String> focusAreaModes;
+  bool focusAreaAvailable;
+  String focusAreaReason;
+  String afState;
   double? focusPullA;
   double? focusPullB;
   bool focusPullRunning;
@@ -626,6 +636,8 @@ abstract class SlateCamHostApi {
 
   void setFocusPoint(double x, double y);
 
+  void setFocusAreaMode(String mode);
+
   void setPreviewQuality(String quality);
 
   void toggleOrientation();
@@ -730,16 +742,22 @@ abstract class SlateCamHostApi {
 
   String appVersion();
 
+  @TaskQueue(type: TaskQueueType.serialBackgroundThread)
   List<MediaClip> listMediaClips();
 
+  @TaskQueue(type: TaskQueueType.serialBackgroundThread)
   MediaStorageInfo mediaStorageInfo();
 
+  @TaskQueue(type: TaskQueueType.serialBackgroundThread)
   String? mediaClipThumbnail(String id);
 
+  @TaskQueue(type: TaskQueueType.serialBackgroundThread)
   double mediaClipFrameRate(String id);
 
+  @TaskQueue(type: TaskQueueType.serialBackgroundThread)
   bool deleteMediaClip(String id);
 
+  @TaskQueue(type: TaskQueueType.serialBackgroundThread)
   String? renameMediaClip(String id, String name);
 
   bool shareMediaClip(String id);

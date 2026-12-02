@@ -7,8 +7,8 @@
 
 ## Context
 
-The Phase 5 backlog lists a timelapse/intervalometer. Photo mode is still an
-open product decision, so still-frame capture is not available. The existing
+The Phase 5 backlog lists a timelapse/intervalometer. Photo mode is permanently
+out of scope and the app is video-only, so still-frame capture is not available. The existing
 recording path already has one encoder, a frame pacer and a pause-aware
 timeline; a timelapse can reuse it without adding a second pixel path.
 
@@ -44,14 +44,14 @@ timeline; a timelapse can reuse it without adding a second pixel path.
   contains only the captured frames.
 - Paused timelapse takes use the existing pause compression; sparse captures
   inside a pause are skipped by the renderer.
-- Still-frame timelapse remains blocked on the photo-mode decision.
+- Still-frame timelapse is permanently out of scope with photo mode.
 
 ## Alternatives considered
 
 - **Record at 1 fps and play back at 1 fps** — rejected: that is slow motion,
   not timelapse.
-- **Still-frame sequence** — rejected: photo capture is not implemented and the
-  product decision is open.
+- **Still-frame sequence** — rejected: the app is video-only and photo mode is
+  permanently out of scope.
 - **Duplicate the last frame to fill the encoder rate** — rejected: produces a
   long clip with no new information.
 - **Keep audio** — rejected: real-time audio cannot align to a sparse frame

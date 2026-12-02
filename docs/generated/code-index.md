@@ -34,8 +34,9 @@ Every source file, its module and its top-level declarations. Generated from the
 | `AeHoldController.kt` | `AeHoldController` |
 | `CameraCapabilities.kt` | `CameraSize`, `CameraCapabilities`, `CameraCapabilitiesReader` |
 | `CameraController.kt` | `CameraUiState`, `TORCH_MODES`, `CameraController` |
+| `DisplayRotation.kt` | `DisplayRotation` |
 | `ExposureEngine.kt` | `ExposureMode`, `ExposureController`, `ExposureLimits` |
-| `FocusController.kt` | `FocusController` |
+| `FocusController.kt` | `FocusAreaMode`, `FocusController` |
 | `FocusMode.kt` | `FocusMode` |
 | `LensPipeline.kt` | `LensTarget`, `LensCandidate`, `LensRoute`, `LensPipeline` |
 | `LensSet.kt` | `LensSetMode`, `LensSet`, `LensSetModes` |
@@ -169,7 +170,7 @@ Every source file, its module and its top-level declarations. Generated from the
 | File | Top-level |
 |---|---|
 | `slatecam.dart` | `LensOption`, `RecordingMode`, `ShootProfile`, `LensSetLens`, `ProfileSettings`, `PictureProfileInfo`, `MediaClip`, `MediaStorageInfo` … |
-| `control_deck_test.dart` | `_FakeHost`, `_LockHost`, `_LutHost`, `_StorageHost` |
+| `control_deck_test.dart` | `_FakeHost`, `_LockHost`, `_LutHost`, `_StorageHost`, `_FocusAreaHost` |
 | `gesture_isolation_test.dart` |  |
 | `guides_test.dart` |  |
 | `playback_screen_test.dart` | `_FakeHost` |

@@ -317,6 +317,8 @@ class SlateCamBridge private constructor(
 
     var orientationToggler: (() -> Unit)? = null
 
+    var orientationLocker: ((Boolean) -> Unit)? = null
+
     var lutPicker: (() -> Unit)? = null
 
 
@@ -820,6 +822,11 @@ class SlateCamBridge private constructor(
     }
 
     override fun toggleOrientation() {
+        if (recorder.isRecording) {
+            recordingError = "Stop recording to rotate."
+            pushState()
+            return
+        }
         mainHandler.post { orientationToggler?.invoke() }
     }
 
@@ -828,6 +835,10 @@ class SlateCamBridge private constructor(
         val ny = y.toFloat().coerceIn(0f, 1f)
         val buffer = renderer.viewfinderToBuffer(nx, ny)
         controller.setFocusPoint(buffer[0], buffer[1])
+    }
+
+    override fun setFocusAreaMode(mode: String) {
+        controller.setFocusAreaMode(mode)
     }
 
     override fun setFocusMode(mode: String) {
@@ -1630,6 +1641,8 @@ class SlateCamBridge private constructor(
             previous.whiteBalanceMode != state.whiteBalanceMode ||
                 previous.focusMode != state.focusMode ||
                 previous.focusLocked != state.focusLocked ||
+                previous.focusAreaMode != state.focusAreaMode ||
+                previous.afState != state.afState ||
                 previous.aeLocked != state.aeLocked ||
                 previous.exposureMode != state.exposureMode ||
                 previous.edgeMode != state.edgeMode ||
@@ -2178,6 +2191,7 @@ class SlateCamBridge private constructor(
             recorder.setAudioGain(audioGainDb)
             controller.lockTakeOrientation()
             val started = startRecorder(name, mode)
+            orientationLocker?.invoke(true)
             audioError = if (timelapseActive) {
                 null
             } else if (recorder.audioStarted) {
@@ -2226,6 +2240,7 @@ class SlateCamBridge private constructor(
             pushState()
         } catch (t: Throwable) {
             controller.unlockTakeOrientation()
+            orientationLocker?.invoke(false)
             recordingError = "recording failed to start: ${t.message}"
             pushState()
         }
@@ -2311,6 +2326,7 @@ class SlateCamBridge private constructor(
                 abandonRecordingAudioFocus()
                 closeStandby()
                 controller.unlockTakeOrientation()
+                orientationLocker?.invoke(false)
                 if (rotationRefreshPending) {
                     rotationRefreshPending = false
                     controller.refreshDisplayRotation()
@@ -3610,6 +3626,11 @@ class SlateCamBridge private constructor(
         focusModes = focusModes,
         focusLocked = focusLocked,
         focusLockAvailable = focusLockAvailable,
+        focusAreaMode = focusAreaMode,
+        focusAreaModes = focusAreaModes,
+        focusAreaAvailable = focusAreaAvailable,
+        focusAreaReason = focusAreaReason,
+        afState = afState,
         focusPullA = focusPullA?.toDouble(),
         focusPullB = focusPullB?.toDouble(),
         focusPullRunning = focusPullRunning,

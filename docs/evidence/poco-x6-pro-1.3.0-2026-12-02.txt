@@ -1,0 +1,20 @@
+SlateCam 1.3.0 (13000) - POCO X6 Pro test
+Device: 2311DRK48I / duchamp, Android 16 (SDK 36)
+Date: 2026-12-02
+Build: release APK, upgrade over 1.2.0 with the same signing key
+
+BUG-01: No crash, no ANR, no fatal exception in any flow tested.
+OBS-01: Scan device takes about 3 minutes; the chip stays disabled with no visible progress meanwhile.
+OBS-02: Rotate display to portrait then back needs a manual recheck; automation taps after rotation hit lens buttons instead of the rotate button.
+OBS-03: 10-bit withheld by device quirk poco-duchamp-force-8bit; expected on this 8-bit-only device.
+
+PASS-01: Cold launch, preview, exposure deck and settings render correctly.
+PASS-02: 1080p30 H.265 recording to internal storage; 18.6 MB / 12 s clip written to Movies/SlateCam.
+PASS-03: Library lists clips with free space; playback works with frame counter and scrubber.
+PASS-04: Settings shows storage destination, diagnostics, version 1.3.0 (13000).
+PASS-05: Diagnostics scan, export probe JSON share sheet and reload database all work.
+PASS-06: Timelapse 0.5 s produced 19 frames over 8 s (0.63 s playback, HEVC, 1920x1080).
+PASS-07: Marked focus pull A 10.18 D -> B 3.54 D at 0.5 s and 5 s, with Pulling/Cancel state.
+PASS-08: AE-L and AF-L toggle, torch, framing guides and rotate display respond.
+PASS-09: Lens switch 25 mm -> 16 mm -> 25 mm and zoom ladder update correctly.
+PASS-10: Background and foreground resume keeps focus mode, timelapse, lens and deck state.

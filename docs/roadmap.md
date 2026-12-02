@@ -4,7 +4,7 @@ This is the canonical phase plan. Update it whenever phase order, scope or
 status changes. Shipped details live in [`CHANGELOG.md`](../CHANGELOG.md);
 detailed remaining work lives in [`backlog.md`](backlog.md).
 
-**Last updated:** 2026-12-01
+**Last updated:** 2026-12-02
 
 ## Implementation queue
 
@@ -26,7 +26,7 @@ Phase 6 (AI) is optional and may run in parallel once Phase 5 is closed.
 | 2 | Camera core + preview | Done; tone-map pin closed by ADR 0047 |
 | 3 | Recording, frame rate and audio | Closed — recording core; deferrals tracked by phase |
 | 4 | GPU, colour and monitoring | In progress — core shipped; log, LUT and monitor depth open |
-| 5 | Advanced capture and focus | Partial — core shipped; focus workflow, photo and gyro open |
+| 5 | Advanced capture and focus | Partial — core shipped; focus workflow and gyro open |
 | 5.5 | Shoot profiles / Lens set | Core complete; focus workflow and lens calibration follow-ups open |
 | 6 | AI (optional) | Contract only |
 | 7 | Device database | Done; matrix growth continues |
@@ -48,13 +48,13 @@ as historical evidence; the Pad 6 is the 8-bit-only degradation bench.
 | 2 | Camera2 session, Pigeon bridge, texture preview, manual ISO/shutter/focus/WB, P/S/M |
 | 3 | 8-bit and 10-bit HLG HEVC with audio, MediaStore, recording modes, thermal guard, complete frame-rate and audio lineup |
 | 4 | Picture profiles, LUTs, shader scopes, colour management, monitoring depth, anamorphic support |
-| 5 | RAW burst, shutter angle, gyro metadata/stabilisation, focus lock and pulls, stills, timelapse |
+| 5 | RAW burst, shutter angle, gyro metadata/stabilisation, focus lock and pulls, timelapse |
 | 5.5 | Per-camera capability modes, lens set common mode, switch while recording, per-camera exposure trim, focus workflow |
 | 6 | LiteRT subject tracking and focus assist; optional local assistant |
 | 7 | Opt-in reports, device table, quirks, calibration data |
 | 8.1 | Correctness, gate honesty, recovery and stress on real devices |
 | 8.2 | Media library, storage destinations, playback and export workflow |
-| 9 | Settings shell, localisation, signed APKs, F-Droid, user docs, beta feedback |
+| 9 | Settings shell, signed APKs, F-Droid, user docs, beta feedback |
 | 10 | New Android APIs, device database growth, post-release pro depth |
 
 ## Feature ownership
@@ -130,10 +130,10 @@ Detailed tasks, notes and priorities are in [`backlog.md`](backlog.md).
 |---|---|
 | Shutter angle, flicker floor, metering patterns, AE response | Done |
 | CAF / AF / MF focus with tap-to-focus and peaking | Done |
+| Focus area modes (Wide / Center / Zone / Spot) | Done — CAF regions, probe-gated per lens, ADR 0080 |
 | Software AF engine | Removed — CAF is the default; a replacement needs a new design |
 | Phase-detect / hybrid AF | Blocked (no Camera2 control) |
 | RAW burst → DNG sequence | Planned |
-| Photo mode | Decision |
 | Timelapse / intervalometer | Done — accelerated video, 0.5–30 s, video-only |
 | Gyro sidecar recording | Done |
 | Gyro sidecar across pause | Done — paused samples dropped, frame timestamps compressed |
@@ -181,7 +181,7 @@ Detailed tasks, notes and priorities are in [`backlog.md`](backlog.md).
 | Storage-full and low-battery recovery | Done — storage budget/stop and 5% battery stop with clip saved |
 | Incoming call / audio-focus interruption | Done — AUDIOFOCUS_GAIN, any loss stops with clip saved |
 | Background and foreground recovery | Done — finalize-before-reopen, state restored, failure reason |
-| Rotation during preview and recording | Planned |
+| Rotation during preview and recording | Done — all four orientations verified; take locks the activity (ADR 0077) |
 | USB microphone and Bluetooth hot-plug | Planned |
 | Crash/ANR soak and 20-minute thermal run | Planned |
 | Visual colour/focus/stabilisation review | Planned |
@@ -195,7 +195,7 @@ Detailed tasks, notes and priorities are in [`backlog.md`](backlog.md).
 | Batch select / delete, rename and album | Batch delete + rename done — multi-select, confirm, sidecar-aware rename |
 | Frame-accurate scrubbing and frame step | Done — detected fps, frame readout, snapped seek |
 | Proxy / transcode for sharing | Planned |
-| Media query and thumbnails off the platform thread | Planned |
+| Media query and thumbnails off the platform thread | Done — serial Pigeon background task queue, ADR 0076 |
 | Playback scopes and LUT preview | Planned |
 | SD card / USB-C SSD destination | Done — MediaStore volume selector, composite ids, destination-aware storage gates |
 | Pre-record free-space guard | Done — shared storage budget refuses before the muxer |
@@ -208,7 +208,7 @@ Detailed tasks, notes and priorities are in [`backlog.md`](backlog.md).
 | Signed GitHub release and F-Droid metadata | Done |
 | F-Droid merge request | MR !60080 open for 1.3.0; awaiting review |
 | Settings, About, Help and gesture help | Done — settings route, storage, diagnostics, version, help, privacy |
-| Localisation | Decision |
+| Localisation | Decided — English-only, no l10n |
 | README, screenshots and docs match the shipped build | Done — README features/screenshot/version and limits refreshed |
 | Published device matrix | Done — generated from registry, linked from README, link checked |
 
@@ -340,7 +340,7 @@ Recording core is complete. The remaining items are re-homed, not dropped:
 ### Phase 9 — release (open)
 
 - Settings, About, Help and gesture help are complete.
-- The localisation decision is implemented.
+- The UI ships English-only as the recorded decision.
 - README, screenshots and docs match the shipped rates, version and UI.
 - F-Droid listing is live.
 - The device matrix is published from evidence.
@@ -354,13 +354,12 @@ Recording core is complete. The remaining items are re-homed, not dropped:
 | Recordable log | Look profiles only for 1.x; revisit after release | 2026-12-01 |
 | 1080 exact size | Prefer nominal `1920×1080` (and `1440×1080` open gate) | 2026-12-01 |
 | Camera tone map | Leave `COLOR_CORRECTION_MODE` and `TONEMAP_MODE` at the HAL default | 2026-12-01 |
+| Photo mode | Permanently out of scope; SlateCam is video-only | 2026-12-02 |
+| Localisation | English-only; no l10n | 2026-12-02 |
 
 ## Decisions open
 
-| Decision | Blocks | Recorded in |
-|---|---|---|
-| Photo mode in scope or not | Phase 5 | backlog, Phase 5 |
-| Localisation languages and scope | Phase 9 | backlog, Phase 9 |
+None.
 
 ## Change policy
 

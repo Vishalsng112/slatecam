@@ -44,7 +44,6 @@ in Phase 8.1, storage in Phase 8.2, and pro-audio depth in Phase 10.
 | Software / hybrid AF redesign | P1 | SAF-C was removed in ADR 0054 after repeated field failures. Study how mcpro24fps and similar apps implement acquisition and holding, then write an ADR with reference behaviour and testable failure modes before writing code |
 | Phase-detect / hybrid AF | Blocked | Camera2 exposes no PDAF controls for a hybrid pass |
 | Metering removal has no decision record | P2 | ADR 0011 is `Superseded in part`: the 2026-11-29 removal of the pattern selector and response-speed control is recorded only in `CHANGELOG.md` (build 2216). Write the superseding ADR |
-| Photo mode | P1 | **decision.** Camera2 still capture is not implemented. In scope or a video-only app? Changes capture architecture |
 | RAW burst → DNG sequence | P2 | Camera2 has no RAW video; expect low fps and large files |
 | Gyro container embedding | P2 | Sidecar v2 is frame-aligned; embedding an MP4 metadata track remains |
 | Gyro stabilisation engine | P1 | Interface (`gyro` mode) is reserved; algorithm, support verdict, sensor input, frame warp, rolling-shutter/lens correction and preview/encoder consistency are not implemented |
@@ -80,7 +79,6 @@ entries from real device reports (including the pad's hidden-lens policy). See
 | 60 fps evidence | P0 | The ladder offers 60, but the bench did not advertise it at the selected size. Verify capture and cadence on a device that does |
 | Headphone monitoring | P0 | `AudioTrack` playback has latency/echo risks; needs a routing and feedback policy |
 | Bluetooth SCO warning | P1 | SCO input is low quality; surface a warning when it is the active input |
-| Physical rotation during preview/recording | P0 | `fullSensor` ignores ADB rotation lock; verify real device rotation and upright pixels |
 | 20-minute thermal run | P0 | 60 s at 1080p30 10-bit verified thermal 0; extend to 20 minutes |
 | Crash / ANR soak | P0 | 30-minute take plus repeated open/close and mode switches |
 | USB mic / Bluetooth audio | P1 | Plug/unplug and routing changes need hardware |
@@ -92,7 +90,6 @@ entries from real device reports (including the pad's hidden-lens policy). See
 | Item | Pri | Notes |
 |---|---|---|
 | Proxy / transcode | P1 | For sharing and fast scrubbing |
-| Worker-thread media query | P1 | Move MediaStore listing and thumbnail generation off the platform thread |
 | Playback scopes / LUT preview | P2 | Reuse the analysis FBO path |
 | Embedded gyro / metadata | P2 | The sidecar is removed on delete; embedding remains future |
 
@@ -100,7 +97,6 @@ entries from real device reports (including the pad's hidden-lens policy). See
 
 | Item | Pri | Notes |
 |---|---|---|
-| Localisation | P1 | **decision.** No l10n today. Choose languages and whether release 1.x ships more than English |
 | F-Droid merge request | P0 | MR !60080 open for v1.3.0; awaiting F-Droid review |
 
 ## Phase 10 — maintenance and pro depth
@@ -127,13 +123,12 @@ entries from real device reports (including the pad's hidden-lens policy). See
 | Recordable log | Look profiles only for 1.x | 2026-12-01 |
 | 1080 exact size | Prefer nominal `1920×1080` / `1440×1080` | 2026-12-01 |
 | Camera tone map | Leave the HAL default; do not force a curve | 2026-12-01 |
+| Photo mode | Permanently out of scope; SlateCam is video-only | 2026-12-02 |
+| Localisation | English-only; no l10n | 2026-12-02 |
 
 ## Decisions open
 
-| Decision | Options | Default if unchanged | Blocks |
-|---|---|---|---|
-| Photo mode | Add stills or stay video-only | Video-only | Phase 5 photo item |
-| Localisation | English-only or add languages at 1.x | English-only | Phase 9 localisation item |
+None.
 
 ## Rejected, with reasons
 

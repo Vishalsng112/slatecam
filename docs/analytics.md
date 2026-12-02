@@ -39,6 +39,13 @@ stores no per-visitor data. If a stricter first-party setup is wanted later,
 replace `analytics.js` with a GoatCounter or self-hosted Umami snippet; the
 query script only needs the new endpoint.
 
+## Scheduled collection
+
+`.github/workflows/analytics.yml` runs `scripts/analytics.sh` every Monday at
+06:00 UTC and on manual dispatch. The workflow uses the repository token with
+`contents: read` and writes the output to the Actions step summary; it does not
+commit results back to the repository.
+
 ## Reading the numbers
 
 ```sh

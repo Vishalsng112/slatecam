@@ -79,3 +79,8 @@ Status answers "is this still the goal?" without reading the body.
 | [0073](../adr/0073-frame-accurate-scrubbing.md) | Frame-accurate scrubbing in the clip player | `Accepted` | 2026-12-02 |
 | [0074](../adr/0074-storage-destinations.md) | External storage destinations | `Accepted` | 2026-12-02 |
 | [0075](../adr/0075-settings-about-help.md) | Settings, About and Help shell | `Accepted` | 2026-12-02 |
+| [0076](../adr/0076-media-task-queue.md) | Media library on a background task queue | `Accepted` | 2026-12-02 |
+| [0077](../adr/0077-take-orientation-lock.md) | Take orientation locks the activity | `Accepted` | 2026-12-02 |
+| [0078](../adr/0078-immersive-ui.md) | Immersive full-screen field UI | `Accepted` | 2026-12-02 |
+| [0079](../adr/0079-margin-frame-layout.md) | Margin frame layout | `Accepted` | 2026-12-02 |
+| [0080](../adr/0080-focus-area-modes.md) | Continuous AF focus area modes | `Accepted` | 2026-12-02 |

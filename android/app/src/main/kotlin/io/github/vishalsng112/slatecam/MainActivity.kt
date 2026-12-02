@@ -8,6 +8,9 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Bundle
 import android.util.Log
+import android.view.WindowInsets
+import android.view.WindowInsetsController
+import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.github.vishalsng112.slatecam.bridge.SlateCamBridge
@@ -17,6 +20,8 @@ import java.io.File
 class MainActivity : FlutterActivity() {
 
     private var bridge: SlateCamBridge? = null
+    private var takeOrientationLocked = false
+    private var requestedBeforeTake = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
 
     private val lutPicker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
         addCategory(Intent.CATEGORY_OPENABLE)
@@ -25,6 +30,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enterImmersive()
         if (intent?.getBooleanExtra(EXTRA_RUN_PROBE, false) == true) {
             runProbeInBackground()
         }
@@ -46,6 +52,11 @@ class MainActivity : FlutterActivity() {
         installed.setProbeMode(intent?.getBooleanExtra(EXTRA_RUN_PROBE, false) == true)
         installed.permissionRequester = { requestCameraPermission() }
         installed.orientationToggler = { toggleOrientation() }
+        installed.orientationLocker = { lock ->
+            runOnUiThread {
+                if (lock) lockTakeOrientation() else unlockTakeOrientation()
+            }
+        }
         installed.lutPicker = { startActivityForResult(lutPicker, LUT_REQUEST) }
         bridge = installed
     }
@@ -74,6 +85,19 @@ class MainActivity : FlutterActivity() {
     }
 
 
+    private fun enterImmersive() {
+        window.setDecorFitsSystemWindows(false)
+        window.attributes = window.attributes.apply {
+            layoutInDisplayCutoutMode =
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        }
+        window.insetsController?.apply {
+            hide(WindowInsets.Type.systemBars())
+            systemBarsBehavior =
+                WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+    }
+
     private fun toggleOrientation() {
         val portrait =
             resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
@@ -82,6 +106,19 @@ class MainActivity : FlutterActivity() {
         } else {
             ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
         }
+    }
+
+    private fun lockTakeOrientation() {
+        if (takeOrientationLocked) return
+        requestedBeforeTake = requestedOrientation
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
+        takeOrientationLocked = true
+    }
+
+    private fun unlockTakeOrientation() {
+        if (!takeOrientationLocked) return
+        requestedOrientation = requestedBeforeTake
+        takeOrientationLocked = false
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -96,7 +133,13 @@ class MainActivity : FlutterActivity() {
 
     override fun onResume() {
         super.onResume()
+        enterImmersive()
         bridge?.resume()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) enterImmersive()
     }
 
     private fun requestCameraPermission() {

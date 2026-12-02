@@ -6,6 +6,21 @@ import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.params.MeteringRectangle
 import kotlin.math.abs
 
+enum class FocusAreaMode(val wire: String, val fraction: Float) {
+    WIDE("wide", 0f),
+    CENTER("center", 0.18f),
+    ZONE("zone", 0.30f),
+    SPOT("spot", 0.10f),
+    ;
+
+    companion object {
+        fun fromWire(value: String): FocusAreaMode? =
+            entries.firstOrNull { it.wire == value }
+
+        val wireValues: List<String> = entries.map { it.wire }
+    }
+}
+
 
 class FocusController(private val onRampNeeded: () -> Unit = {}) {
 
@@ -57,6 +72,18 @@ class FocusController(private val onRampNeeded: () -> Unit = {}) {
         private set
 
     var lockDiopters: Float = 0f
+        private set
+
+    var areaMode: FocusAreaMode = FocusAreaMode.WIDE
+        private set
+
+    var areaX: Float = 0.5f
+        private set
+
+    var areaY: Float = 0.5f
+        private set
+
+    var afState: String = "inactive"
         private set
 
 
@@ -276,6 +303,50 @@ class FocusController(private val onRampNeeded: () -> Unit = {}) {
         else -> PointFocus.HARDWARE
     }
 
+    fun ensureAreaMode(maxRegions: Int): Boolean {
+        if (maxRegions > 0 || areaMode == FocusAreaMode.WIDE) return false
+        areaMode = FocusAreaMode.WIDE
+        areaX = 0.5f
+        areaY = 0.5f
+        return true
+    }
+
+    fun setAreaMode(value: String, maxRegions: Int): Boolean {
+        val normalized = FocusAreaMode.fromWire(value) ?: return false
+        if (normalized != FocusAreaMode.WIDE && maxRegions <= 0) return false
+        areaMode = normalized
+        return true
+    }
+
+    fun setAreaPoint(x: Float, y: Float, maxRegions: Int): Boolean {
+        if (maxRegions <= 0) return false
+        if (areaMode != FocusAreaMode.ZONE && areaMode != FocusAreaMode.SPOT) {
+            return false
+        }
+        areaX = x.coerceIn(0f, 1f)
+        areaY = y.coerceIn(0f, 1f)
+        return true
+    }
+
+    fun onAfState(value: Int?): Boolean {
+        val next = when (value) {
+            CameraCharacteristics.CONTROL_AF_STATE_ACTIVE_SCAN,
+            CameraCharacteristics.CONTROL_AF_STATE_PASSIVE_SCAN,
+            -> "scanning"
+
+            CameraCharacteristics.CONTROL_AF_STATE_FOCUSED_LOCKED,
+            CameraCharacteristics.CONTROL_AF_STATE_PASSIVE_FOCUSED,
+            -> "focused"
+
+            CameraCharacteristics.CONTROL_AF_STATE_NOT_FOCUSED_LOCKED -> "failed"
+
+            else -> "inactive"
+        }
+        if (next == afState) return false
+        afState = next
+        return true
+    }
+
     fun applyTo(
         request: CaptureRequest.Builder,
         afRegion: Rect?,
@@ -292,10 +363,16 @@ class FocusController(private val onRampNeeded: () -> Unit = {}) {
         val hal = FocusMode.toHal(mode, availableHalModes)
         if (hal != null && mode != FocusMode.MANUAL) {
             request.set(CaptureRequest.CONTROL_AF_MODE, hal)
-            if (afRegion != null && maxAfRegions > 0) {
+            if (maxAfRegions > 0) {
                 request.set(
                     CaptureRequest.CONTROL_AF_REGIONS,
-                    arrayOf(MeteringRectangle(afRegion, AF_REGION_WEIGHT)),
+                    arrayOf(
+                        if (afRegion != null) {
+                            MeteringRectangle(afRegion, AF_REGION_WEIGHT)
+                        } else {
+                            MeteringRectangle(0, 0, 0, 0, 0)
+                        },
+                    ),
                 )
             }
         } else {

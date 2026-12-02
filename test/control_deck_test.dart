@@ -38,6 +38,13 @@ class _StorageHost extends _FakeHost {
   Future<void> setStorageDestination(String id) async => destination = id;
 }
 
+class _FocusAreaHost extends _FakeHost {
+  String? area;
+
+  @override
+  Future<void> setFocusAreaMode(String mode) async => area = mode;
+}
+
 ControlDeck _deck({
   VoidCallback? onClose,
   CameraState? state,
@@ -533,5 +540,23 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(closes, 1);
+  });
+
+  testWidgets('focus area chips call the host for CAF', (tester) async {
+    tester.view.physicalSize = const Size(1200, 2200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final host = _FocusAreaHost();
+    await tester.pumpWidget(
+      MaterialApp(home: Scaffold(body: _deck(host: host))),
+    );
+    await tester.scrollUntilVisible(
+      find.text('Zone'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Zone'));
+    await tester.pump();
+    expect(host.area, 'zone');
   });
 }

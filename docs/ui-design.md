@@ -16,6 +16,10 @@ along the bottom, and an unobstructed centred preview. Narrow and short
 viewports use a compact version of the same frame. No mcpro24fps assets or code
 are used; unsupported controls say **“Not implemented”**.
 
+System chrome is hidden while the app is open (ADR 0078). The status and
+navigation bars are transient: a swipe reveals them over the app and they hide
+again, so the layout keeps the full display and extends into the cutout.
+
 ## 1. Design goals
 
 1. **Preview first.** The image is the product. The preview is full-screen at all
@@ -57,99 +61,86 @@ module owns the data.
 
 ## 3. Final layout
 
-The chrome is the **mcpro24fps studio frame** described in
-[`../mcpro_ui.md`](../mcpro_ui.md). It is used at every size, with a compact
-variant for narrow/short viewports rather than a second design. True black is
-the canvas; the preview is letterboxed and never cropped.
+The console is a **margin frame**: the viewfinder sits in the centre and every
+control category owns one margin. Sizes come from the window ratio with touch
+clamps, never from one device's pixel width.
 
-### Studio frame
+### Landscape frame
 
 ```text
 ┌──────────────────────────────────────────────────────────────┐
-│ (flash)(guides)(hist)(wave)     1080p · 30p     (rotate)(VF) │
-│                                                              │
-│ EXPOSURE                                                     │
-│  AE  P  S  M                                 x10.0          │
-│  − ISO 1600 +                                x4.0          │
-│  − 1/50   +                                  x2.0          │
-│  ‹ WB auto ›                                 x1.5          │
-│  ‹ FOCUS CAF ›                               x1.0          │
-│  AE-L  AF-L                                                  │
-│  AUTO                                                        │
-│                                                              │
-│ (controls) (clips) (switch)              ( record )          │
+│ (ctl)   ┌──────────────────▼──────────── 1080p·30p·25mm ┐   (VF) │
+│         │                                    │   (REC)      │
+│ (rot)   │            VIEWFINDER              │   (timer)    │
+│         │   exposure · zoom · lens overlays  │   (clips)    │
+│         │                                    │   (flip)     │
+│         └────────────────────────────────────┘              │
 └──────────────────────────────────────────────────────────────┘
 ```
 
-1. **Top bar** — flat black strip. One centred tool cluster: flash placeholder,
-   framing guides, histogram, waveform, **Vlog & profiles** and the orientation
-   toggle. Viewfinder quality sits separately at the top-right as the same
-   circular icon button as the other tools; its menu lists `VF Full / 1080p / 720p`.
-   The recording format is not in this bar.
-2. **Preview** — `BoxFit.contain`, centred vertically and horizontally for every
-   aspect ratio, with a 10 lp horizontal / 6 lp vertical inset so the red take
-   border is never clipped by the screen edge. The border is drawn inside the
-   same aspect box as the texture, so preview and take frame cannot drift apart.
-   Tap-to-focus, pinch zoom and swipe-up-to-open-controls still apply.
-   In **Single** mode a bottom-centre `LENS` strip shows every eligible
-   lens as a focal circle; tapping one switches the active camera. The strip
-   is hidden in Vlog, where the Vlog & profiles card owns the set, and its
-   circles are disabled while recording.
-3. **Left exposure column** — floats at the **top-left inside the viewfinder
-   frame** with no big panel behind it (scaled down when a monitor is on and the
-   frame is short). `AE/P/S/M` chips, ISO step pill, shutter step pill, WB
-   cycle pill, focus cycle pill, and an `AUTO` (AE) bar. Tapping the
-   ISO/shutter/WB/focus pills opens the Controls deck. Shoot mode, Vlog lens
-   membership and shoot profiles live in the deck's **Lenses & profiles** card.
-   The `−`/`+` circles send the native step.
-4. **Right edge of the viewfinder frame** — zoom, vertically centred inside
-   the image. Circular quick stops
-   (`×10` at the top down to `×0.6` at the bottom) sit beside a continuous
-   vertical slider, matching the slider's bottom-to-top travel; the current zoom
-   is shown in an outlined pill aligned above the slider. The slider uses log
-   travel so 1×–2× gets the same room as 2×–4×, and the nearest stop fills amber.
-   In Vlog the rail uses the selected **back** lenses as one absolute scale
-   (widest selected lens up to the set's digital capacity); lens stops switch
-   the physical back lens and the front lens is not integrated.
-5. **Bottom bar** — flat black strip. Left: Controls (tune), Clips, then the
-   camera switcher. Centre: the recording configuration pill
-   (`1080p · 30p · SINGLE` or `1080p · 30p · VLOG 2`).
-   Right: the record/stop circle with `STANDBY` or the take timer below it.
-   While recording, a pause/resume button sits to its left; the badge reads
-   `PAUSED` and the timer freezes. Safe-area aware.
-6. **Controls deck** — portrait: bottom sheet; landscape: full-height right
-   panel. Semi-transparent neutral surface (the viewfinder stays visible) with
-   opaque amber section headers and translucent card bodies. The top/bottom
-   capture bars are hidden while it is open so no chrome shows through. It holds
-   the **Lenses & profiles** card first, then video format, exposure, focus,
-   audio, look, white balance, monitoring, image processing and diagnostics
-   cards.
-7. **Monitor cards** — histogram and waveform sit in the bottom-left corner of
-   the actual viewfinder frame while enabled. In short landscape they are
-   compact and side by side so the exposure column keeps usable size.
-8. **Recording frame** — a 3 lp red border around the exact recorder frame,
-   inside the inset preview box; all four sides stay visible on phones.
+1. **Two margins plus the outer gap.** Outer gap 1.8 % of the shortest side
+   (clamp 6–14 lp). Left rail 6 % of width (clamp 52–84 lp), right rail 11 %
+   (clamp 88–132 lp); top and bottom are only the outer gap. The solver fits the
+   largest image first and gives leftover side space to the rails up to these
+   preferred sizes.
+2. **Tool caret** — a 36 lp down/up arrow at the viewfinder top centre opens a
+   224 lp menu with torch, framing guides, histogram, waveform, **Vlog &
+   profiles** and settings. Rotate-display lives in the left rail.
+3. **Left rail** — Controls (tune) opens the deck; rotate-display sits below it.
+   It is the operator's non-capture column.
+4. **Right rail** — metadata at the top, record/stop in the centre with the
+   timer or `PAUSED` below, pause above it while recording, then Clips and
+   camera switch at the bottom. The record ring is 56 % of the rail width,
+   clamped to 48–72 lp. Viewfinder quality sits in the viewfinder top-right
+   corner; the zoom rail starts below it.
+5. **VF and metadata** — viewfinder quality sits at the viewfinder top-right.
+   Metadata is a line-by-line column in the recorder margin: top of the right
+   rail in landscape, immediately left of the record ring in portrait. It shows
+   format, frame rate, active lens and bit depth, prefixed by `REC`/`PAUSED`
+   while recording. Zoom keeps its designed right-edge rail and starts below the
+   VF corner button.
+6. **Viewfinder** — the image plus its own overlays: exposure column, zoom rail,
+   lens strip, guides, level, zebra, peaking, false colour, histogram, waveform,
+   focus reticle and recording border. No rail control enters this area.
+7. **Portrait** — bottom margin only, plus the outer gap. The same tool caret
+   sits at the viewfinder top centre, viewfinder quality at its top-right, and
+   the metadata chip beside it. The preview is full width; the bottom margin
+   holds the capture bar (Controls, Clips, Rotate, record/timer).
+8. **Controls deck** — portrait: bottom sheet; landscape: full-height right
+   panel. It covers the console, so the margins are hidden while it is open.
+9. **Recording frame** — a 3 lp red border around the exact recorder frame,
+   inside the viewfinder margin; all four sides stay visible.
 
 ### Responsive behaviour
 
 | Constraint | Behaviour |
 |---|---|
-| `width >= 720 lp` and `height >= 560 lp` | Full studio frame; exposure column 196 lp, zoom stops 60 lp, larger record ring |
-| Everything else (phone portrait, short landscape) | Compact studio frame: 148 lp exposure column, 34 lp tools, 58 lp record ring; no clipped controls |
-| Short landscape (`height < 480 lp`) | Dense studio frame: the top bar, bottom bar and zoom rail **overlay the image** instead of reserving height, so the viewfinder uses the full safe-area height. 30 lp tools, 48 lp record ring; exposure scales down and monitors go side by side |
-| Narrow sheet (`width < 520 lp`) | Controls cards stack in one column |
-| Wide sheet (`width >= 720 lp`) | Controls cards in three columns, panel docked right in landscape |
+| Landscape, any size | Left/right margins plus top/bottom outer gaps; a solver fits the largest image, then assigns spare side space up to left 6 %, right 11 % |
+| Portrait, any size | Top and bottom margins only; full-width preview; no side rails |
+| `width < 480 lp` | Metadata chip drops bit depth; capture tools keep touch size |
+| Controls deck | Bottom sheet in portrait, right panel in landscape |
 
-The preview keeps the recording aspect and is centred for every ratio. A 16:9
-take on the 4:3-class tablet letterboxes above and below; portrait shows the
-vertical frame in the centre between the top and bottom bars. In short
-landscape the chrome overlays the image instead of reserving bands, so the
-viewfinder keeps the full safe-area height and is much wider (a 16:9 frame
-against the tall phone edges). The red border matches that rectangle exactly.
+### Control sizes
 
-The texture is sampled with `FilterQuality.medium`: the GL surface is often
-larger than the logical viewfinder, and low-quality downscaling produced visible
-aliasing on phones in landscape.
+| Element | Size |
+|---|---|
+| Tool caret | 36 lp; menu 224 lp wide, 3 columns, 36 lp tools |
+| Left rail | 6 % of width, clamp 52–84 lp; tools 30–42 lp |
+| Right rail | 11 % of width, clamp 88–132 lp; tools 32–46 lp |
+| Record ring | 56 % of right rail, clamp 48–72 lp |
+| Exposure column | 22 % of image width (27 % compact), clamp 132–224 lp |
+| Exposure label | 8 sp uppercase, 1.2 tracking |
+| Mode chip | 28 lp high, 11 sp bold |
+| Step / cycle pill | 30 lp high, 15 sp tabular value |
+| Zoom rail | 10 % of image width, clamp 68–112 lp; 40–44 lp circles |
+| Zoom slider | 4 lp track, 18 lp thumb, current zoom 48×32 lp |
+| Metadata column | 8.5 sp, 6×4 lp padding, line by line |
+| Lens chip | 44×36 lp, 10 sp label |
+| Status text | 9 sp uppercase tabular |
+
+Notation: `1080p · 30p · SINGLE`, `4K · 24p · VLOG`, `8-bit` / `10-bit`;
+`ISO 6400`, `1/50`, `5200K`, `CAF`, `AE-L`, `AF-L`; zoom `×0.6`…`×10`;
+record `STANDBY`, `REC 00:01:03`, `PAUSED`.
 
 ### Motion and material
 
@@ -330,7 +321,6 @@ aliasing on phones in landscape.
 | Single / Vlog | `setLensSetMode` chips in the Controls deck's Lenses & profiles card | Current |
 | Shoot profiles | `applyShootProfile` inside the Controls deck | Current |
 | Mode selection | recording-mode card in the Controls deck | Current |
-| Photo shutter | not in native API | Future |
 | Headphone monitoring | capture meters ship; no playback monitor path | Future |
 
 ### 5.3 Video format card
@@ -402,7 +392,7 @@ set mode the card switches the active lens instead of editing membership.
 
 | Gesture | Action |
 |---|---|
-| Tap on the image | Focus at that point; shows a 32 lp reticle for ~900 ms |
+| Tap on the image | Moves the Zone/Spot focus area; Center stays fixed; Wide shows a short tap cue. The area border tracks scanning/focused/failed |
 | Pinch with two fingers | Zoom between the camera's `zoomMin` and `zoomMax` |
 | Swipe up on the image | Opens the Controls sheet |
 | Swipe up on the capture bar | Opens the Controls sheet |
@@ -475,6 +465,7 @@ The card sits after Exposure in the primary column.
 | Focus distance readout | `focusDiopters` / `focusMax` | Current (in MF) |
 | Focus pull A/B marks and Start/Cancel | `setFocusPullPoint`, `startFocusPull`, `cancelFocusPull` | Current (MF) |
 | AF lock | `setFocusLock` | Current (range + AF OFF) |
+| Focus area (`Wide`, `Center`, `Zone`, `Spot`) | `setFocusAreaMode` | Current (CAF; probe-gated) |
 
 Focus modes are per sensor. Stabilization is one choice: `stabilizationModes`
 contains `off` plus `ois`/`eis` only when Camera2 advertises them. `gyro` is a
@@ -482,6 +473,13 @@ reserved mode and appears only when a software gyro engine is installed; the
 engine, not the UI, owns its support verdict and warp. A lens that only offers
 `off` shows `MF` alone; a fixed-focus lens without `off` shows only the HAL
 autofocus modes it supports. Continuous AF is the default when available.
+
+Focus area is a CAF choice. `Wide` is a centred 80 % area;
+`Center` is a fixed 18 % square; `Zone` is a movable 30 % square; `Spot` is a
+movable 10 % square. `Zone` and `Spot` follow a tap and a one-finger drag; every area mode draws its
+box, which is red when focused and green otherwise.
+A lens whose `CONTROL_MAX_REGIONS_AF` is below one offers only `Wide` and states
+the reason.
 
 **CAF** is the default wherever the lens reports `continuous_video` or
 `continuous_picture`; a lens with only one-shot AF opens in AF, and MF is the
@@ -525,9 +523,10 @@ The same widgets serve both orientations; nothing is duplicated per layout.
   orientation; Flutter presents the preview with that same quarter turn and
   inversely rotates focus taps. Portrait clips therefore play back exactly as
   framed without a second pixel path.
-- Rotating while idle updates the preview immediately. Deciding to rotate
-  during a take applies after the clip is finalized: a recording never changes
-  orientation mid-stream.
+- Rotating while idle updates the preview immediately. A take locks the
+  activity to its starting orientation: rotating the phone changes the scene
+  but not the viewfinder or chrome, and the new orientation applies after the
+  clip is finalized.
 - The camera-flip action in the right control rail toggles front ↔ back using
   the exposed camera list; it disables when only one facing exists.
 - Lens circles live in the Controls deck. Back lenses are one row of
@@ -536,7 +535,8 @@ The same widgets serve both orientations; nothing is duplicated per layout.
   call, including a probe-openable hidden ultrawide. It is enabled while
   recording only in Vlog mode.
 - A circular rotate control beside the viewfinder-quality pill flips the app
-  between portrait and landscape without reopening the camera.
+  between portrait and landscape without reopening the camera. It is disabled
+  during a take so the viewfinder cannot rotate mid-recording.
 - **Sensor feed (diagnostic):** the viewfinder-quality menu can bypass display
   rotation and crop to show the camera's native frame, marked by a
   `SENSOR FEED` pill. This is used to compare raw sensor orientation with the
@@ -679,7 +679,6 @@ sensor show the toggle disabled.
 | Audio source and level | Audio input card: source, gain, limiter, stereo meter | **Current** (ADR 0028) |
 | Stabilisation / OIS / EIS | one mode selector in the Focus & stabilization card; Gyro reserved | **Current** |
 | RAW / DNG burst | Camera2 still capture not implemented | Future |
-| Photo mode | not implemented | Future |
 
 ### 5.9 Diagnostics card
 

@@ -20,6 +20,7 @@
       "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/AeHoldController.kt",
       "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/CameraCapabilities.kt",
       "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/CameraController.kt",
+      "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/DisplayRotation.kt",
       "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/ExposureEngine.kt",
       "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/FocusController.kt",
       "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/FocusMode.kt",
@@ -133,6 +134,8 @@
       "members": [
         "bridge",
         "configureFlutterEngine",
+        "enterImmersive",
+        "lockTakeOrientation",
         "lutPicker",
         "onActivityResult",
         "onConfigurationChanged",
@@ -141,9 +144,13 @@
         "onPause",
         "onPostResume",
         "onResume",
+        "onWindowFocusChanged",
         "requestCameraPermission",
+        "requestedBeforeTake",
         "runProbeInBackground",
-        "toggleOrientation"
+        "takeOrientationLocked",
+        "toggleOrientation",
+        "unlockTakeOrientation"
       ]
     },
     "android/bridge/src/main/kotlin/io/github/vishalsng112/slatecam/bridge/LensSwitchReadiness.kt": {
@@ -362,6 +369,7 @@
         "openFileDestination",
         "openMediaStoreDestination",
         "openingCameraId",
+        "orientationLocker",
         "orientationToggler",
         "packAnalysisCounts",
         "parts",
@@ -461,6 +469,7 @@
         "setEdgeMode",
         "setExposureMode",
         "setFalseColor",
+        "setFocusAreaMode",
         "setFocusDiopters",
         "setFocusLock",
         "setFocusMode",
@@ -744,6 +753,7 @@
         "aeLockAvailable",
         "aeLocked",
         "afRegion",
+        "afState",
         "antibanding",
         "antibandingModes",
         "antibandingName",
@@ -800,6 +810,10 @@
         "exposureMode",
         "exposureModes",
         "focus",
+        "focusAreaAvailable",
+        "focusAreaMode",
+        "focusAreaModes",
+        "focusAreaReason",
         "focusDiopters",
         "focusLockAvailable",
         "focusLocked",
@@ -814,7 +828,6 @@
         "frameRate",
         "gainsSeen",
         "glRotationDegrees",
-        "glRotationFor",
         "handler",
         "hotPixelChosen",
         "hotPixelMode",
@@ -858,6 +871,7 @@
         "oisSupported",
         "onExposureFrame",
         "open",
+        "panelLandscape",
         "pickFpsRange",
         "preferredCameraId",
         "preferredMode",
@@ -871,6 +885,7 @@
         "readCapabilities",
         "recordingHintFor",
         "recordingOrientationHint",
+        "refreshAfRegion",
         "refreshDisplayRotation",
         "refreshShutterCeiling",
         "refreshState",
@@ -891,6 +906,7 @@
         "setDistortionMode",
         "setEdgeMode",
         "setExposureMode",
+        "setFocusAreaMode",
         "setFocusDiopters",
         "setFocusLock",
         "setFocusMode",
@@ -964,6 +980,17 @@
         "zoomRatio"
       ]
     },
+    "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/DisplayRotation.kt": {
+      "module": ":core:camera",
+      "symbols": [
+        "DisplayRotation"
+      ],
+      "members": [
+        "glRotation",
+        "isPortrait",
+        "isReverseLandscape"
+      ]
+    },
     "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/ExposureEngine.kt": {
       "module": ":core:camera",
       "symbols": [
@@ -984,12 +1011,17 @@
     "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/FocusController.kt": {
       "module": ":core:camera",
       "symbols": [
+        "FocusAreaMode",
         "FocusController"
       ],
       "members": [
         "PointFocus",
         "advanceRamp",
+        "afState",
         "applyTo",
+        "areaMode",
+        "areaX",
+        "areaY",
         "autoFocus",
         "autoFocusSupported",
         "availableHalModes",
@@ -999,6 +1031,7 @@
         "consumeTrigger",
         "diopters",
         "engageLock",
+        "ensureAreaMode",
         "hasReport",
         "isContinuous",
         "isRamping",
@@ -1008,6 +1041,7 @@
         "lockDiopters",
         "maxDiopters",
         "mode",
+        "onAfState",
         "onCaptureResult",
         "onPointFocus",
         "preferredChosen",
@@ -1020,6 +1054,8 @@
         "restorePreferredMode",
         "selectManual",
         "selectMode",
+        "setAreaMode",
+        "setAreaPoint",
         "setLensLock",
         "setManualImmediate",
         "shiftSpeed",
@@ -2744,7 +2780,12 @@
         "_StateListener",
         "_TakeCue"
       ],
-      "members": []
+      "members": [
+        "bottom",
+        "left",
+        "right",
+        "top"
+      ]
     },
     "lib/src/ui/control_deck.dart": {
       "module": "flutter",
@@ -3150,7 +3191,8 @@
           "file": "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/FocusController.kt",
           "symbols": [
             "FocusController",
-            "setLensLock"
+            "setLensLock",
+            "FocusAreaMode"
           ]
         }
       ],
@@ -3162,7 +3204,8 @@
         "0044",
         "0054",
         "0055",
-        "0064"
+        "0064",
+        "0080"
       ]
     },
     {
@@ -3474,6 +3517,12 @@
           "file": "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/LevelSensor.kt",
           "symbols": [
             "LevelSensor"
+          ]
+        },
+        {
+          "file": "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/DisplayRotation.kt",
+          "symbols": [
+            "DisplayRotation"
           ]
         }
       ],
@@ -5036,6 +5085,41 @@
       "status": "Accepted",
       "date": "2026-12-02",
       "path": "docs/adr/0075-settings-about-help.md"
+    },
+    {
+      "number": "0076",
+      "title": "Media library on a background task queue",
+      "status": "Accepted",
+      "date": "2026-12-02",
+      "path": "docs/adr/0076-media-task-queue.md"
+    },
+    {
+      "number": "0077",
+      "title": "Take orientation locks the activity",
+      "status": "Accepted",
+      "date": "2026-12-02",
+      "path": "docs/adr/0077-take-orientation-lock.md"
+    },
+    {
+      "number": "0078",
+      "title": "Immersive full-screen field UI",
+      "status": "Accepted",
+      "date": "2026-12-02",
+      "path": "docs/adr/0078-immersive-ui.md"
+    },
+    {
+      "number": "0079",
+      "title": "Margin frame layout",
+      "status": "Accepted",
+      "date": "2026-12-02",
+      "path": "docs/adr/0079-margin-frame-layout.md"
+    },
+    {
+      "number": "0080",
+      "title": "Continuous AF focus area modes",
+      "status": "Accepted",
+      "date": "2026-12-02",
+      "path": "docs/adr/0080-focus-area-modes.md"
     }
   ],
   "pigeon": {
@@ -5153,6 +5237,12 @@
         "name": "setFocusPoint",
         "args": "double x, double y",
         "doc": "Taps to focus at a viewfinder position (0..1 in the displayed frame)."
+      },
+      {
+        "returns": "void",
+        "name": "setFocusAreaMode",
+        "args": "String mode",
+        "doc": ""
       },
       {
         "returns": "void",

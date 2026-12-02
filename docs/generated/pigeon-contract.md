@@ -26,6 +26,7 @@ Every method crosses the Flutter/Kotlin boundary. The source of truth is `pigeon
 | `selectLensStop` | `void` | `String id, double ratio` | Selects a logical-camera zoom stop atomically (switch if needed, then drive CONTROL_ZOOM_RATIO). Used by the 0.6x/1x/... lens chips. |
 | `setZoom` | `void` | `double ratio` | Applies a zoom ratio to the active camera (optical or digital). |
 | `setFocusPoint` | `void` | `double x, double y` | Taps to focus at a viewfinder position (0..1 in the displayed frame). |
+| `setFocusAreaMode` | `void` | `String mode` | — |
 | `setPreviewQuality` | `void` | `String quality` | full \| 1080 \| 720. The recording stream stays at its mode size. |
 | `toggleOrientation` | `void` | — | Flips the activity between portrait and landscape. |
 | `selectRecordingMode` | `void` | `String id` | Switches recording mode: size, frame rate and bit depth. |

@@ -44,9 +44,9 @@ on Flutter plugins for the host app.
 - Clips are reviewable, playable, shareable and deletable without leaving the app.
 - The library is the MediaStore view, so clips recorded before the feature or
   synced externally appear automatically (if under the SlateCam folder).
-- Thumbnail generation and MediaStore queries currently run on the Pigeon
-  platform thread. They are fast enough for the current library, but should move
-  to a worker before very large libraries.
+- Thumbnail generation and MediaStore queries originally ran on the Pigeon
+  platform thread. ADR 0076 moved the list, storage, thumbnail, frame-rate,
+  delete and rename calls to a serial background task queue.
 - Playback uses a Flutter plugin rather than a native Media3 platform view; the
   visual player is simpler and camera state is unaffected. A native view can be
   introduced later if frame-accurate scrubbing or external monitor output needs it.

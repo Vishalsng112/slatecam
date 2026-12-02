@@ -7,6 +7,74 @@ phase order/status belongs in [`docs/roadmap.md`](docs/roadmap.md).
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Build numbers
 are the APK `versionCode` used during device tests.
 
+## [Unreleased]
+
+### Changed — margin frame layout
+
+- Landscape now uses four margins: tools on top, controls and rotate on the
+  left, viewfinder quality, record, clips and camera switch on the right, and a
+  metadata bar along the bottom. The viewfinder is inset in the centre and keeps
+  its exposure, zoom and lens overlays.
+- Portrait uses top and bottom margins only, with a full-width preview.
+- Margin sizes are computed by a solver: start from touch-safe minimums, fit the
+  largest viewfinder for the current image aspect, then give leftover space to
+  the non-limiting margins up to their preferred ratios. Sizes and notation are
+  recorded in ADR 0079.
+- The lens strip is anchored to the bottom centre of the viewfinder on every
+  form factor; the old short-landscape offset is gone.
+- Metadata moved from the bottom margin to a condensed top-right viewfinder
+  chip: format, active lens and bit depth, with `REC`/`PAUSED` while recording.
+  The bottom margin is now only the outer gap, so the image is taller.
+- The top margin is removed. Torch, guides, histogram, waveform, Vlog &
+  profiles and settings live under a 36 lp caret at the viewfinder top centre;
+  the menu opens on tap and closes on tap-out.
+- Viewfinder quality sits exactly in the viewfinder top-right corner. Metadata
+  is a line-by-line column in the recorder margin: top of the right rail in
+  landscape, beside the record ring in portrait. Zoom stays on its designed
+  right-edge rail, starting below the VF button.
+- Portrait bottom bar now includes rotate alongside controls, clips and camera
+  switch.
+- Tap-to-focus now shows a 72 lp square at the tapped point instead of the small
+  circular reticle; it is clamped inside the frame.
+- Continuous AF gained focus-area modes: `Wide`, `Center`, `Zone` and `Spot`.
+  `Wide` covers 80 % of the active crop; `Center` is 18 %, `Zone` 30 % and
+  `Spot` 10 %. The area is probe-gated per lens, updates `CONTROL_AF_REGIONS`
+  on the repeating request without an AF trigger, follows zoom and aspect crop,
+  and draws the area box — red when focused, green otherwise. `Zone` and `Spot` move by tap or one-finger
+  drag.
+
+### Changed — immersive full screen
+
+- The app hides the status and navigation bars in a sticky immersive layout and
+  extends into the display cutout. A swipe reveals the bars temporarily; they
+  re-hide after returning from the background or a dialog.
+
+### Fixed — reverse-landscape preview
+
+- Reverse landscape now rotates the GL frame by 180° on portrait-native panels
+  (and the equivalent rotation on landscape-native panels), so the viewfinder
+  is upright in all four physical orientations.
+
+### Changed — take orientation lock
+
+- Starting a take locks the activity to its current orientation; rotating the
+  phone while recording changes the scene but not the viewfinder or chrome.
+  The rotate-display control is disabled during a take and the previous
+  orientation request is restored when the clip is finalized.
+
+### Changed — product scope decisions
+
+- Photo mode is permanently out of scope: SlateCam is a video-only app and still
+  capture will not be added.
+- The UI is English-only; no localisation work is planned for 1.x.
+
+### Changed — media queries on a worker queue
+
+- Library listing, storage info, thumbnail, frame-rate, delete and rename calls
+  run on a Pigeon serial background task queue, so MediaStore queries and
+  thumbnail decoding no longer block the platform thread. Share stays on the
+  platform thread because it starts an activity.
+
 ## [1.3.0] - 2026-12-02
 
 ### Changed — published device matrix

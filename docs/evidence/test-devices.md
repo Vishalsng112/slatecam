@@ -2762,3 +2762,58 @@ recording/list path was verified on-device.
 
 The route refuses while recording and reuses the live state notifier, so the
 storage selection and diagnostics do not need a second state source.
+
+## Media queries on a background queue (build 13000, 2026-12-02)
+
+| Device | Build | Result |
+|---|---|---|
+| POCO X6 Pro (`2311DRK48I`, Android 16) | release, arm64 | Library listed 4 clips with thumbnails and `227 GB free`; the newest timelapse clip opened with `F 19 · 0:00` at its detected rate; no ANR, no `FATAL EXCEPTION` |
+
+The library list, storage info, thumbnail, frame-rate, delete and rename calls
+now run through the Pigeon serial background task queue (ADR 0076). The test
+build was installed over the existing 1.3.0 release with the project key, so the
+existing clips and app data were retained.
+
+## Physical rotation and take lock (build 13000, 2026-12-02)
+
+| Device | Build | Result |
+|---|---|---|
+| POCO X6 Pro (`2311DRK48I`, Android 16) | release, arm64 | All four physical orientations showed an upright viewfinder; reverse landscape changed from `gl=90` (180° off) to `gl=270` after the fix |
+| POCO X6 Pro | release, arm64 | Recording started in landscape, the phone was rotated to portrait mid-take, and the display stayed `ROTATION_90`; the rotate tool was disabled. The 100.9 s clip was `1920×1080` with no rotation side data (hint 0). Stopping restored `ROTATION_0` and refreshed the preview |
+| Unit tests | — | `DisplayRotationTest` covers portrait-native and landscape-native panels, both landscape directions and the 180° reverse mapping |
+
+The test clip was inspected with `ffprobe` and two extracted frames, then removed from the device.
+
+## Immersive full screen (build 13000, 2026-12-02)
+
+| Device | Build | Result |
+|---|---|---|
+| POCO X6 Pro (`2311DRK48I`, Android 16) | release, arm64 | Capture opened without the status bar; content reached the top edge and the console filled the cutout strip. A top-edge swipe revealed the status bar temporarily, then it hid again after the timeout. After Home and returning, the bars were hidden again |
+
+The navigation bar is hidden with the same immersive policy; gesture navigation
+still works, and transient bars draw over the app without shifting the layout.
+
+## Margin frame layout (build 13000, 2026-12-02)
+
+| Device | Build | Result |
+|---|---|---|
+| POCO X6 Pro (`2311DRK48I`, Android 16) | release, arm64 | Landscape removed the top margin; the caret at the viewfinder top centre opened a 224 lp tool menu. VF sat at the viewfinder top-right; the four-line metadata column sat at the top of the right rail (`1080p`, `30p`, `25mm`, `8-bit`), with record below it. Zoom stayed on the right edge and the lens strip stayed at the bottom centre |
+| POCO X6 Pro | release, arm64 | Portrait removed the top bar: the caret sat at the viewfinder top centre and VF exactly at the top-right corner. The four-line metadata column sat in the bottom bar immediately left of the record ring (`1080p`, `30p`, `25mm`, `8-bit`); the bar held controls, clips, camera switch and rotate |
+| OnePlus Pad 3 (`OPD2415`, Android 17) | debug, arm64 | Landscape used the same frame at 1292×914 lp: metadata chip top-right, lens strip bottom centre, no bottom metadata bar, viewfinder 1140×641 lp from the margin solver |
+
+The rails are ratio-based with touch clamps, so the phone and tablet share the
+structure without a device-specific branch.
+
+## Tap-to-focus square (build 13000, 2026-12-02)
+
+| Device | Build | Result |
+|---|---|---|
+| POCO X6 Pro (`2311DRK48I`, Android 16) | release, arm64 | A tap on the viewfinder showed a 72 lp accent square centred on the tap point for ~900 ms, clamped inside the frame |
+
+## Focus area modes (build 13000, 2026-12-02)
+
+| Device | Build | Result |
+|---|---|---|
+| POCO X6 Pro (`2311DRK48I`, Android 16) | release, arm64 | The Focus card showed `Wide`, `Center`, `Zone` and `Spot` for CAF, all enabled on the 25 mm lens (`CONTROL_MAX_REGIONS_AF` reports regions). Selecting `Zone` and tapping the viewfinder drew a 30 % square at the tap; the repeating region updates without an AF trigger. The border is driven by `CONTROL_AF_STATE` |
+| OnePlus Pad 3 (`OPD2415`, Android 17) | debug, arm64 | CAF Focus card showed all four areas. Selecting `Zone` changed the selected chip, tapping the viewfinder drew a 30 % square at the tap, and dragging moved the square to a new point. Switching to `Wide` drew the 80 % box; it was red while focused |
+| Unit tests | — | `FocusControllerTest` covers the four modes, movement clamping, the no-region fallback and AF-state mapping; `control_deck_test` taps `Zone` and verifies `setFocusAreaMode("zone")`; `Wide` now maps to an 80 % centred region |

@@ -32,9 +32,10 @@ and that function must agree.
 
 The capture UI offers only what the gates allow. Every refusal carries a
 plain-language reason in state (`FeatureGate.reason`, surfaced as `hlgReason`
-and `recordingError`). Showing that reason beside each disabled control is
-tracked in [`backlog.md`](backlog.md); until then the capture chrome must not
-imply a capability the gate refused.
+and `recordingError`), and the capture chrome shows that reason beside each
+disabled control. The probe's recommended ten-bit profile is reported separately
+from the verdict: the app offers HLG10 only after the encode and session checks
+pass, and never forces HDR10 behind the verdict.
 
 The device report screen runs the scan. Its verdicts are what the gates read;
 claimed capability alone enables nothing.

@@ -41,7 +41,8 @@ take two.
   dioptres to the new lens.
 - A/B points are not persisted across app restarts; they are a per-session
   marking.
-- Photo-mode marking and automated focus transitions remain future work.
+- Photo-mode marking is out of scope because the app is video-only; automated
+  focus transitions remain future work.
 
 ## Alternatives considered
 

@@ -232,4 +232,64 @@ class FocusControllerTest {
         assertFalse(focus.selectMode(FocusMode.CONTINUOUS, 0L))
         assertEquals(FocusMode.MANUAL, focus.mode)
     }
+
+    @Test
+    fun `focus area defaults to wide`() {
+        val focus = FocusController()
+        assertEquals(FocusAreaMode.WIDE, focus.areaMode)
+    }
+
+    @Test
+    fun `focus area modes need an AF region`() {
+        val focus = FocusController()
+        assertFalse(focus.setAreaMode("zone", 0))
+        assertTrue(focus.setAreaMode("center", 1))
+        assertEquals(FocusAreaMode.CENTER, focus.areaMode)
+        assertFalse(focus.setAreaMode("spot", 0))
+        assertTrue(focus.setAreaMode("spot", 1))
+        assertEquals(FocusAreaMode.SPOT, focus.areaMode)
+    }
+
+    @Test
+    fun `only movable areas accept a point`() {
+        val focus = FocusController()
+        assertTrue(focus.setAreaMode("wide", 1))
+        assertFalse(focus.setAreaPoint(0.2f, 0.7f, 1))
+        assertTrue(focus.setAreaMode("zone", 1))
+        assertTrue(focus.setAreaPoint(0.2f, 0.7f, 1))
+        assertEquals(0.2f, focus.areaX)
+        assertEquals(0.7f, focus.areaY)
+        assertTrue(focus.setAreaPoint(2f, -1f, 1))
+        assertEquals(1f, focus.areaX)
+        assertEquals(0f, focus.areaY)
+    }
+
+    @Test
+    fun `a lens without AF regions falls back to wide`() {
+        val focus = FocusController()
+        assertTrue(focus.setAreaMode("spot", 1))
+        assertTrue(focus.ensureAreaMode(0))
+        assertEquals(FocusAreaMode.WIDE, focus.areaMode)
+        assertFalse(focus.ensureAreaMode(1))
+    }
+
+    @Test
+    fun `AF state changes are reported once`() {
+        val focus = FocusController()
+        assertTrue(
+            focus.onAfState(CameraCharacteristics.CONTROL_AF_STATE_PASSIVE_SCAN),
+        )
+        assertEquals("scanning", focus.afState)
+        assertFalse(
+            focus.onAfState(CameraCharacteristics.CONTROL_AF_STATE_PASSIVE_SCAN),
+        )
+        assertTrue(
+            focus.onAfState(CameraCharacteristics.CONTROL_AF_STATE_PASSIVE_FOCUSED),
+        )
+        assertEquals("focused", focus.afState)
+        assertTrue(
+            focus.onAfState(CameraCharacteristics.CONTROL_AF_STATE_NOT_FOCUSED_LOCKED),
+        )
+        assertEquals("failed", focus.afState)
+    }
 }

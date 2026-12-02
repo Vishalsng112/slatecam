@@ -42,8 +42,8 @@ gesture/recording workflow had no in-app explanation.
 - The version string follows the installed package, so release checks do not
   need a UI edit.
 - Storage changes remain consistent between Settings and Video format.
-- A future theme or localisation choice can extend this route without moving the
-  capture controls.
+- A future theme choice can extend this route without moving the capture
+  controls; the UI is English-only by decision.
 
 ## Alternatives considered
 

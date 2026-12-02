@@ -68,6 +68,7 @@ class _CaptureScreenState extends State<CaptureScreen>
 
   Offset? _focusReticle;
   Timer? _focusReticleTimer;
+  Offset _focusAreaCenter = const Offset(0.5, 0.5);
   double _scaleStartZoom = 1;
   @override
   void initState() {
@@ -763,183 +764,409 @@ class _CaptureScreenState extends State<CaptureScreen>
 
   Widget _studioChrome(CameraState state) {
     final size = MediaQuery.sizeOf(context);
-    final compact = size.width < 720 || size.height < 560;
-    final dense = size.height < 480;
-    if (dense) {
-      return SafeArea(
-        minimum: EdgeInsets.zero,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            _previewView(state),
-            if (!_sheetOpen) ...[
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                child: _mcTopBar(
-                  state,
-                  compact: compact,
-                  dense: dense,
-                  overlay: true,
-                ),
-              ),
-              Positioned(
-                bottom: 0,
-                left: 0,
-                right: 0,
-                child: _mcBottomBar(
-                  state,
-                  compact: compact,
-                  dense: dense,
-                  overlay: true,
-                ),
-              ),
-            ],
-          ],
-        ),
-      );
-    }
+    final landscape = size.width >= size.height;
     return SafeArea(
       minimum: EdgeInsets.zero,
-      child: Column(
-        children: [
-          if (!_sheetOpen) _mcTopBar(state, compact: compact, dense: dense),
-          Expanded(
-            child: Stack(fit: StackFit.expand, children: [_previewView(state)]),
-          ),
-          if (!_sheetOpen) _mcBottomBar(state, compact: compact, dense: dense),
-        ],
-      ),
+      child: landscape
+          ? _landscapeFrame(state, size)
+          : _portraitFrame(state, size),
     );
   }
 
-  Widget _mcTopBar(
-    CameraState state, {
-    required bool compact,
-    bool dense = false,
-    bool overlay = false,
-  }) {
-    final tool = dense
-        ? 30.0
-        : compact
-        ? 34.0
-        : 38.0;
-    return Container(
-      key: UiKeys.topBar,
-      height: dense
-          ? 42
-          : compact
-          ? 52
-          : 58,
-      color: overlay ? Colors.transparent : UiTokens.background,
-      child: Stack(
-        alignment: Alignment.center,
+  ({double gap, double top, double bottom, double left, double right})
+      _landscapeMargins(CameraState state, Size size, bool compact) {
+    final gap = (size.shortestSide * 0.018).clamp(6.0, 14.0);
+    const minTop = 0.0;
+    final minBottom = 0.0;
+    final minLeft = 52.0;
+    final minRight = 72.0;
+    const preferredTop = 0.0;
+    const preferredBottom = 0.0;
+    final preferredLeft = (size.width * 0.06).clamp(52.0, 84.0);
+    final preferredRight = (size.width * 0.11).clamp(88.0, 132.0);
+    var top = minTop;
+    var bottom = minBottom;
+    var left = minLeft;
+    var right = minRight;
+    final aspect = _frameAspect(state);
+    final availableWidth = size.width - left - right - 2 * gap;
+    final availableHeight = size.height - top - bottom - 2 * gap;
+    if (availableWidth <= 0 || availableHeight <= 0) {
+      return (gap: gap, top: top, bottom: bottom, left: left, right: right);
+    }
+    if (availableWidth / availableHeight >= aspect) {
+      var spare = availableWidth - availableHeight * aspect;
+      final extraLeft = (preferredLeft - left).clamp(0.0, spare);
+      left += extraLeft;
+      spare -= extraLeft;
+      final extraRight = (preferredRight - right).clamp(0.0, spare);
+      right += extraRight;
+    } else {
+      var spare = availableHeight - availableWidth / aspect;
+      final extraTop = (preferredTop - top).clamp(0.0, spare);
+      top += extraTop;
+      spare -= extraTop;
+      final extraBottom = (preferredBottom - bottom).clamp(0.0, spare);
+      bottom += extraBottom;
+    }
+    return (gap: gap, top: top, bottom: bottom, left: left, right: right);
+  }
+
+  double _frameAspect(CameraState state) {
+    final width = state.previewOutputWidth > 0
+        ? state.previewOutputWidth
+        : state.previewWidth;
+    final height = state.previewOutputHeight > 0
+        ? state.previewOutputHeight
+        : state.previewHeight;
+    if (width <= 0 || height <= 0) return 16 / 9;
+    final aspect = width / height;
+    return (state.previewQuarterTurns % 4).isOdd ? 1 / aspect : aspect;
+  }
+
+  Widget _landscapeFrame(CameraState state, Size size) {
+    final compact = size.height < 560;
+    final margins = _landscapeMargins(state, size, compact);
+    final gap = margins.gap;
+    final leftWidth = margins.left;
+    final rightWidth = margins.right;
+    final record = (rightWidth * 0.56).clamp(48.0, 72.0);
+    return Padding(
+      padding: EdgeInsets.all(gap),
+      child: Column(
         children: [
-          Center(
+          Expanded(
             child: Row(
-              mainAxisSize: MainAxisSize.min,
               children: [
-                _mcTool(
-                  key: UiKeys.quickFlash,
-                  icon: switch (state.torchMode) {
-                    'on' => Icons.flashlight_on,
-                    'auto' => Icons.flash_auto,
-                    _ => Icons.flashlight_off,
-                  },
-                  label: !state.torchAvailable
-                      ? 'Torch not available'
-                      : switch (state.torchMode) {
-                          'on' => 'Torch on',
-                          'auto' => 'Torch auto',
-                          _ => 'Torch off',
-                        },
-                  size: tool,
-                  selected: state.torchAvailable && state.torchMode != 'off',
-                  onTap: state.torchAvailable
-                      ? () => _host.setTorchMode(switch (state.torchMode) {
-                          'off' => 'on',
-                          'on' => 'auto',
-                          _ => 'off',
-                        })
-                      : null,
-                ),
-                const SizedBox(width: 4),
-                _mcTool(
-                  icon: Icons.grid_3x3,
-                  label: 'Framing guides',
-                  size: tool,
-                  selected: _showGuides,
-                  onTap: () => setState(() => _showGuides = !_showGuides),
-                ),
-                const SizedBox(width: 4),
-                _mcTool(
-                  icon: Icons.bar_chart,
-                  label: 'Histogram',
-                  size: tool,
-                  selected: _showHistogram,
-                  onTap: () {
-                    setState(() => _showHistogram = !_showHistogram);
-                    _host.setAnalysisOverlayVisible(
-                      _showHistogram || _showWaveform,
-                    );
-                  },
-                ),
-                const SizedBox(width: 4),
-                _mcTool(
-                  icon: Icons.show_chart,
-                  label: 'Waveform',
-                  size: tool,
-                  selected: _showWaveform,
-                  onTap: () {
-                    setState(() => _showWaveform = !_showWaveform);
-                    _host.setAnalysisOverlayVisible(
-                      _showHistogram || _showWaveform,
-                    );
-                  },
-                ),
-                const SizedBox(width: 4),
-                _mcTool(
-                  key: UiKeys.vlogProfiles,
-                  icon: Icons.workspaces_outline,
-                  label: 'Vlog & profiles',
-                  size: tool,
-                  selected: _showVlogProfiles,
-                  onTap: () =>
-                      setState(() => _showVlogProfiles = !_showVlogProfiles),
-                ),
-                const SizedBox(width: 4),
-                _mcTool(
-                  key: UiKeys.rotate,
-                  icon: Icons.screen_rotation,
-                  label: 'Rotate display',
-                  size: tool,
-                  onTap: _host.toggleOrientation,
-                ),
-                const SizedBox(width: 4),
-                _mcTool(
-                  key: UiKeys.settings,
-                  icon: Icons.settings_outlined,
-                  label: 'Settings, about and help',
-                  size: tool,
-                  onTap: _openSettings,
+                _controlRail(state, width: leftWidth),
+                SizedBox(width: gap),
+                Expanded(child: _previewView(state)),
+                SizedBox(width: gap),
+                _captureRail(
+                  state,
+                  width: rightWidth,
+                  record: record,
                 ),
               ],
             ),
           ),
-          Align(
-            alignment: Alignment.centerRight,
-            child: Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: _viewfinderQuality(state, compact: compact),
+        ],
+      ),
+    );
+  }
+
+  Widget _portraitFrame(CameraState state, Size size) {
+    final gap = (size.width * 0.02).clamp(6.0, 12.0);
+    final barHeight = (size.height * 0.10).clamp(72.0, 100.0);
+    final compact = size.width < 720;
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: gap),
+      child: Column(
+        children: [
+          Expanded(child: _previewView(state)),
+          if (!_sheetOpen)
+            _mcBottomBar(
+              state,
+              compact: compact,
+              height: barHeight,
             ),
+        ],
+      ),
+    );
+  }
+
+  Widget _controlRail(CameraState state, {required double width}) {
+    final tool = (width * 0.62).clamp(30.0, 42.0);
+    return Container(
+      width: width,
+      color: UiTokens.background,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          _mcTool(
+            key: UiKeys.controls,
+            icon: Icons.tune,
+            label: 'Camera controls',
+            size: tool,
+            onTap: _openControls,
+          ),
+          SizedBox(height: width * 0.14),
+          _mcTool(
+            key: UiKeys.rotate,
+            icon: Icons.screen_rotation,
+            label: state.isRecording
+                ? 'Stop recording to rotate'
+                : 'Rotate display',
+            size: tool,
+            onTap: state.isRecording ? null : _host.toggleOrientation,
           ),
         ],
       ),
     );
   }
 
-  Widget _mcExposureColumn(CameraState state, {required bool compact}) {
+  Widget _captureRail(
+    CameraState state, {
+    required double width,
+    required double record,
+  }) {
+    final tool = (width * 0.42).clamp(32.0, 46.0);
+    return Container(
+      width: width,
+      color: UiTokens.background,
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Column(
+        children: [
+          _metadataOverlay(state),
+          const Spacer(),
+          if (state.isRecording) ...[
+            _mcTool(
+              key: UiKeys.pause,
+              icon: state.isRecordingPaused
+                  ? Icons.play_arrow
+                  : Icons.pause,
+              label: state.isRecordingPaused
+                  ? 'Resume recording'
+                  : 'Pause recording',
+              size: tool,
+              onTap: state.isRecordingPaused
+                  ? () => _host.resumeRecording()
+                  : () => _host.pauseRecording(),
+            ),
+            const SizedBox(height: 6),
+          ],
+          _RecordButton(
+            key: UiKeys.record,
+            size: record,
+            recording: state.isRecording,
+            onPressed: state.isRecording
+                ? () => _host.stopRecording()
+                : () => _host.startRecording(),
+          ),
+          const SizedBox(height: 2),
+          _recordingBadge(state),
+          const Spacer(),
+          _mcTool(
+            key: UiKeys.gallery,
+            icon: Icons.video_library_outlined,
+            label: 'Clips',
+            size: tool,
+            onTap: _openClips,
+          ),
+          const SizedBox(height: 6),
+          _mcTool(
+            key: UiKeys.flip,
+            icon: Icons.cameraswitch_outlined,
+            label: 'Switch camera',
+            size: tool,
+            onTap: _otherFacingCamera(state) == null
+                ? null
+                : () => _host.setCameraId(_otherFacingCamera(state)!),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _recordingBadge(CameraState state) {
+    return ValueListenableBuilder<CameraTelemetry?>(
+      valueListenable: _telemetry,
+      builder: (context, _, _) => KeyedSubtree(
+        key: UiKeys.recBadge,
+        child: Text(
+          state.isRecording
+              ? (state.isRecordingPaused
+                    ? 'PAUSED'
+                    : formatDuration(state.recordingSeconds))
+              : 'STANDBY',
+          style: TextStyle(
+            fontSize: 9,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.8,
+            fontFeatures: UiTokens.tabular,
+            color: state.isRecordingPaused
+                ? UiTokens.accent
+                : state.isRecording
+                ? UiTokens.danger
+                : UiTokens.muted,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _metadataOverlay(CameraState state) {
+    String? lensLabel;
+    for (final lens in state.lensSetLenses) {
+      if (lens.id == state.activePhysicalCameraId) {
+        lensLabel = lensFocalLabel(lens);
+        break;
+      }
+    }
+    if (lensLabel == null) {
+      for (final lens in state.lensSetLenses) {
+        if (lens.id == state.cameraId) {
+          lensLabel = lensFocalLabel(lens);
+          break;
+        }
+      }
+    }
+    final format = _recordingFormatLabel(state).split(' · ');
+    final lines = <String>[
+      if (state.isRecording)
+        state.isRecordingPaused
+            ? 'PAUSED'
+            : 'REC ${formatDuration(state.recordingSeconds)}',
+      ...format,
+      ?lensLabel,
+      state.tenBit ? '10-bit' : '8-bit',
+    ];
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.55),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          for (final line in lines)
+            Text(
+              line,
+              style: TextStyle(
+                color: line.startsWith('REC') || line == 'PAUSED'
+                    ? (state.isRecordingPaused
+                          ? UiTokens.accent
+                          : UiTokens.danger)
+                    : UiTokens.text,
+                fontSize: 8.5,
+                fontWeight: FontWeight.w700,
+                height: 1.25,
+                fontFeatures: UiTokens.tabular,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _cameraTools(CameraState state, {required double tool}) {
+    return [
+      _mcTool(
+        key: UiKeys.quickFlash,
+        icon: switch (state.torchMode) {
+          'on' => Icons.flashlight_on,
+          'auto' => Icons.flash_auto,
+          _ => Icons.flashlight_off,
+        },
+        label: !state.torchAvailable
+            ? 'Torch not available'
+            : switch (state.torchMode) {
+                'on' => 'Torch on',
+                'auto' => 'Torch auto',
+                _ => 'Torch off',
+              },
+        size: tool,
+        selected: state.torchAvailable && state.torchMode != 'off',
+        onTap: state.torchAvailable
+            ? () => _host.setTorchMode(switch (state.torchMode) {
+                'off' => 'on',
+                'on' => 'auto',
+                _ => 'off',
+              })
+            : null,
+      ),
+      _mcTool(
+        icon: Icons.grid_3x3,
+        label: 'Framing guides',
+        size: tool,
+        selected: _showGuides,
+        onTap: () => setState(() => _showGuides = !_showGuides),
+      ),
+      _mcTool(
+        icon: Icons.bar_chart,
+        label: 'Histogram',
+        size: tool,
+        selected: _showHistogram,
+        onTap: () {
+          setState(() => _showHistogram = !_showHistogram);
+          _host.setAnalysisOverlayVisible(_showHistogram || _showWaveform);
+        },
+      ),
+      _mcTool(
+        icon: Icons.show_chart,
+        label: 'Waveform',
+        size: tool,
+        selected: _showWaveform,
+        onTap: () {
+          setState(() => _showWaveform = !_showWaveform);
+          _host.setAnalysisOverlayVisible(_showHistogram || _showWaveform);
+        },
+      ),
+      _mcTool(
+        key: UiKeys.vlogProfiles,
+        icon: Icons.workspaces_outline,
+        label: 'Vlog & profiles',
+        size: tool,
+        selected: _showVlogProfiles,
+        onTap: () =>
+            setState(() => _showVlogProfiles = !_showVlogProfiles),
+      ),
+      _mcTool(
+        key: UiKeys.settings,
+        icon: Icons.settings_outlined,
+        label: 'Settings, about and help',
+        size: tool,
+        onTap: _openSettings,
+      ),
+    ];
+  }
+
+  Widget _toolMenu(CameraState state) {
+    const tool = 36.0;
+    return MenuAnchor(
+      alignmentOffset: const Offset(0, 4),
+      style: const MenuStyle(
+        backgroundColor: WidgetStatePropertyAll(UiTokens.surfaceRaised),
+        padding: WidgetStatePropertyAll(EdgeInsets.zero),
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(
+            side: BorderSide(color: UiTokens.border),
+          ),
+        ),
+      ),
+      menuChildren: [
+        Padding(
+          padding: const EdgeInsets.all(8),
+          child: SizedBox(
+            width: 224,
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: _cameraTools(state, tool: tool),
+            ),
+          ),
+        ),
+      ],
+      builder: (context, controller, child) => _mcTool(
+        icon: controller.isOpen
+            ? Icons.keyboard_arrow_up
+            : Icons.keyboard_arrow_down,
+        label: 'Camera tools',
+        size: tool,
+        selected: controller.isOpen,
+        onTap: () =>
+            controller.isOpen ? controller.close() : controller.open(),
+      ),
+    );
+  }
+
+  Widget _mcExposureColumn(
+    CameraState state, {
+    required bool compact,
+    double? width,
+  }) {
     final mode = state.exposureMode;
     final isoManual = mode == 'M';
     final shutterManual = mode == 'S' || mode == 'M';
@@ -950,15 +1177,16 @@ class _CaptureScreenState extends State<CaptureScreen>
     final wbIndex = wbModes.indexOf(state.whiteBalanceMode);
     final focusModes = state.focusModes;
     final focusIndex = focusModes.indexOf(state.focusMode);
-    final width = compact ? 148.0 : 196.0;
+    final railWidth = width ?? (compact ? 148.0 : 196.0);
     final isoValue = state.exposureMode == 'S'
         ? 'auto ${state.iso}'
         : '${state.iso}';
     final shutterValue = formatShutterFraction(state.shutterNs);
     return SizedBox(
       key: UiKeys.exposureRail,
-      width: width,
+      width: railWidth,
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _mcLabel('EXPOSURE'),
@@ -1125,6 +1353,7 @@ class _CaptureScreenState extends State<CaptureScreen>
     required bool compact,
     bool dense = false,
     bool overlay = false,
+    double? height,
   }) {
     final tool = dense
         ? 30.0
@@ -1138,11 +1367,12 @@ class _CaptureScreenState extends State<CaptureScreen>
         : 66.0;
     return Container(
       key: UiKeys.bottomBar,
-      height: dense
-          ? 64
-          : compact
-          ? 82
-          : 90,
+      height: height ??
+          (dense
+              ? 64
+              : compact
+              ? 82
+              : 90),
       color: overlay ? Colors.transparent : UiTokens.background,
       padding: const EdgeInsets.symmetric(horizontal: 6),
       child: Stack(
@@ -1175,7 +1405,19 @@ class _CaptureScreenState extends State<CaptureScreen>
                     ? null
                     : () => _host.setCameraId(_otherFacingCamera(state)!),
               ),
+              const SizedBox(width: 6),
+              _mcTool(
+                key: UiKeys.rotate,
+                icon: Icons.screen_rotation,
+                label: state.isRecording
+                    ? 'Stop recording to rotate'
+                    : 'Rotate display',
+                size: tool,
+                onTap: state.isRecording ? null : _host.toggleOrientation,
+              ),
               const Spacer(),
+              _metadataOverlay(state),
+              const SizedBox(width: 8),
               if (state.isRecording) ...[
                 _mcTool(
                   key: UiKeys.pause,
@@ -1204,35 +1446,11 @@ class _CaptureScreenState extends State<CaptureScreen>
                         : () => _host.startRecording(),
                   ),
                   const SizedBox(height: 2),
-                  ValueListenableBuilder<CameraTelemetry?>(
-                    valueListenable: _telemetry,
-                    builder: (context, _, _) => KeyedSubtree(
-                      key: UiKeys.recBadge,
-                      child: Text(
-                        state.isRecording
-                            ? (state.isRecordingPaused
-                                  ? 'PAUSED'
-                                  : formatDuration(state.recordingSeconds))
-                            : 'STANDBY',
-                        style: TextStyle(
-                          fontSize: 9,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.8,
-                          fontFeatures: UiTokens.tabular,
-                          color: state.isRecordingPaused
-                              ? UiTokens.accent
-                              : state.isRecording
-                              ? UiTokens.danger
-                              : UiTokens.muted,
-                        ),
-                      ),
-                    ),
-                  ),
+                  _recordingBadge(state),
                 ],
               ),
             ],
           ),
-          FittedBox(fit: BoxFit.scaleDown, child: _formatChip(state)),
         ],
       ),
     );
@@ -1414,30 +1632,6 @@ class _CaptureScreenState extends State<CaptureScreen>
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _formatChip(CameraState state) {
-    final text = _recordingFormatLabel(state);
-    final shoot = state.lensSetMode == 'set'
-        ? 'VLOG ${state.lensSetLenses.where((lens) => lens.selected).length}'
-        : 'SINGLE';
-    return Container(
-      key: UiKeys.formatPill,
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.35),
-        border: Border.all(color: UiTokens.accent),
-      ),
-      child: Text(
-        _sensorPreview ? 'SENSOR · $text · $shoot' : '$text · $shoot',
-        style: const TextStyle(
-          color: UiTokens.accent,
-          fontSize: 10,
-          fontWeight: FontWeight.w700,
-          fontFeatures: UiTokens.tabular,
         ),
       ),
     );
@@ -2031,7 +2225,21 @@ class _CaptureScreenState extends State<CaptureScreen>
         },
         onScaleStart: (_) => _scaleStartZoom = state.zoomRatio,
         onScaleUpdate: (details) {
-          if (details.pointerCount < 2) return;
+          if (details.pointerCount < 2) {
+            final mode = state.focusAreaMode;
+            if (mode == 'zone' || mode == 'spot') {
+              final (nx, ny) = normalize(details.localFocalPoint);
+              final (x, y) = switch (turns % 4) {
+                1 => (ny, 1 - nx),
+                2 => (1 - nx, 1 - ny),
+                3 => (1 - ny, nx),
+                _ => (nx, ny),
+              };
+              setState(() => _focusAreaCenter = Offset(nx, ny));
+              _host.setFocusPoint(x, y);
+            }
+            return;
+          }
           final zoom = (_scaleStartZoom * details.scale)
               .clamp(state.zoomMin, state.zoomMax)
               .toDouble();
@@ -2106,15 +2314,30 @@ class _CaptureScreenState extends State<CaptureScreen>
       ),
     );
 
+    final railWidth = (size.width * (compact ? 0.27 : 0.22)).clamp(132.0, 224.0);
+    final zoomWidth = (size.width * 0.10).clamp(68.0, 112.0);
     return Stack(
       fit: StackFit.expand,
       children: [
         preview,
         if (!_sheetOpen)
           Positioned(
+            left: 0,
+            right: 0,
+            top: 6,
+            child: Center(child: _toolMenu(state)),
+          ),
+        if (!_sheetOpen)
+          Positioned(
+            right: 6,
+            top: 6,
+            child: _viewfinderQuality(state, compact: true),
+          ),
+        if (!_sheetOpen)
+          Positioned(
             left: 6,
             top: 6,
-            width: compact ? 148 : 196,
+            width: railWidth,
             height: (_showHistogram || _showWaveform)
                 ? size.height * (size.height < 360 ? 0.72 : 0.54)
                 : size.height - 12,
@@ -2123,16 +2346,20 @@ class _CaptureScreenState extends State<CaptureScreen>
               alignment: Alignment.topLeft,
               child: ValueListenableBuilder<CameraTelemetry?>(
                 valueListenable: _telemetry,
-                builder: (context, _, _) =>
-                    _mcExposureColumn(state, compact: compact),
+                builder: (context, _, _) => _mcExposureColumn(
+                  state,
+                  compact: compact,
+                  width: railWidth,
+                ),
               ),
             ),
           ),
         if (!_sheetOpen)
           Positioned(
             right: 6,
-            top: dense ? 48 : 6,
-            bottom: dense ? 72 : 6,
+            top: 48,
+            bottom: 6,
+            width: zoomWidth,
             child: Align(
               alignment: Alignment.centerRight,
               child: FittedBox(
@@ -2157,7 +2384,7 @@ class _CaptureScreenState extends State<CaptureScreen>
           Positioned(
             left: 8,
             right: 8,
-            bottom: dense ? 72 : 8,
+            bottom: 8,
             child: Center(child: _singleLensStrip(state, compact: compact)),
           ),
         if (!_sheetOpen && (_showHistogram || _showWaveform))
@@ -2185,17 +2412,58 @@ class _CaptureScreenState extends State<CaptureScreen>
               ),
             ),
           ),
+        if (!_sheetOpen &&
+            (state.focusAreaMode == 'wide' ||
+                state.focusAreaMode == 'center' ||
+                state.focusAreaMode == 'zone' ||
+                state.focusAreaMode == 'spot')) ...[
+          Builder(
+            builder: (context) {
+              final fraction = switch (state.focusAreaMode) {
+                'wide' => 0.80,
+                'center' => 0.18,
+                'zone' => 0.30,
+                _ => 0.10,
+              };
+              final side = size.shortestSide * fraction;
+              final center = state.focusAreaMode == 'center' ||
+                      state.focusAreaMode == 'wide'
+                  ? const Offset(0.5, 0.5)
+                  : _focusAreaCenter;
+              final left = (center.dx * size.width - side / 2)
+                  .clamp(0.0, size.width - side);
+              final top = (center.dy * size.height - side / 2)
+                  .clamp(0.0, size.height - side);
+              final color = state.afState == 'focused'
+                  ? UiTokens.danger
+                  : UiTokens.success;
+              return Positioned(
+                left: left,
+                top: top,
+                child: IgnorePointer(
+                  child: Container(
+                    width: side,
+                    height: side,
+                    decoration: BoxDecoration(
+                      border: Border.all(color: color, width: 2),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
         if (_focusReticle != null)
           Positioned(
-            left: _focusReticle!.dx - 16,
-            top: _focusReticle!.dy - 16,
+            left: (_focusReticle!.dx - 36).clamp(0.0, size.width - 72),
+            top: (_focusReticle!.dy - 36).clamp(0.0, size.height - 72),
             child: IgnorePointer(
               child: Container(
-                width: 32,
-                height: 32,
+                width: 72,
+                height: 72,
                 decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: UiTokens.accent, width: 1.5),
+                  border: Border.all(color: UiTokens.accent, width: 2.5),
+                  color: Colors.black.withValues(alpha: 0.08),
                 ),
               ),
             ),
@@ -2211,9 +2479,21 @@ class _CaptureScreenState extends State<CaptureScreen>
       3 => (1 - dy, dx),
       _ => (dx, dy),
     };
+    final mode = _state?.focusAreaMode ?? 'wide';
     _host.setFocusPoint(x, y);
-    setState(() => _focusReticle = reticle);
     _focusReticleTimer?.cancel();
+    if (mode == 'zone' || mode == 'spot') {
+      setState(() {
+        _focusAreaCenter = Offset(dx, dy);
+        _focusReticle = null;
+      });
+      return;
+    }
+    if (mode == 'center') {
+      setState(() => _focusReticle = null);
+      return;
+    }
+    setState(() => _focusReticle = reticle);
     _focusReticleTimer = Timer(const Duration(milliseconds: 900), () {
       if (mounted) setState(() => _focusReticle = null);
     });

@@ -3,6 +3,7 @@
 **Owner:** `:core:device`
 **Bundled schema:** `slatecam.device-db`, version 1 (additive per-lens fields)
 **Status:** Phase 7 complete; the calibration solver ships, measured target data is still to add
+**Reviewed:** 2026-12-02 against the 1.3.0 code; format and precedence unchanged
 
 The device database is the Phase 7 data layer between probe reports and the
 camera pipeline. It answers three questions without device-specific code:

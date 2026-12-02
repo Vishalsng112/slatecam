@@ -461,7 +461,8 @@
           "file": "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/FocusController.kt",
           "symbols": [
             "FocusController",
-            "setLensLock"
+            "setLensLock",
+            "FocusAreaMode"
           ]
         }
       ],
@@ -473,7 +474,8 @@
         "0044",
         "0054",
         "0055",
-        "0064"
+        "0064",
+        "0080"
       ]
     },
     {
@@ -596,6 +598,12 @@
           "file": "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/LevelSensor.kt",
           "symbols": [
             "LevelSensor"
+          ]
+        },
+        {
+          "file": "android/core/camera/src/main/kotlin/io/github/vishalsng112/slatecam/core/camera/DisplayRotation.kt",
+          "symbols": [
+            "DisplayRotation"
           ]
         }
       ],

@@ -61,6 +61,8 @@ hint; the latter keeps one encoder path and one GL frame.
   for both families, all four sides.
 - Mid-take rotation does not rotate the clip; the operator sees the live
   preview continue for the current take, then the new orientation applies.
+  ADR 0077 extends the lock to the activity so the viewfinder and chrome do not
+  rotate either.
 
 ## Alternatives considered
 
